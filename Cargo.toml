@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+  "crates/graph-core",
   "crates/graphics-shaders",
   "crates/graphics-gpu",
   "crates/graphics-bevy",
