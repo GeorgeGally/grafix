@@ -488,7 +488,9 @@ fn advance_playback(time: Res<Time>, mut clock: ResMut<PlaybackClock>) {
     };
     if next.delta > 0.0 {
         let elapsed = next.seconds + next.delta;
-        if elapsed >= next.duration { next.revision = next.revision.wrapping_add(1); }
+        if elapsed >= next.duration {
+            next.revision = next.revision.wrapping_add(1);
+        }
         next.seconds = elapsed.rem_euclid(next.duration);
     }
     clock.set_if_neq(next);
