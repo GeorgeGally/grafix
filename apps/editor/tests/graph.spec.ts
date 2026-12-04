@@ -15,10 +15,10 @@ test('clicking a palette node visibly adds and selects it', async ({ page }) => 
     savedNodes: JSON.parse(localStorage.getItem('grafix:graph:v1') || '{}')?.nodes?.length,
     notice: document.querySelector('.status')?.textContent,
     error: document.querySelector('.bar-error')?.textContent,
-    inspector: document.querySelector('.inspector h3')?.textContent,
+    inspector: (document.querySelector('.inspector .node-title') as HTMLInputElement | null)?.value,
   })));
   await expect(page.locator('.svelte-flow__node')).toHaveCount(6);
-  await expect(page.locator('.inspector h3')).toHaveText('Cube');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Cube');
   await expect(page.getByText('Added Cube')).toBeVisible();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
   expect(graph.nodes.filter((n: any) => n.type === 'geometry.cube')).toHaveLength(2);
@@ -33,10 +33,10 @@ test('dragging a cloner into the graph exposes inactive status and activation', 
     graphNodes: (window as any).__grafixGraph?.nodes.length,
     notice: document.querySelector('.status')?.textContent,
     error: document.querySelector('.bar-error')?.textContent,
-    inspector: document.querySelector('.inspector h3')?.textContent,
+    inspector: (document.querySelector('.inspector .node-title') as HTMLInputElement | null)?.value,
   })));
   await expect(page.locator('.svelte-flow__node')).toHaveCount(6);
-  await expect(page.locator('.inspector h3')).toHaveText('Fibonacci Cloner');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Fibonacci Cloner');
   await expect(page.getByText("Not connected to Output. Changes here won't affect the viewport.")).toBeVisible();
   await page.getByRole('button', { name: 'Use this cloner in the scene' }).click();
   await expect(page.getByText('Connected to render output')).toBeVisible();
@@ -84,7 +84,7 @@ test('Cube XYZ position rotation and scale are editable, resettable, and visible
 
 test('GLB model has independent position and per-axis scale controls', async ({ page }) => {
   await page.getByRole('button', { name: 'Add GLB Model' }).click();
-  await expect(page.locator('.inspector h3')).toHaveText('GLB Model');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('GLB Model');
   await expect(page.locator('.axis-control input')).toHaveCount(9);
   await page.getByRole('button', { name: 'Use this model in scene' }).click();
   await expect(page.getByText('Connected to render output')).toBeVisible();
@@ -138,7 +138,7 @@ test('Scene accepts two independent cube connections instead of replacing the fi
 
 test('PBR material color and cube visibility are editable and persist across reload', async ({ page }) => {
   await page.getByRole('button', { name: 'Add PBR Material' }).click();
-  await expect(page.locator('.inspector h3')).toHaveText('PBR Material');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('PBR Material');
   await expect(page.getByRole('region', { name: 'Appearance parameters' })).toBeVisible();
   await page.locator('#material-target').selectOption('cube');
   await page.getByRole('button', { name: 'Apply material' }).click();
@@ -163,8 +163,8 @@ test('PBR material color and cube visibility are editable and persist across rel
 
 
 test('bundled two-object composition loads and retains separate materials/lights', async ({ page }) => {
-  await page.getByRole('button', { name: 'Two objects' }).click();
-  await expect(page.getByText('Two independent cubes, materials and lights loaded.')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('two');
+  await expect(page.getByText('Two materials example loaded.')).toBeVisible();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
   expect(graph.nodes.filter((n: any) => n.type === 'geometry.cube')).toHaveLength(2);
   expect(graph.nodes.filter((n: any) => n.type === 'material.pbr')).toHaveLength(2);
@@ -185,7 +185,7 @@ test('engine statuses distinguish inactive nodes and approximate GPU PBR materia
   await expect(page.getByText('Fast GPU clone mode approximates PBR lighting.', { exact: false }))
     .toBeVisible();
   await expect(page.locator('.svelte-flow__node').filter({ hasText: 'PBR Material' }))
-    .toContainText('approximate');
+    .toContainText('Approximate');
   await page.getByRole('button', { name: 'Add Cube' }).click();
   await expect(page.locator('.inspector .inactive-note')).toContainText('Not connected to Output');
 });
@@ -215,11 +215,11 @@ test('editing a color is a single undoable graph transaction', async ({ page }) 
 
 
 test('quick add search creates a new live-ready primitive and supports precise settings', async ({ page }) => {
-  await page.getByRole('button', { name: '+ Add' }).click();
+  await page.getByRole('button', { name: 'Add node' }).click();
   await expect(page.getByRole('dialog', { name: 'Quick add node' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Quick add search' }).fill('sphere');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.inspector h3')).toHaveText('Sphere');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Sphere');
   await page.getByRole('button', { name: 'Show sphere as a scene object' }).click();
   const exact = page.getByRole('spinbutton', { name: 'Exact radius' });
   await exact.fill('2.75');
@@ -237,22 +237,23 @@ test('duplicate and rename a node without cloning its scene connections', async 
   await page.getByRole('button', { name: 'Add Cube' }).click();
   await page.getByRole('textbox', { name: 'Node name' }).fill('Hero cube');
   await page.getByRole('textbox', { name: 'Node name' }).blur();
-  await expect(page.locator('.inspector h3')).toHaveText('Hero cube');
-  await page.getByRole('button', { name: 'Duplicate ⌘D' }).click();
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Hero cube');
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
   const current = await page.evaluate(() => (window as any).__grafixGraph);
   const added = current.nodes.filter((n: any) => n.type === 'geometry.cube');
   expect(added).toHaveLength(3);
   expect(added.at(-1).label).toBe('Hero cube copy');
   expect(current.edges.some((e: any) => e.from.node === added.at(-1).id)).toBe(false);
   await page.reload();
-  await expect(page.locator('.svelte-flow__node')).toHaveCount(6);
+  // Five starting nodes, the added cube and its duplicate.
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(7);
   const saved = await page.evaluate(() => (window as any).__grafixGraph);
   expect(saved.nodes.find((n: any) => n.id === added.at(-1).id).label).toBe('Hero cube copy');
 });
 
 test('Grid and Radial Cloner nodes activate through scene and expose real parameters', async ({ page }) => {
   await page.getByRole('button', { name: 'Add Grid Cloner' }).click();
-  await expect(page.locator('.inspector h3')).toHaveText('Grid Cloner');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Grid Cloner');
   await page.getByRole('button', { name: 'Use this cloner in the scene' }).click();
   const grid = await page.evaluate(() => (window as any).__grafixGraph);
   const activeGrid = grid.nodes.find((n: any) => n.type === 'clone.grid');
@@ -270,7 +271,7 @@ test('Grid and Radial Cloner nodes activate through scene and expose real parame
 test('viewport selection updates graph inspector and framing targets the selected object', async ({ page }) => {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('grafix:viewport-select',
     { detail: 'cube' })));
-  await expect(page.locator('.inspector h3')).toHaveText('Cube');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Cube');
   await page.getByRole('button', { name: 'Frame in viewport' }).click();
   expect(await page.evaluate(() => (window as any).__grafixFramed)).toBe('cube');
 });
@@ -293,7 +294,7 @@ test('keyframe tracks persist, undo and delete with their graph node', async ({ 
 
 test('Twist Deformer appears as a typed graph operator with live parameters', async ({page}) => {
   await page.getByRole('button', {name: 'Add Twist Deformer'}).click();
-  await expect(page.locator('.inspector h3')).toHaveText('Twist Deformer');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Twist Deformer');
   await expect(page.getByRole('slider', {name: 'angle'})).toBeVisible();
   const current = await page.evaluate(() => (window as any).__grafixGraph);
   expect(current.nodes.some((node:any) => node.type === 'deform.twist')).toBe(true);
@@ -302,7 +303,7 @@ test('Twist Deformer appears as a typed graph operator with live parameters', as
 
 test('Random Effector exposes seed and jitter as typed live node properties', async ({page}) => {
   await page.getByRole('button', {name: 'Add Random Effector'}).click();
-  await expect(page.locator('.inspector h3')).toHaveText('Random Effector');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Random Effector');
   await expect(page.getByRole('slider', {name: 'jitter'})).toBeVisible();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
   expect(graph.nodes.some((node:any) => node.type === 'effector.random')).toBe(true);
@@ -337,7 +338,7 @@ test('GLB import creates a hash-addressed model and survives IndexedDB rehydrati
   await page.locator('input[aria-label="Import GLB asset"]').setInputFiles({
     name: 'imported-model.glb', mimeType: 'model/gltf-binary', buffer,
   });
-  await expect(page.locator('.inspector h3')).toHaveText('imported-model.glb');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('imported-model.glb');
   const initial = await page.evaluate(() => (window as any).__grafixGraph);
   const imported = initial.nodes.find((node: any) => node.type === 'asset.glb');
   expect(imported.params.asset_ref).toMatch(/^[a-f0-9]{64}$/);

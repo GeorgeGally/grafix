@@ -12,7 +12,7 @@
     PROJECT_STORAGE_KEY,
     type GraphDocument, type GraphNode as GraphRecord,
     type GraphCardData, type GraphEdge, type NodeSpec, type SpatialSelection, type GraphParamValue,
-    type NodeExecutionStatus, type AnimationTrack,
+    type NodeExecutionStatus, type AnimationTrack, PORT_COLORS,
   } from './graph-types';
 
   let { ready = false, telemetry = null, onSpatialSelection, onGraphChange }: {
@@ -21,7 +21,7 @@
     onSpatialSelection?: (value: SpatialSelection | null) => void;
     onGraphChange?: (value: GraphDocument) => void;
   } = $props();
-  const { screenToFlowPosition, setCenter, getZoom } = useSvelteFlow();
+  const { screenToFlowPosition, setCenter, getZoom, fitView } = useSvelteFlow();
   let flowElement: HTMLDivElement | undefined;
   const nodeTypes = { grafix: GraphNode };
 
@@ -79,6 +79,19 @@
     s.type_id !== 'math.add' &&
     (s.title + ' ' + s.category + ' ' + s.type_id).toLowerCase().includes(search.toLowerCase())));
 
+  const paletteGroups = $derived.by(() => {
+    const groups = new Map<string, NodeSpec[]>();
+    for (const spec of results) {
+      if (!groups.has(spec.category)) groups.set(spec.category, []);
+      groups.get(spec.category)!.push(spec);
+    }
+    return [...groups].map(([name, specs]) => ({ name, specs }));
+  });
+  function humanize(name: string): string {
+    const words = name.replaceAll('_', ' ');
+    return words[0].toUpperCase() + words.slice(1);
+  }
+
   const commandResults = $derived(catalog.filter((spec) =>
     spec.type_id !== 'math.add' &&
     (spec.title + ' ' + spec.category + ' ' + spec.type_id)
@@ -107,6 +120,13 @@
       active: selectedActive,
       position,
     });
+  });
+
+  // Status notices are transient; errors stay until dismissed or replaced.
+  $effect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => (notice = null), 4000);
+    return () => clearTimeout(timer);
   });
 
   $effect(() => {
@@ -158,11 +178,22 @@
   function edgeId(edge: GraphEdge): string {
     return `${edge.from.node}:${edge.from.port}->${edge.to.node}:${edge.to.port}`;
   }
+  // A saved project can name a node type this engine build does not know.
+  // Render it as a card with the sockets its edges use instead of crashing.
+  function missingSpec(document: GraphDocument, node: GraphRecord): NodeSpec {
+    const ports = (side: 'from' | 'to') => [...new Set(document.edges
+      .filter((e) => e[side].node === node.id).map((e) => e[side].port))]
+      .map((name) => ({ name, data_type: 'float' as const }));
+    return { type_id: node.type, title: node.type, category: 'Unknown',
+      description: 'This engine build has no ' + node.type + ' node.',
+      inputs: ports('to'), outputs: ports('from'), params: [] };
+  }
   function syncFlow(document: GraphDocument) {
     nodes = document.nodes.map((n) => ({
       id: n.id, type: 'grafix', position: { ...n.ui },
+      ariaLabel: n.label ?? getSpec(n.type)?.title ?? n.type,
       data: {
-        spec: getSpec(n.type)!,
+        spec: getSpec(n.type) ?? missingSpec(document, n),
         label: n.label,
         execution: execution.find((status) => status.id === n.id),
       },
@@ -307,6 +338,9 @@
     const p = selectedSpec.params.find((candidate) => candidate.name === name);
     if (p) paramValue(name, clone(p.default));
   }
+  function frameGraph() {
+    requestAnimationFrame(() => void fitView({ padding: 0.08, maxZoom: 1, duration: 200 }));
+  }
   function arrangeGraph() {
     if (!doc) return;
     const next = clone(doc);
@@ -322,14 +356,20 @@
       }
       if (!changed) break;
     }
-    const rows = new Map<number, number>();
+    // Stack each dependency column by real card height (see GraphNode).
+    const columnTop = new Map<number, number>();
     for (const node of next.nodes) {
       const column = depth.get(node.id) ?? 0;
-      const row = rows.get(column) ?? 0;
-      node.ui = { x: column * 270 + 60, y: row * 210 + 60 };
-      rows.set(column, row + 1);
+      const spec = getSpec(node.type);
+      const rows = Math.max(spec?.inputs.length ?? 0, spec?.outputs.length ?? 0, 1);
+      const y = columnTop.get(column) ?? 0;
+      node.ui = { x: column * 230, y };
+      columnTop.set(column, y + 36 + rows * 24 + 12 + 24);
     }
-    if (open(next)) notice = 'Arranged nodes by graph dependency.';
+    if (open(next)) {
+      notice = 'Arranged.';
+      frameGraph();
+    }
   }
   function showCommand() {
     if (!doc) return;
@@ -717,7 +757,7 @@
     try {
       const imported = JSON.parse(await file.text()) as GraphDocument;
       await hydrateAssets(imported);
-      open(imported);
+      if (open(imported)) frameGraph();
     } catch (cause) { error = String(cause); }
     input.value = '';
   }
@@ -775,14 +815,20 @@
       if (!response.ok) throw new Error('Example preset unavailable; rebuild the assets.');
       if (open(await response.json() as GraphDocument)) {
         selectedId = null;
-        notice = 'Two independent cubes, materials and lights loaded.';
+        frameGraph();
+        notice = 'Two materials example loaded.';
       }
     } catch (cause) {
       error = String(cause);
     }
   }
   function reset() {
-    if (window.confirm('Replace the composition with the default graph?')) open(engine.defaultGraph());
+    // Opening pushes the current composition onto the undo stack.
+    if (open(engine.defaultGraph())) {
+      selectedId = null;
+      frameGraph();
+      notice = 'Default scene loaded.';
+    }
   }
   function keydown(event: KeyboardEvent) {
     if (event.key === 'Escape' && commandOpen) {
@@ -818,51 +864,73 @@
 
 <section class="graph-workspace" aria-label="Procedural node editor">
   <header class="bar">
-    <strong>GRAFIX <span>/ patch</span></strong>
-    <input class="name" aria-label="Composition name" value={doc?.name ?? 'Loading…'} disabled={!doc}
+    <strong class="brand">Grafix</strong>
+    <input class="name" aria-label="Composition name" value={doc?.name ?? ''} disabled={!doc}
       onchange={(event) => {
         if (!doc) return;
         const next = clone(doc); next.name = event.currentTarget.value; open(next);
       }}/>
-    <button onclick={undo} disabled={!history.length} title="Undo">↶</button>
-    <button onclick={redo} disabled={!future.length} title="Redo">↷</button>
-    <button onclick={showCommand} disabled={!doc} title="Quick add (Tab)">+ Add</button>
-    <button onclick={arrangeGraph} disabled={!doc} title="Arrange graph nodes">Arrange</button>
-    <button onclick={download} disabled={!doc}>Save</button>
+    <div class="history">
+      <button class="icon" onclick={undo} disabled={!history.length} aria-label="Undo" title="Undo (⌘Z)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4 2.5 7.5 6 11M3 7.5h6.5a3.5 3.5 0 0 1 0 7H8"/></svg>
+      </button>
+      <button class="icon" onclick={redo} disabled={!future.length} aria-label="Redo" title="Redo (⇧⌘Z)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4l3.5 3.5L10 11M13 7.5H6.5a3.5 3.5 0 0 0 0 7H8"/></svg>
+      </button>
+    </div>
+    <button onclick={showCommand} disabled={!doc} title="Add node (Tab)">Add node</button>
+    <button onclick={arrangeGraph} disabled={!doc}>Arrange</button>
+    <span class="spacer">
+      {#if error}<span class="bar-error" role="alert" title={error}>{error}</span>
+      {:else if notice}<span class="status" role="status">{notice}</span>{/if}
+    </span>
+    <select class="examples" aria-label="Load example" disabled={!doc} value=""
+      onchange={(event) => {
+        const choice = event.currentTarget.value;
+        event.currentTarget.value = '';
+        if (choice === 'default') reset();
+        else if (choice === 'two') void loadTwoObjects();
+      }}>
+      <option value="" disabled>Examples</option>
+      <option value="default">Default scene</option>
+      <option value="two">Two materials</option>
+    </select>
     <label class="import">Open<input type="file" accept=".json,application/json" onchange={upload}/></label>
     <label class="import">Import GLB<input type="file" accept=".glb,model/gltf-binary"
       aria-label="Import GLB asset" onchange={importGlb}/></label>
-    <button onclick={reset} disabled={!doc}>Reset</button>
-    <button onclick={loadTwoObjects} disabled={!doc} title="Load editable two-material example">Two objects</button>
-    {#if notice}<span class="status" role="status">{notice}</span>{/if}
-    {#if error}<span class="bar-error" role="alert" title={error}>{error}</span>{/if}
+    <button class="primary" onclick={download} disabled={!doc}>Save</button>
   </header>
   <div class="body" bind:this={bodyElement}
     style:--palette-width={paletteWidth + 'px'}
     style:--inspector-width={inspectorWidth + 'px'}>
     <aside class="palette">
-      <label for="grafix-node-search">Nodes</label>
-      <input id="grafix-node-search" placeholder="Search…" bind:value={search} disabled={!doc}/>
-      <div class="palette-list">
-        {#each results as spec (spec.type_id)}
-          <button title={spec.description + ' (click or drag to canvas)'}
-            aria-label={'Add ' + spec.title}
-            draggable={!!doc}
-            ondragstart={(event) => dragStart(event, spec)}
-            onclick={() => add(spec)}
-            disabled={!doc}>
-            <small>{spec.category}</small><span>{spec.title}</span>
-          </button>
-        {/each}
-      </div>
+      <input id="grafix-node-search" aria-label="Search nodes" placeholder="Search nodes"
+        bind:value={search} disabled={!doc}/>
+      {#each paletteGroups as group (group.name)}
+        <section class="palette-group" aria-label={group.name}>
+          <h4>{group.name}</h4>
+          {#each group.specs as spec (spec.type_id)}
+            <button title={spec.description}
+              aria-label={'Add ' + spec.title}
+              draggable={!!doc}
+              ondragstart={(event) => dragStart(event, spec)}
+              onclick={() => add(spec)}
+              disabled={!doc}>
+              <i style:background={PORT_COLORS[spec.outputs[0]?.data_type] ?? '#6b7480'}></i>{spec.title}
+            </button>
+          {/each}
+        </section>
+      {:else}
+        <p class="empty">No nodes match.</p>
+      {/each}
       {#if assetLibrary.length}
         <div class="asset-library" aria-label="Imported GLB library">
-          <strong>Assets · {assetLibrary.length}</strong>
+          <h4>Imported models</h4>
           {#each assetLibrary as item (item.id)}
             <button aria-label={'Add asset ' + item.name} title={item.id}
               onclick={() => void addAssetReference(item.id, item.name).catch(cause =>
                 (error = String(cause)))}>
-              <span>◈ {item.name}</span>
+              <span>{item.name}</span>
               <small>{(item.size / 1_000_000).toFixed(2)} MB</small>
             </button>
           {/each}
@@ -874,7 +942,8 @@
       onpointerup={endPane} onpointercancel={endPane}></button>
     <div class="flow" role="application" aria-label="Node graph canvas" bind:this={flowElement} ondragover={dragOver} ondrop={drop}>
       {#if doc}
-        <SvelteFlow bind:nodes bind:edges {nodeTypes} fitView minZoom={0.2}
+        <SvelteFlow bind:nodes bind:edges {nodeTypes} colorMode="dark"
+          fitView fitViewOptions={{ padding: 0.08, maxZoom: 1 }} minZoom={0.2}
           isValidConnection={validConnection}
           onconnect={connect}
           ondelete={onDeleted}
@@ -883,10 +952,11 @@
           onnodedragstop={syncPositions}>
           <Background variant={BackgroundVariant.Dots} gap={22} size={1}/>
           <Controls/>
-          <MiniMap pannable zoomable nodeStrokeWidth={2}/>
+          <MiniMap pannable zoomable width={148} height={96} bgColor="#12161c"
+            maskColor="rgb(8 10 13 / 0.6)" nodeColor="#3a4352" nodeBorderRadius={4}/>
         </SvelteFlow>
       {:else}
-        <p class="loading">Waiting for WebGPU engine…</p>
+        <p class="loading">Starting engine…</p>
       {/if}
     </div>
     <button type="button" class="pane-divider" aria-label="Resize inspector"
@@ -894,19 +964,20 @@
       onpointerup={endPane} onpointercancel={endPane}></button>
     <aside class="inspector">
       {#if selected && selectedSpec}
-        <small class="eyebrow">{selectedSpec.category} / {selected.type}</small>
-        <h3>{selected.label ?? selectedSpec.title}</h3>
-        <label class="rename-label" for="grafix-node-title">Node name</label>
         <input id="grafix-node-title" class="node-title" aria-label="Node name"
+          title="Rename node"
           value={selected.label ?? selectedSpec.title}
+          onkeydown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
           onchange={(event) => renameNode(event.currentTarget.value)}/>
-        <button class="duplicate-node" onclick={duplicate} title="Duplicate selected node">Duplicate ⌘D</button>
-        {#if selectedActive && hasTransform}
-          <button class="duplicate-node" onclick={() => engine.frameNode(selected.id)} title="Focus the viewport on this object (F)">Frame in viewport · F</button>
-        {/if}
         <p class="description">{selectedSpec.description}</p>
+        <div class="node-actions">
+          <button onclick={duplicate} title="Duplicate (⌘D)">Duplicate</button>
+          {#if selectedActive && hasTransform}
+            <button onclick={() => engine.frameNode(selected.id)} title="Frame in viewport (F)">Frame in viewport</button>
+          {/if}
+        </div>
         {#if selectedActive}
-          <p class="active-note">● Connected to render output</p>
+          <p class="active-note">Connected to render output</p>
           {#if selectedExecution?.state === 'partial'}
             <p class="partial-note" role="status">{selectedExecution.message}. Native/built-in cloning uses full Bevy PBR.</p>
           {/if}
@@ -970,12 +1041,13 @@
             </div>
             {#each ['position', 'rotation', 'scale'] as group}
               <div class="transform-group">
-                <div class="transform-label">{group}{group === 'rotation' ? ' (°)' : ''}</div>
+                <div class="transform-label">{humanize(group)}{group === 'rotation' ? ' °' : ''}</div>
                 <div class="transform-axes">
                   {#each ['x', 'y', 'z'] as axis}
                     {@const key = group + '_' + axis}
                     {@const param = selectedSpec.params.find((entry) => entry.name === key)}
                     {#if param}
+                      <div class="axis-cell">
                       <label class="axis-control" for={selected.id + '-' + key}>
                         <span class:axis-x={axis === 'x'} class:axis-y={axis === 'y'} class:axis-z={axis === 'z'}>{axis.toUpperCase()}</span>
                         <input
@@ -1002,12 +1074,12 @@
                           {selectedTracks.some((track) => track.parameter === key) ? '◆' : '◇'}
                         </button>
                       {/if}
+                      </div>
                     {/if}
                   {/each}
                 </div>
               </div>
             {/each}
-            <p class="transform-hint">Edit XYZ here, or drag the axis controls over the viewport.</p>
           </div>
         {/if}
         {#if selectedSpec.params.length}
@@ -1020,7 +1092,7 @@
             {#each group.params as param (param.name)}
               <div class="parameter">
                 <label for={selected.id + '-' + param.name}>
-                  {param.name.replaceAll('_', ' ')}
+                  {humanize(param.name)}
                   {#if param.unit}<span class="parameter-unit">{param.unit}</span>{/if}
                 </label>
                 {#if param.kind === 'number'}
@@ -1092,7 +1164,7 @@
         {/each}
         {#if selectedTracks.length}
           <section class="animation-tracks" aria-label="Animation tracks">
-            <h4>Animation · {selectedTracks.length} tracks</h4>
+            <h4>Animation</h4>
             {#each selectedTracks as track (track.parameter)}
               <div class="animation-track">
                 <strong>{track.parameter}</strong>
@@ -1119,9 +1191,7 @@
         {/if}
         <div class="actions"><button class="danger" onclick={remove}>Delete node</button></div>
       {:else}
-        <h3>Inspector</h3>
-        <p class="description">Select a node to edit. Drag between typed sockets to connect operations.</p>
-        <p class="description">The Rust runtime rejects cycles and incompatible connections without disturbing the live scene.</p>
+        <p class="empty">Select a node to edit it.</p>
       {/if}
       {#if error}
         <p class="graph-error" role="alert">{error}</p>
@@ -1147,107 +1217,140 @@
           </button>
         {/each}
       </div>
-      <small>Enter: add first match · Esc: dismiss</small>
     </dialog>
   </div>
 {/if}
 <style>
-.graph-workspace { display:grid; grid-template-rows:42px minmax(0,1fr); height:100%; min-height:0; background:#101216; border-top:1px solid #303640; }
-.bar { display:flex; align-items:center; gap:6px; padding:5px 9px; border-bottom:1px solid #303640; overflow:hidden; }
-.bar strong { font:600 11px var(--mono); letter-spacing:.08em; white-space:nowrap; }
-.bar strong span { color:#8b919c; font-weight:400; }
-.bar .name { flex:1; min-width:70px; max-width:250px; background:#161a20; color:#d7dce4; border:1px solid #333b48; padding:5px 7px; border-radius:4px; }
-.bar button,.import { padding:5px 8px; font:11px var(--mono); white-space:nowrap; }
-.status { color:#9cc1a7; font:10px var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.bar-error { color:#ff8e82; font:10px var(--mono); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px; }
-.import { border:1px solid #303640; background:#1b2028; border-radius:5px; cursor:pointer; }
+.graph-workspace { display:grid; grid-template-rows:48px minmax(0,1fr); height:100%; min-height:0; background:#101216; border-top:1px solid var(--line); }
+
+.bar { display:flex; align-items:center; gap:8px; padding:0 12px; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; }
+.bar::-webkit-scrollbar { display:none; }
+.bar > * { flex:none; }
+.brand { font-size:14px; font-weight:700; margin-right:4px; }
+.bar .name { width:220px; min-width:90px; flex:0 1 220px; background:transparent; color:var(--text); border:1px solid transparent; padding:5px 8px; border-radius:var(--radius); }
+.bar .name:hover { border-color:var(--line); }
+.bar .name:focus { border-color:#3a4352; background:#161a20; outline:none; }
+.history { display:flex; gap:2px; }
+.icon { display:grid; place-items:center; width:30px; height:30px; padding:0; background:transparent; border-color:transparent; }
+.icon:hover:not(:disabled) { background:var(--panel-raised); border-color:var(--line); }
+.icon svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.spacer { flex:1 1 auto; min-width:16px; display:flex; justify-content:flex-end; overflow:hidden; }
+.status, .bar-error { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+.status { color:var(--muted); }
+.bar-error { color:var(--danger); }
+.examples { height:30px; padding:0 8px; color:var(--text); background:var(--panel-raised); border:1px solid var(--line); border-radius:var(--radius); cursor:pointer; }
+.import { display:inline-flex; align-items:center; height:30px; padding:0 10px; border:1px solid var(--line); background:var(--panel-raised); border-radius:var(--radius); cursor:pointer; white-space:nowrap; }
+.import:hover { border-color:#3a404b; }
 .import input { display:none; }
- .body { display:grid; grid-template-columns: var(--palette-width) 6px minmax(0,1fr) 6px var(--inspector-width); min-height:0; }
-.pane-divider { background:#252c36; border-inline:1px solid #39404b; cursor:col-resize; touch-action:none; }
+.bar button:not(.icon) { height:30px; padding:0 10px; white-space:nowrap; }
+.bar .primary { background:#1f3a4f; border-color:#2f5876; }
+.bar .primary:hover:not(:disabled) { background:#25465f; }
+
+.body { display:grid; grid-template-columns: var(--palette-width) 5px minmax(0,1fr) 5px var(--inspector-width); min-height:0; }
+.pane-divider { padding:0; border:0; border-radius:0; background:var(--line); cursor:col-resize; touch-action:none; }
 .pane-divider:hover { background:#4d657b; }
-.rename-label { display:block; font:10px var(--mono); color:#90a8bb; margin:8px 0 4px; }
-.node-title,.property-filter { width:100%; box-sizing:border-box; background:#181e28; border:1px solid #3b4555; border-radius:4px; padding:6px; color:#e2e8f2; font:11px var(--mono); }
-.duplicate-node { margin-top:6px; font:10px var(--mono); }
-.property-filter { margin-top:18px; }
-.parameter .exact-label { grid-column:2; display:flex; align-items:center; }
-.exact-label input { width:76px; padding:5px; border:1px solid #465160; background:#1b222b; color:#e0e9f2; border-radius:3px; font:11px var(--mono); }
-.reset-property { grid-column:2; justify-self:end; padding:1px 7px; font:12px var(--mono); color:#9aaebf; }
-.command-backdrop { position:fixed; inset:0; z-index:999; background:rgb(0 0 0/.62); display:grid; place-items:start center; padding-top:min(15vh,130px); }
-.command-dialog { background:#1b222e; border:1px solid #53647b; border-radius:9px; width:min(430px,calc(100vw - 36px)); box-shadow:0 30px 90px #0008; padding:13px; display:grid; gap:10px; }
-.command-search { background:#111720; border:1px solid #475c75; color:#f4f6fa; padding:10px; border-radius:5px; width:100%; box-sizing:border-box; }
-.command-options { display:grid; gap:2px; max-height:390px; overflow:auto; }
-.command-options button { display:flex; justify-content:space-between; align-items:center; padding:9px; text-align:left; }
-.command-options small,.command-dialog>small { color:#9aacc0; font:10px var(--mono); }
-.flow :global(.svelte-flow__minimap) { background:#151d27; border:1px solid #364657; border-radius:5px; }
-.palette,.inspector { min-height:0; overflow-y:auto; padding:12px; }
-.palette { border-right:1px solid #303640; }
-.palette label { display:block; font-size:11px; font-weight:600; margin-bottom:7px; }
-.palette>input { display:block; width:100%; margin-bottom:10px; padding:7px; background:#171b22; border:1px solid #343b46; color:inherit; border-radius:4px; }
-.asset-library { margin-top:15px; padding-top:9px; border-top:1px solid #3a4654;
-  display:grid; gap:4px; }
-.asset-library strong { font:600 10px var(--mono); color:#b5cce0; margin-bottom:5px; }
-.asset-library button { text-align:left; padding:7px; border:1px solid #313c49;
-  background:#202735; color:#d4e3ec; border-radius:4px; display:grid; gap:3px; cursor:pointer; }
-.asset-library button small { color:#8297a6; font:9px var(--mono); }
-.palette-list { display:grid; gap:2px; }
-.palette-list button { text-align:left; display:grid; gap:2px; background:transparent; border:none; padding:6px; cursor:grab; }
-.palette-list button:hover { background:#222733; }
-.palette-list small { font:9px var(--mono); color:#8390a0; }
-.palette-list span { font-size:11px; }
-.flow { position:relative; min-width:0; background:#11151b; }
-.flow :global(.svelte-flow) { width:100%; height:100%; }
-.flow :global(.svelte-flow__controls) { background:#1d222b; border:1px solid #3b4553; }
-.flow :global(.svelte-flow__controls-button) { background:#222835; color:#c8d0dd; border-color:#3b4553; }
-.flow :global(.svelte-flow__edge-path) { stroke:#778a9e; stroke-width:1.4; }
-.flow :global(.svelte-flow__edge.selected .svelte-flow__edge-path) { stroke:#82c8f4; }
-.loading { padding:14px; color:var(--muted); }
-.inspector { border-left:1px solid #303640; }
-.inspector h3 { margin:5px 0 10px; font-size:13px; }
-.eyebrow { font:10px var(--mono); color:#8d9cab; }
-.description { color:#9ca7b7; font-size:11px; line-height:1.55; }
-.active-note { color:#9fdbb4; font:11px var(--mono); }
-.runtime-value { color:#c2d9e6; font:11px var(--mono); }
-.partial-note { color:#e4c18f; background:#30271e; padding:8px; border-radius:4px; font:11px/1.45 var(--mono); }
-.inactive-note { border:1px solid #63543d; background:#2b261f; border-radius:5px; padding:9px; font-size:11px; color:#efcca0; line-height:1.45; }
-.inactive-note button { display:block; font:11px var(--mono); margin:9px 0 4px; width:100%; white-space:normal; }
+
+.palette, .inspector { min-height:0; overflow-y:auto; padding:12px; }
+.palette > input { display:block; width:100%; margin-bottom:8px; padding:7px 9px; background:#161a20; border:1px solid var(--line); color:inherit; border-radius:var(--radius); }
+.palette-group { display:grid; gap:1px; margin-top:12px; }
+.palette-group h4, .asset-library h4 { margin:0 0 4px; padding:0 8px; font-size:12px; font-weight:600; color:var(--muted); }
+.palette-group button { display:flex; align-items:center; gap:8px; text-align:left; background:transparent; border:none; padding:5px 8px; cursor:grab; }
+.palette-group button:hover { background:#1d222b; }
+.palette-group i { flex:none; width:8px; height:8px; border-radius:50%; }
+.empty { margin:8px; color:var(--muted); }
+.asset-library { margin-top:16px; padding-top:12px; border-top:1px solid var(--line); display:grid; gap:2px; }
+.asset-library button { display:grid; gap:2px; text-align:left; padding:6px 8px; background:transparent; border:none; }
+.asset-library button:hover { background:#1d222b; }
+.asset-library button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.asset-library button small { color:var(--muted); font-size:11px; }
+
+.flow { position:relative; min-width:0; background:#0f1217; }
+.flow :global(.svelte-flow) { width:100%; height:100%; --xy-background-color:#0f1217; --xy-background-pattern-color:#262c36; }
+.flow :global(.svelte-flow__controls) { box-shadow:none; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+.flow :global(.svelte-flow__controls-button) { background:#181c23; color:#c8d0dd; border-bottom-color:var(--line); }
+.flow :global(.svelte-flow__controls-button:hover) { background:#222833; }
+.flow :global(.svelte-flow__minimap) { border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+.flow :global(.svelte-flow__attribution) { background:transparent; opacity:.45; }
+.flow :global(.svelte-flow__edge-path) { stroke:#5d6b7c; stroke-width:1.5; }
+.flow :global(.svelte-flow__edge.selected .svelte-flow__edge-path) { stroke:var(--accent); }
+.loading { padding:16px; color:var(--muted); }
+
+.inspector { border-left:1px solid var(--line); }
+.node-title { width:100%; margin:0 0 4px -8px; width:calc(100% + 8px); padding:4px 8px; background:transparent; border:1px solid transparent; border-radius:var(--radius); color:var(--text); font-size:15px; font-weight:600; }
+.node-title:hover { border-color:var(--line); }
+.node-title:focus { border-color:#3a4352; background:#161a20; outline:none; }
+.description { margin:0 0 12px; color:var(--muted); line-height:1.5; }
+.node-actions { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; }
+.node-actions button { padding:5px 10px; }
+.active-note { margin:0 0 4px; color:var(--ok); }
+.runtime-value { margin:0; color:var(--muted); font:12px var(--mono); }
+.partial-note { margin:8px 0 0; padding:8px 10px; color:#e4c18f; background:#2a241c; border-radius:var(--radius); line-height:1.45; }
+.inactive-note { padding:10px; background:#25211b; border-radius:var(--radius); color:#efcca0; line-height:1.45; }
+.inactive-note button { display:block; width:100%; margin:10px 0 4px; white-space:normal; }
 .inactive-note small { display:block; color:#baa88c; }
-.transform-controls { border-top:1px solid #323c49; padding-top:12px; margin-top:16px; }
+.make-visible { width:100%; margin:12px 0 0; padding:8px; white-space:normal; }
+.material-target { display:grid; gap:8px; margin-top:12px; padding:10px; background:#161a20; border-radius:var(--radius); }
+.material-target select { width:100%; padding:6px; background:#1c222c; color:var(--text); border:1px solid var(--line); border-radius:4px; }
+.material-target code { font:11px var(--mono); color:var(--muted); }
+.material-target small { color:var(--muted); }
+
+h4 { font-size:13px; }
+.transform-controls, .parameter-group, .animation-tracks { margin-top:20px; padding-top:14px; border-top:1px solid var(--line); }
 .transform-heading { display:flex; justify-content:space-between; align-items:center; }
-.transform-heading h4 { margin:0; font:600 11px var(--mono); text-transform:uppercase; letter-spacing:.08em; }
-.reset-transform { padding:3px 6px; font:10px var(--mono); }
-.transform-group { margin-top:12px; }
-.transform-label { color:#aab8cb; font:10px var(--mono); text-transform:capitalize; margin-bottom:5px; }
+.reset-transform { padding:3px 8px; font-size:12px; }
+.transform-group { margin-top:10px; }
+.transform-label { margin-bottom:4px; color:var(--muted); font-size:12px; }
 .transform-axes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
-.axis-control { min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:4px; font:10px var(--mono); }
-.axis-control span { font-weight:700; }
+.axis-cell { display:flex; gap:2px; min-width:0; }
+.axis-cell .axis-control { flex:1; }
+.axis-control { position:relative; min-width:0; }
+.axis-control span { position:absolute; left:7px; top:50%; transform:translateY(-50%); font-size:11px; font-weight:700; pointer-events:none; }
 .axis-x { color:#e3a2a2; } .axis-y { color:#a9d5a9; } .axis-z { color:#a9bde8; }
-.axis-control input { width:100%; min-width:0; box-sizing:border-box; background:#1a2028; border:1px solid #3a4351; border-radius:3px; color:#e0e6ee; padding:5px 3px; font:11px var(--mono); }
-.transform-hint { color:#8093a8; font:10px/1.45 var(--mono); }
-.make-visible { margin:12px 0 0; width:100%; font:11px var(--mono); white-space:normal; padding:8px; }
-.keyframe-button { cursor:pointer; border:1px solid #826f55; color:#ebbe7e;
-  background:#342b24; border-radius:3px; padding:3px 6px; }
-.animation-tracks { margin-top:14px; border-top:1px solid #455062; padding-top:12px; }
-.animation-tracks h4 { font:600 11px var(--mono); color:#eac48b; }
-.animation-track { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin:9px 0; }
-.animation-track strong { font:10px var(--mono); }
-.animation-track select { background:#1c222c; color:#ebeff7; }
+.axis-control input { width:100%; min-width:0; padding:5px 4px 5px 20px; background:#161a20; border:1px solid var(--line); border-radius:4px; color:var(--text); font:12px var(--mono); }
+.keyframe-button { flex:none; width:22px; padding:0; color:#ebbe7e; background:transparent; border:1px solid transparent; border-radius:4px; font-size:11px; }
+.keyframe-button:hover { border-color:#4d4234; }
+.property-filter { width:100%; margin-top:20px; padding:6px 9px; background:#161a20; border:1px solid var(--line); border-radius:var(--radius); color:var(--text); }
+.parameter-group h4 { margin:0 0 2px; }
+.parameter { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; align-items:center; column-gap:4px; row-gap:4px; margin-top:12px; }
+.parameter > label:first-child { color:#cad2df; }
+.parameter-unit { margin-left:4px; color:var(--muted); font-size:11px; }
+.exact-label input { width:72px; padding:3px 6px; background:#161a20; border:1px solid var(--line); border-radius:4px; color:var(--text); font:12px var(--mono); text-align:right; }
+.reset-property { padding:1px 6px; background:transparent; border-color:transparent; color:var(--muted); font-size:13px; }
+.reset-property:hover { color:var(--text); border-color:var(--line); }
+.parameter input[type="range"], .parameter select, .property-color { grid-column:1/-1; width:100%; }
+.parameter input[type="range"] { accent-color:var(--accent); margin:2px 0 0; }
+.parameter select { padding:5px 6px; background:#161a20; color:var(--text); border:1px solid var(--line); border-radius:4px; }
+.property-check { justify-self:end; accent-color:var(--accent); cursor:pointer; }
+.property-color { height:28px; padding:2px; background:#161a20; border:1px solid var(--line); border-radius:4px; cursor:pointer; }
+.asset-ref { grid-column:1/-1; font:11px var(--mono); color:var(--muted); }
+.animation-tracks h4 { color:#eac48b; }
+.animation-track { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0; }
+.animation-track strong { font-weight:500; }
+.animation-track select { background:#161a20; color:var(--text); border:1px solid var(--line); border-radius:4px; }
 .animation-keys { flex-basis:100%; display:flex; flex-wrap:wrap; gap:4px; }
-.animation-keys button { font:10px var(--mono); padding:3px 5px; color:#d6c5a3;
-  border:1px solid #504639; border-radius:3px; background:#312b25; }
-.parameter-group { margin-top:16px; border-top:1px solid #333e4a; padding-top:10px; }
-.parameter-group h4 { font:600 10px var(--mono); letter-spacing:.075em; color:#90a8ba; text-transform:uppercase; margin:0 0 6px; }
-.parameter-unit { text-transform:none; opacity:.6; margin-left:4px; font:10px var(--mono); }
-.property-check { justify-self:end; cursor:pointer; accent-color:#82c8f4; }
-.property-color { grid-column:1/-1; width:100%; height:29px; background:#1c222c; border:1px solid #3a4450; padding:2px; cursor:pointer; }
-.material-target { display:grid; gap:7px; margin-top:12px; padding:8px; border:1px solid #3a4654; border-radius:5px; }
-.material-target label { font:11px var(--mono); }
-.material-target select { width:100%; background:#1c222c; color:#dce5f2; }
-.parameter { display:grid; grid-template-columns:minmax(0,1fr) auto auto; column-gap:6px; row-gap:6px; margin:16px 0 0; }
-.parameter label { color:#cad2df; font-size:11px; text-transform:capitalize; }
-.parameter input[type="range"],.parameter select { grid-column:1/-1; width:100%; accent-color:#82c8f4; }
-.parameter select { background:#1c222c; color:#dce5f2; padding:6px; border:1px solid #3a4450; }
-.actions { margin-top:20px; } .danger { color:#ff998d; }
-.graph-error { padding:9px; background:#361f22; color:#ffaaa0; overflow-wrap:anywhere; font-size:11px; }
-@media (max-width:1000px) { .body { grid-template-columns:110px 5px minmax(0,1fr) 5px 210px; } }
-@media (max-width:700px) { .palette,.pane-divider { display:none; } .body { grid-template-columns:minmax(0,1fr) 200px; } .bar strong span,.bar .name { display:none; } }
+.animation-keys button { padding:2px 6px; color:#d6c5a3; background:#2a251f; border:1px solid #4d4234; border-radius:4px; font:11px var(--mono); }
+.actions { margin-top:24px; }
+.danger { color:#ff998d; }
+.graph-error { margin-top:16px; padding:9px; background:#361f22; color:#ffaaa0; border-radius:var(--radius); overflow-wrap:anywhere; }
+
+.command-backdrop { position:fixed; inset:0; z-index:999; display:grid; place-items:start center; padding-top:min(15vh,130px); background:rgb(0 0 0 / .55); }
+.command-dialog { position:static; display:grid; gap:8px; width:min(420px,calc(100vw - 32px)); padding:10px; background:#1a1f28; border:1px solid #3a4558; border-radius:10px; box-shadow:0 30px 90px #0008; color:var(--text); }
+.command-search { width:100%; padding:10px; background:#11151c; border:1px solid #3a4558; border-radius:var(--radius); color:var(--text); }
+.command-options { display:grid; gap:1px; max-height:380px; overflow:auto; }
+.command-options button { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; text-align:left; background:transparent; border-color:transparent; }
+.command-options button:hover, .command-options button:focus-visible { background:#252c38; }
+.command-options small { color:var(--muted); font-size:12px; }
+
+@media (max-width:1000px) {
+  .body { grid-template-columns:140px 5px minmax(0,1fr) 5px 260px; }
+  .flow :global(.svelte-flow__minimap) { display:none; }
+}
+@media (max-width:700px) {
+  .body { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
+  .palette, .pane-divider { display:none; }
+  .body:has(.node-title) { grid-template-rows:minmax(0,1fr) minmax(0,55%); }
+  .inspector { border-left:0; border-top:1px solid var(--line); }
+  .inspector:not(:has(.node-title)) { display:none; }
+  .bar .name { display:none; }
+}
 </style>
