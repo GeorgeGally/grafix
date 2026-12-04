@@ -474,21 +474,27 @@ fn sync_graph_scene(
     asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut objects: Query<(
-        Entity,
-        &mut GraphObject,
-        &mut Transform,
-        &mut Visibility,
-        Option<&MeshMaterial3d<StandardMaterial>>,
-        Option<&Mesh3d>,
-    )>,
-    mut lights: Query<(
-        Entity,
-        &GraphLight,
-        &mut Transform,
-        &mut Visibility,
-        &mut DirectionalLight,
-    )>,
+    mut objects: Query<
+        (
+            Entity,
+            &mut GraphObject,
+            &mut Transform,
+            &mut Visibility,
+            Option<&MeshMaterial3d<StandardMaterial>>,
+            Option<&Mesh3d>,
+        ),
+        Without<GraphLight>,
+    >,
+    mut lights: Query<
+        (
+            Entity,
+            &GraphLight,
+            &mut Transform,
+            &mut Visibility,
+            &mut DirectionalLight,
+        ),
+        Without<GraphObject>,
+    >,
 ) {
     if !desired.active {
         return;
@@ -828,5 +834,33 @@ mod twist_tests {
         assert!(top.z * bottom.z < 0.0);
         let (middle, _) = twist_point(Vec3::new(1.0, 0.0, 0.0), twist, 2.0);
         assert!((middle - Vec3::X).length() < 0.00001);
+    }
+}
+
+#[cfg(test)]
+mod system_access_tests {
+    use super::*;
+
+    /// Bevy validates query access when a system is initialised and panics
+    /// on overlapping mutable queries (B0001). In the browser that panic
+    /// stops the engine before the first frame.
+    #[test]
+    fn scene_systems_have_disjoint_query_access() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems((
+            apply_graph_transforms,
+            spin_model,
+            apply_params,
+            apply_graph_visibility,
+            sync_graph_scene,
+            sync_ambient,
+            spin_graph_models,
+            disable_demo_lights,
+            pick_graph_object,
+        ));
+        schedule
+            .initialize(&mut world)
+            .expect("scene systems initialise");
     }
 }
