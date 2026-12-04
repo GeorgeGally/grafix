@@ -136,6 +136,18 @@ const nodeTypes = [
     ],
   },
   {
+    type_id: 'lighting.directional', title: 'Key Light', category: 'Lighting',
+    description: 'A directional light',
+    inputs: [], outputs: [{ name: 'light', data_type: 'light' }],
+    params: [
+      { name: 'intensity', kind: 'number', default: 8000, min: 0, max: 50000 },
+      { name: 'color', kind: 'color', default: [1, 1, 1] },
+      { name: 'rotation_x', kind: 'number', default: -45, min: -180, max: 180 },
+      { name: 'rotation_y', kind: 'number', default: 30, min: -180, max: 180 },
+      { name: 'enabled', kind: 'bool', default: true },
+    ],
+  },
+  {
     type_id: 'scene.compose', title: 'Scene', category: 'Rendering', description: 'Scene compositor',
     inputs: [
       { name: 'geometry', data_type: 'geometry' },

@@ -48,3 +48,10 @@ export interface SpatialSelection {
   active: boolean;
   position: { x: number; y: number; z: number };
 }
+
+/** Socket colour per data type, shared by node cards and the palette. */
+export const PORT_COLORS: Record<PortType, string> = {
+  effector: '#b4c89f', material: '#c6a7d5', geometry: '#dcb482', scene_object: '#dcb482',
+  instance_set: '#e8b27d', texture2_d: '#96b4ea', light: '#f1df9d', scene: '#ced7eb',
+  camera: '#c6b7fa', effect: '#a5cfba', float: '#b6c3ce',
+};

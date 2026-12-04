@@ -1617,18 +1617,20 @@ impl Node {
 impl Document {
     pub fn demo() -> Self {
         let mut nodes = vec![
-            Node::new("model", "asset.boombox", 80.0, 90.0),
-            Node::new("cube", "geometry.cube", 80.0, 280.0),
-            Node::new("material", "material.pbr", 80.0, 390.0),
-            Node::new("clones", "clone.fibonacci", 350.0, 280.0),
-            Node::new("light", "lighting.directional", 350.0, 530.0),
-            Node::new("field", "field.compute2d", 80.0, 510.0),
-            Node::new("scene", "scene.compose", 650.0, 190.0),
-            Node::new("camera", "camera.orbit", 650.0, 500.0),
-            Node::new("bloom", "fx.bloom", 930.0, 420.0),
-            Node::new("chromatic", "fx.aberration", 930.0, 590.0),
-            Node::new("vignette", "fx.vignette", 930.0, 740.0),
-            Node::new("output", "render.output", 1230.0, 180.0),
+            // Five dependency columns, 230 units apart, stacked tightly so
+            // the whole graph fits the editor pane at a readable zoom.
+            Node::new("model", "asset.boombox", 0.0, 0.0),
+            Node::new("cube", "geometry.cube", 0.0, 96.0),
+            Node::new("material", "material.pbr", 0.0, 192.0),
+            Node::new("field", "field.compute2d", 0.0, 288.0),
+            Node::new("clones", "clone.fibonacci", 230.0, 96.0),
+            Node::new("light", "lighting.directional", 230.0, 240.0),
+            Node::new("scene", "scene.compose", 460.0, 40.0),
+            Node::new("camera", "camera.orbit", 460.0, 240.0),
+            Node::new("bloom", "fx.bloom", 690.0, 120.0),
+            Node::new("chromatic", "fx.aberration", 690.0, 216.0),
+            Node::new("vignette", "fx.vignette", 690.0, 312.0),
+            Node::new("output", "render.output", 920.0, 40.0),
         ];
         // The default demo explicitly requests its decorative grid.
         // A fresh/empty scene starts without demo-owned geometry.

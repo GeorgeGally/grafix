@@ -15,7 +15,7 @@ WebGPU, a Svelte 5 interface, custom WGSL/WESL shaders. See
 
 ## First multi-object composition (Gate C0/C1)
 
-Run the editor, click **Two objects** in the graph toolbar, and select the red
+Run the editor, choose **Examples → Two materials** in the graph toolbar, and select the red
 and blue Cube or PBR Material nodes. Changes to transform, base colour,
 metallic, roughness and visibility are graph-owned, independent and persistent.
 The bundled [two-material-cubes preset](assets/presets/two-material-cubes.grafix.json)
