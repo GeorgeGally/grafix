@@ -89,7 +89,7 @@
   });
   function humanize(name: string): string {
     const words = name.replaceAll('_', ' ');
-    return words[0].toUpperCase() + words.slice(1);
+    return words.charAt(0).toUpperCase() + words.slice(1);
   }
 
   const commandResults = $derived(catalog.filter((spec) =>
@@ -1154,7 +1154,7 @@
                     value={String(selected.params[param.name] ?? param.default)}
                     onchange={(event) => paramValue(param.name, event.currentTarget.value)}>
                     {#each param.options ?? [] as option}
-                      <option value={option}>{option}</option>
+                      <option value={option}>{humanize(option)}</option>
                     {/each}
                   </select>
                 {/if}
