@@ -690,6 +690,7 @@ test('the built-in test beat drives bass and beat, and the pointer maps to -1..1
   expect(seen.beat).toBeGreaterThan(0.5);
   // Top-left is (-1, 1): +y is up. Three quarters across, three quarters down is (0.5, -0.5).
   expect(seen.pointer).toEqual([[-1, 1], [0.5, -0.5]]);
+});
 
 const graphOf = (page: Page) => page.evaluate(() => (window as any).__grafixGraph);
 const cardBox = (page: Page, id: string) =>
