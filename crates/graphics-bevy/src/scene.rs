@@ -63,11 +63,6 @@ struct GraphLight {
     id: String,
 }
 
-#[derive(Resource)]
-struct GraphSceneAssets {
-    cube: Handle<Mesh>,
-}
-
 #[derive(Component)]
 struct FieldPanel;
 
@@ -184,9 +179,6 @@ fn setup(
     // Standalone geometry is a separate scene output from its use as a
     // cloner source. Connecting Cube -> Scene.geometry makes it visible.
     let cube_mesh = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
-    commands.insert_resource(GraphSceneAssets {
-        cube: cube_mesh.clone(),
-    });
     commands.spawn((
         SceneCube,
         Visibility::Hidden,
@@ -521,43 +513,40 @@ fn sync_graph_scene(
                     || objects
                         .get(entity)
                         .is_ok_and(|(_, object, _, _, _, _)| object.asset_path == item.asset_path))
-            {
-                if let Ok((_, mut object, mut transform, mut visibility, material, mesh)) =
+                && let Ok((_, mut object, mut transform, mut visibility, material, mesh)) =
                     objects.get_mut(entity)
+            {
+                *transform = bevy_transform(item.transform);
+                *visibility = if item.visible {
+                    Visibility::Visible
+                } else {
+                    Visibility::Hidden
+                };
+                object.spin_speed = item.spin_speed;
+                if (object.geometry != item.geometry || object.twist != item.twist)
+                    && kind != &SceneKind::Model
                 {
-                    *transform = bevy_transform(item.transform);
-                    *visibility = if item.visible {
-                        Visibility::Visible
-                    } else {
-                        Visibility::Hidden
-                    };
-                    object.spin_speed = item.spin_speed;
-                    if (object.geometry != item.geometry || object.twist != item.twist)
-                        && kind != &SceneKind::Model
-                    {
-                        if let Some(mesh) = mesh {
-                            let previous = mesh.0.clone();
-                            commands.entity(entity).insert(Mesh3d(twisted_geometry_mesh(
-                                &mut meshes,
-                                item.kind,
-                                item.geometry,
-                                item.twist,
-                            )));
-                            meshes.remove(&previous);
-                        }
-                        object.geometry = item.geometry;
-                        object.twist = item.twist;
+                    if let Some(mesh) = mesh {
+                        let previous = mesh.0.clone();
+                        commands.entity(entity).insert(Mesh3d(twisted_geometry_mesh(
+                            &mut meshes,
+                            item.kind,
+                            item.geometry,
+                            item.twist,
+                        )));
+                        meshes.remove(&previous);
                     }
-                    if object.material != item.material {
-                        if let Some(material) = material {
-                            if let Some(mut asset) = materials.get_mut(&material.0) {
-                                apply_material(&mut asset, &item.material);
-                                object.material = item.material;
-                            }
-                        }
-                    }
-                    continue;
+                    object.geometry = item.geometry;
+                    object.twist = item.twist;
                 }
+                if object.material != item.material
+                    && let Some(material) = material
+                    && let Some(mut asset) = materials.get_mut(&material.0)
+                {
+                    apply_material(&mut asset, &item.material);
+                    object.material = item.material;
+                }
+                continue;
             }
             if let Some((_, _, material, mesh)) = existing_objects.get(&item.id) {
                 if let Some(mesh) = mesh {
@@ -642,14 +631,14 @@ fn sync_graph_scene(
             descriptor.color[1],
             descriptor.color[2],
         );
-        if let Some(&entity) = existing_lights.get(&descriptor.id) {
-            if let Ok((_, _, mut t, mut v, mut light)) = lights.get_mut(entity) {
-                *t = transform;
-                *v = visibility;
-                light.illuminance = descriptor.intensity;
-                light.color = color;
-                continue;
-            }
+        if let Some(&entity) = existing_lights.get(&descriptor.id)
+            && let Ok((_, _, mut t, mut v, mut light)) = lights.get_mut(entity)
+        {
+            *t = transform;
+            *v = visibility;
+            light.illuminance = descriptor.intensity;
+            light.color = color;
+            continue;
         }
         commands.spawn((
             GraphLight {
@@ -684,11 +673,11 @@ fn spin_graph_models(
     mut objects: Query<(&GraphObject, &mut Transform)>,
 ) {
     for (object, mut transform) in &mut objects {
-        if object.kind == SceneKind::Model {
-            if let Some(item) = scene.items.iter().find(|item| item.id == object.id) {
-                transform.rotation = bevy_transform(item.transform).rotation
-                    * Quat::from_rotation_y(object.spin_speed * playback.seconds);
-            }
+        if object.kind == SceneKind::Model
+            && let Some(item) = scene.items.iter().find(|item| item.id == object.id)
+        {
+            transform.rotation = bevy_transform(item.transform).rotation
+                * Quat::from_rotation_y(object.spin_speed * playback.seconds);
         }
     }
 }
@@ -790,10 +779,10 @@ fn pick_graph_object(
         }
         let (scale, _, position) = transform.to_scale_rotation_translation();
         let radius = graph_radius(object, scale);
-        if let Some(distance) = sphere_hit(ray.origin, *ray.direction, position, radius) {
-            if nearest.is_none_or(|(_, closest)| distance < closest) {
-                nearest = Some((&object.id, distance));
-            }
+        if let Some(distance) = sphere_hit(ray.origin, *ray.direction, position, radius)
+            && nearest.is_none_or(|(_, closest)| distance < closest)
+        {
+            nearest = Some((&object.id, distance));
         }
     }
     if let Some((id, _)) = nearest {

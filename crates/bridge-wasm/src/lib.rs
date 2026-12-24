@@ -196,7 +196,8 @@ mod web {
             graph_core::compile(&document).map_err(|e| JsValue::from_str(&e.to_string()))?;
         with_handles(|h| {
             h.graph.replace(document);
-            h.queue.push(EngineCommand::ApplyGraph(projection));
+            h.queue
+                .push(EngineCommand::ApplyGraph(Box::new(projection)));
         })
     }
 
@@ -218,7 +219,8 @@ mod web {
             let projection =
                 graph_core::compile(&candidate).map_err(|e| JsValue::from_str(&e.to_string()))?;
             h.graph.replace(candidate);
-            h.queue.push(EngineCommand::ApplyGraph(projection));
+            h.queue
+                .push(EngineCommand::ApplyGraph(Box::new(projection)));
             Ok::<(), JsValue>(())
         })?
     }

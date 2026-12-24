@@ -1236,12 +1236,11 @@ pub fn execution_status(doc: &Document) -> Result<Vec<NodeExecutionStatus>, Grap
             && valid.active.contains(&n.id)
             && option(n, "mode", "custom") == "custom"
     }) {
-        if let Some(source) = input(doc, &cloner.id, "source") {
-            if source.type_id == "geometry.cube" {
-                if let Some(material) = input(doc, &source.id, "material") {
-                    approximate_materials.insert(material.id.as_str());
-                }
-            }
+        if let Some(source) = input(doc, &cloner.id, "source")
+            && source.type_id == "geometry.cube"
+            && let Some(material) = input(doc, &source.id, "material")
+        {
+            approximate_materials.insert(material.id.as_str());
         }
     }
     Ok(doc
@@ -1451,143 +1450,142 @@ pub fn compile(doc: &Document) -> Result<Controls, GraphError> {
         output.params = params;
         return Ok(output);
     }
-    if let Some(scene) = input(doc, &renderer.id, "scene") {
-        if scene.type_id == "scene.compose" {
-            output.show_grid = flag(scene, "show_grid", false);
-            output.ambient_color = color(scene, "ambient_color", [0.75, 0.82, 1.0]);
-            output.ambient_brightness = number(scene, "ambient_brightness", 120.0);
-            for model in inputs(doc, &scene.id, "model") {
-                if model.type_id != "asset.boombox" && model.type_id != "asset.glb" {
-                    continue;
-                }
-                let uploaded = model.type_id == "asset.glb";
-                let path = model
-                    .params
-                    .get("asset_ref")
-                    .and_then(Value::as_str)
-                    .filter(|id| !id.is_empty())
-                    .map(|id| format!("uploads://{id}.glb"));
-                if uploaded && path.is_none() {
-                    continue;
-                }
-                output.scene_items.push(SceneItemDesc {
-                    id: model.id.clone(),
-                    kind: SceneKind::Model,
-                    geometry: GeometryDesc::default(),
-                    twist: None,
-                    asset_path: path,
-                    transform: spatial(
-                        model,
-                        if uploaded {
-                            Spatial::default()
-                        } else {
-                            Spatial {
-                                position: [0.0, 1.0, 0.0],
-                                scale: [100.0; 3],
-                                ..Spatial::default()
-                            }
-                        },
-                    ),
-                    visible: flag(model, "visible", true),
-                    material: MaterialDesc::default(),
-                    spin_speed: number(model, "spin_speed", if uploaded { 0.0 } else { 0.35 }),
-                });
+    if let Some(scene) = input(doc, &renderer.id, "scene")
+        && scene.type_id == "scene.compose"
+    {
+        output.show_grid = flag(scene, "show_grid", false);
+        output.ambient_color = color(scene, "ambient_color", [0.75, 0.82, 1.0]);
+        output.ambient_brightness = number(scene, "ambient_brightness", 120.0);
+        for model in inputs(doc, &scene.id, "model") {
+            if model.type_id != "asset.boombox" && model.type_id != "asset.glb" {
+                continue;
             }
-            for node in inputs(doc, &scene.id, "geometry") {
-                let Some((source, twist)) = resolve_geometry(doc, node) else {
-                    continue;
-                };
-                let Some(kind) = scene_kind(&source.type_id) else {
-                    continue;
-                };
-                output.scene_items.push(SceneItemDesc {
-                    id: node.id.clone(),
-                    kind,
-                    geometry: geometry_for(source),
-                    twist,
-                    asset_path: None,
-                    transform: spatial(source, Spatial::default()),
-                    visible: flag(source, "visible", true),
-                    material: material_for(doc, source),
-                    spin_speed: 0.0,
-                });
+            let uploaded = model.type_id == "asset.glb";
+            let path = model
+                .params
+                .get("asset_ref")
+                .and_then(Value::as_str)
+                .filter(|id| !id.is_empty())
+                .map(|id| format!("uploads://{id}.glb"));
+            if uploaded && path.is_none() {
+                continue;
             }
-            for light in inputs(doc, &scene.id, "light") {
-                if light.type_id != "lighting.directional" {
-                    continue;
-                }
-                output.scene_lights.push(LightDesc {
-                    id: light.id.clone(),
-                    transform: spatial(
-                        light,
+            output.scene_items.push(SceneItemDesc {
+                id: model.id.clone(),
+                kind: SceneKind::Model,
+                geometry: GeometryDesc::default(),
+                twist: None,
+                asset_path: path,
+                transform: spatial(
+                    model,
+                    if uploaded {
+                        Spatial::default()
+                    } else {
                         Spatial {
-                            position: [4.0, 7.0, 3.0],
-                            rotation: [-54.0, 53.0, 0.0],
+                            position: [0.0, 1.0, 0.0],
+                            scale: [100.0; 3],
                             ..Spatial::default()
-                        },
-                    ),
-                    intensity: number(light, "intensity", 8000.0),
-                    color: color(light, "color", [1.0; 3]),
-                    enabled: flag(light, "enabled", true),
-                });
-            }
-            if let Some(model) = input(doc, &scene.id, "model") {
-                output.model_visible = true;
-                params.insert("spin_speed".into(), number(model, "spin_speed", 0.35));
-                output.model_transform = spatial(model, output.model_transform);
-            }
-            if let Some(cube) = input(doc, &scene.id, "geometry") {
-                if cube.type_id == "geometry.cube" {
-                    output.cube_visible = true;
-                    output.cube_transform = spatial(cube, output.cube_transform);
-                }
-            }
-            if let Some(light) = input(doc, &scene.id, "light") {
-                params.insert("light_intensity".into(), number(light, "intensity", 8000.0));
-                output.light_transform = spatial(light, output.light_transform);
-            }
-            if let Some(field) = input(doc, &scene.id, "field") {
-                output.field_visible = true;
-                params.insert("field_speed".into(), number(field, "speed", 0.6));
-                params.insert("field_scale".into(), number(field, "scale", 4.0));
-                output.field_transform = spatial(field, output.field_transform);
-            }
-            if let Some(cloner) = input(doc, &scene.id, "clones") {
-                if input(doc, &cloner.id, "source").is_some() {
-                    output.clone_count = number(cloner, "count", 2000.0) as u32;
-                    output.clone_mode = option(cloner, "mode", "custom").into();
-                    output.clone_animate = option(cloner, "animate", "on") == "on";
-                    output.clone_distribution = match cloner.type_id.as_str() {
-                        "clone.grid" => "grid",
-                        "clone.radial" => "radial",
-                        _ => "fibonacci",
-                    }
-                    .into();
-                    output.clone_radius = number(cloner, "radius", 3.4);
-                    output.clone_spacing = number(cloner, "spacing", 0.7);
-                    output.clone_random = input(doc, &cloner.id, "effector").and_then(|node| {
-                        (node.type_id == "effector.random").then(|| RandomEffectorDesc {
-                            seed: number(node, "seed", 1.0) as u32,
-                            jitter: number(node, "jitter", 0.4),
-                            scale_variation: number(node, "scale_variation", 0.2),
-                        })
-                    });
-                    output.cloner_transform = spatial(cloner, output.cloner_transform);
-                    if let Some(node) = input(doc, &cloner.id, "source") {
-                        if let Some((source, twist)) = resolve_geometry(doc, node) {
-                            if let Some(kind) = scene_kind(&source.type_id) {
-                                output.cube_transform = spatial(source, output.cube_transform);
-                                output.clone_source_kind = kind;
-                                output.clone_source_geometry = geometry_for(source);
-                                output.clone_source_twist = twist;
-                                if input(doc, &source.id, "material")
-                                    .is_some_and(|material| material.type_id == "material.pbr")
-                                {
-                                    output.clone_material = Some(material_for(doc, source));
-                                }
-                            }
                         }
-                    }
+                    },
+                ),
+                visible: flag(model, "visible", true),
+                material: MaterialDesc::default(),
+                spin_speed: number(model, "spin_speed", if uploaded { 0.0 } else { 0.35 }),
+            });
+        }
+        for node in inputs(doc, &scene.id, "geometry") {
+            let Some((source, twist)) = resolve_geometry(doc, node) else {
+                continue;
+            };
+            let Some(kind) = scene_kind(&source.type_id) else {
+                continue;
+            };
+            output.scene_items.push(SceneItemDesc {
+                id: node.id.clone(),
+                kind,
+                geometry: geometry_for(source),
+                twist,
+                asset_path: None,
+                transform: spatial(source, Spatial::default()),
+                visible: flag(source, "visible", true),
+                material: material_for(doc, source),
+                spin_speed: 0.0,
+            });
+        }
+        for light in inputs(doc, &scene.id, "light") {
+            if light.type_id != "lighting.directional" {
+                continue;
+            }
+            output.scene_lights.push(LightDesc {
+                id: light.id.clone(),
+                transform: spatial(
+                    light,
+                    Spatial {
+                        position: [4.0, 7.0, 3.0],
+                        rotation: [-54.0, 53.0, 0.0],
+                        ..Spatial::default()
+                    },
+                ),
+                intensity: number(light, "intensity", 8000.0),
+                color: color(light, "color", [1.0; 3]),
+                enabled: flag(light, "enabled", true),
+            });
+        }
+        if let Some(model) = input(doc, &scene.id, "model") {
+            output.model_visible = true;
+            params.insert("spin_speed".into(), number(model, "spin_speed", 0.35));
+            output.model_transform = spatial(model, output.model_transform);
+        }
+        if let Some(cube) = input(doc, &scene.id, "geometry")
+            && cube.type_id == "geometry.cube"
+        {
+            output.cube_visible = true;
+            output.cube_transform = spatial(cube, output.cube_transform);
+        }
+        if let Some(light) = input(doc, &scene.id, "light") {
+            params.insert("light_intensity".into(), number(light, "intensity", 8000.0));
+            output.light_transform = spatial(light, output.light_transform);
+        }
+        if let Some(field) = input(doc, &scene.id, "field") {
+            output.field_visible = true;
+            params.insert("field_speed".into(), number(field, "speed", 0.6));
+            params.insert("field_scale".into(), number(field, "scale", 4.0));
+            output.field_transform = spatial(field, output.field_transform);
+        }
+        if let Some(cloner) = input(doc, &scene.id, "clones")
+            && input(doc, &cloner.id, "source").is_some()
+        {
+            output.clone_count = number(cloner, "count", 2000.0) as u32;
+            output.clone_mode = option(cloner, "mode", "custom").into();
+            output.clone_animate = option(cloner, "animate", "on") == "on";
+            output.clone_distribution = match cloner.type_id.as_str() {
+                "clone.grid" => "grid",
+                "clone.radial" => "radial",
+                _ => "fibonacci",
+            }
+            .into();
+            output.clone_radius = number(cloner, "radius", 3.4);
+            output.clone_spacing = number(cloner, "spacing", 0.7);
+            output.clone_random = input(doc, &cloner.id, "effector").and_then(|node| {
+                (node.type_id == "effector.random").then(|| RandomEffectorDesc {
+                    seed: number(node, "seed", 1.0) as u32,
+                    jitter: number(node, "jitter", 0.4),
+                    scale_variation: number(node, "scale_variation", 0.2),
+                })
+            });
+            output.cloner_transform = spatial(cloner, output.cloner_transform);
+            if let Some(node) = input(doc, &cloner.id, "source")
+                && let Some((source, twist)) = resolve_geometry(doc, node)
+                && let Some(kind) = scene_kind(&source.type_id)
+            {
+                output.cube_transform = spatial(source, output.cube_transform);
+                output.clone_source_kind = kind;
+                output.clone_source_geometry = geometry_for(source);
+                output.clone_source_twist = twist;
+                if input(doc, &source.id, "material")
+                    .is_some_and(|material| material.type_id == "material.pbr")
+                {
+                    output.clone_material = Some(material_for(doc, source));
                 }
             }
         }
