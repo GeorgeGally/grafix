@@ -562,9 +562,18 @@ test('dropping a modifier cable on a node drives the setting picked for it', asy
   await page.getByRole('button', { name: 'Add LFO' }).click();
   const lfo = await page.evaluate(() => (window as any).__grafixGraph.nodes
     .find((n: any) => n.type === 'animation.lfo').id);
+  // A click-added node recentres the view with a short animation; measure once it stops.
+  const clones = page.locator('.svelte-flow__node[data-id="clones"]');
+  let previous = '';
+  await expect.poll(async () => {
+    const now = JSON.stringify(await clones.boundingBox());
+    const settled = now === previous;
+    previous = now;
+    return settled;
+  }, { intervals: [300] }).toBe(true);
   const from = await page.locator(`.svelte-flow__node[data-id="${lfo}"] .svelte-flow__handle.source`)
     .first().boundingBox();
-  const to = await page.locator('.svelte-flow__node[data-id="clones"]').boundingBox();
+  const to = await clones.boundingBox();
   await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
   await page.mouse.down();
   await page.mouse.move(to!.x + to!.width / 2, to!.y + 12, { steps: 12 });
