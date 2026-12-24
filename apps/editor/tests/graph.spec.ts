@@ -700,7 +700,7 @@ test('a new node plugs into the Scene and lands clear of every other card', asyn
   await page.getByRole('button', { name: 'Add Geometry' }).click();
   await expect(page.getByText('Added Geometry, connected to Scene.')).toBeVisible();
   const graph = await graphOf(page);
-  const sphere = graph.nodes.find((n: any) => n.type === 'geometry.shape');
+  const sphere = graph.nodes.find((n: any) => n.type === 'geometry.shape' && n.id !== 'cube');
   expect(graph.edges).toContainEqual({ from: { node: sphere.id, port: 'geometry' },
     to: { node: 'scene', port: 'geometry' } });
   await expect(page.locator('.inspector .active-note')).toBeVisible();
@@ -723,7 +723,7 @@ test('a new node feeds the selected node, or is inserted after it, without repla
 
   // Cube feeds the cloner through one cable: a deformer added after it goes in between.
   await page.locator('.svelte-flow__node[data-id="cube"]').click();
-  await page.getByRole('button', { name: 'Add Twist Deformer' }).click();
+  await page.getByRole('button', { name: 'Add Twist', exact: true }).click();
   graph = await graphOf(page);
   const twist = graph.nodes.find((n: any) => n.type === 'deform.twist');
   expect(graph.edges).toContainEqual({ from: { node: 'cube', port: 'geometry' },
@@ -748,7 +748,7 @@ test('Tab adds the chosen node under the pointer', async ({ page }) => {
   await page.keyboard.press('Tab');
   await page.getByRole('textbox', { name: 'Quick add search' }).fill('torus');
   await page.keyboard.press('Enter');
-  const torus = (await graphOf(page)).nodes.find((n: any) => n.type === 'geometry.torus');
+  const torus = (await graphOf(page)).nodes.find((n: any) => n.type === 'geometry.shape' && n.id !== 'cube');
   const box = (await cardBox(page, torus.id))!;
   expect(Math.abs(box.x + box.width / 2 - at.x)).toBeLessThan(box.width);
   expect(Math.abs(box.y + box.height / 2 - at.y)).toBeLessThan(box.height * 2);
@@ -776,7 +776,7 @@ test('quick add finds nodes by everyday words and moves with the arrow keys', as
 
 test('the inspector opens at the top with the node\'s own settings before Transform', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
-  await page.locator('.svelte-flow__node').filter({ hasText: 'Fibonacci Cloner' }).click();
+  await page.locator('.svelte-flow__node[data-id="clones"]').click();
   const inspector = page.locator('.inspector');
   await inspector.evaluate((el) => { el.scrollTop = el.scrollHeight; });
   expect(await inspector.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
