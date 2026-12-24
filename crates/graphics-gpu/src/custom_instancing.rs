@@ -60,6 +60,9 @@ pub struct InstanceData {
     pub emissive: [f32; 4],
     /// A global-time coefficient and offset used by the custom vertex shader.
     pub playback: [f32; 4],
+    /// Noise effector: amplitude, field scale, speed, scale amount. Zero
+    /// amplitude and scale amount leave clones untouched.
+    pub effector: [f32; 4],
 }
 
 /// A set of instances drawn with one call. Bump `generation` whenever `data`
@@ -226,6 +229,11 @@ impl SpecializedMeshPipeline for InstancingPipeline {
                     format: VertexFormat::Float32x4,
                     offset: VertexFormat::Float32x4.size() * 6,
                     shader_location: 9,
+                },
+                VertexAttribute {
+                    format: VertexFormat::Float32x4,
+                    offset: VertexFormat::Float32x4.size() * 7,
+                    shader_location: 10,
                 },
             ],
         });

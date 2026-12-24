@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod examples;
 mod migrate;
 mod project;
 mod registry;
@@ -15,6 +16,7 @@ mod validate;
 #[cfg(test)]
 mod tests;
 
+pub use examples::*;
 pub use project::*;
 pub use registry::*;
 pub use signals::*;
@@ -388,7 +390,7 @@ impl Document {
             Node::new("cube", "geometry.cube", 0.0, 96.0),
             Node::new("material", "material.pbr", 0.0, 192.0),
             Node::new("field", "field.compute2d", 0.0, 330.0),
-            Node::new("clones", "clone.fibonacci", 230.0, 96.0),
+            Node::new("clones", "clone.fibonacci", 230.0, 96.0).with("auto_size", json!(true)),
             Node::new("light", "lighting.directional", 230.0, 240.0),
             // The default demo explicitly requests its decorative grid.
             Node::new("scene", "scene.compose", 460.0, 40.0).with("show_grid", json!(true)),

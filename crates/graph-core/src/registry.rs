@@ -301,8 +301,11 @@ fn cloner(type_id: &'static str, title: &'static str, description: &'static str)
         .output("instances", DataType::InstanceSet)
 }
 
-fn clone_settings(animate: &'static str) -> [ParamSpec; 2] {
+fn clone_settings(animate: &'static str) -> [ParamSpec; 3] {
     [
+        // Off keeps every copy at its source's size; on shrinks copies as
+        // the count grows, as format 1 always did.
+        toggle("auto_size", false),
         choice("mode", "custom", vec!["custom", "builtin", "unbatched"]).group("Rendering"),
         choice("animate", animate, vec!["on", "off"]).group("Rendering"),
     ]

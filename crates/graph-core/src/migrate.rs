@@ -11,7 +11,9 @@ use crate::{GraphError, err};
 ///   `effects` stack;
 /// - LFO minimum and maximum were fractions of the driven parameter's range
 ///   and are now absolute values, so they are rescaled for what they drive;
-/// - the inert Add node became Math (add).
+/// - the inert Add node became Math (add);
+/// - cloners gained `auto_size`, on for every format 1 cloner because
+///   format 1 always shrank copies as their count grew.
 pub(crate) fn v1_to_v2(value: &mut Value) -> Result<(), GraphError> {
     let malformed = || err("not a grafix document: nodes and edges must be arrays");
     let types: BTreeMap<String, String> = value["nodes"]
@@ -54,6 +56,9 @@ pub(crate) fn v1_to_v2(value: &mut Value) -> Result<(), GraphError> {
     let mut copies = Vec::new();
     let mut repoint = Vec::new();
     for node in nodes.iter_mut() {
+        if node["type"].as_str().is_some_and(|t| t.starts_with("clone.")) {
+            node["params"]["auto_size"] = json!(true);
+        }
         if node["type"] == "math.add" {
             node["type"] = json!("signal.math");
             node["params"]["operation"] = json!("add");

@@ -1,32 +1,40 @@
-//! The Gate A scene: a glTF model with PBR materials, a directional key light
-//! with shadows, two coloured point lights, a custom-material floor, and a
-//! panel showing the compute shader's output. Camera is HDR with bloom,
-//! tonemapping and the custom post-process pass.
+//! The scene the graph describes: procedural shapes and glTF models with
+//! PBR materials and textures, sun, point and spot lights, fog and a sky
+//! gradient, all diffed against what is already shown so entities and GPU
+//! assets survive edits. Before a graph loads, the native host shows a
+//! fixed demo (a glTF model, key and fill lights, the grid floor and the
+//! compute field).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
-use bevy::window::PrimaryWindow;
-
-use bevy::mesh::VertexAttributeValues;
 use bevy::{
-    camera::Hdr, core_pipeline::tonemapping::Tonemapping, light::CascadeShadowConfigBuilder,
-    post_process::bloom::Bloom, prelude::*,
+    camera::Hdr,
+    core_pipeline::tonemapping::Tonemapping,
+    light::{CascadeShadowConfigBuilder, NotShadowCaster, NotShadowReceiver},
+    math::Affine2,
+    mesh::VertexAttributeValues,
+    post_process::bloom::Bloom,
+    prelude::*,
+    render::render_resource::Face,
+    window::PrimaryWindow,
 };
-use graph_core::{GeometryDesc, MaterialDesc, SceneKind, Spatial, TwistDesc};
+use graph_core::{
+    LightDesc, LightKind, MaterialDesc, PostDesc, SceneKind, ShapeDesc, SkyDesc, Spatial,
+};
 use graphics_gpu::{ComputeFieldImage, ComputeFieldParams, PostProcessSettings};
 
 use crate::{
-    commands::{
-        CommandQueue, EngineParams, GraphSceneState, GraphSpatialState, GraphVisibility,
-        PlaybackClock,
-    },
+    commands::{CommandQueue, EngineParams, GraphEnvironment, GraphPost, GraphScene, PlaybackClock},
     floor::{GridFloor, GridFloorMaterial},
+    mesh::shape_mesh,
     orbit::OrbitCamera,
+    textures::TextureRegistry,
 };
 
 pub const DEMO_MODEL: &str = "demo/BoomBox.glb";
+const SKY_RADIUS: f32 = 400.0;
 
-/// Root of the loaded glTF model; spun by `spin_speed`.
+/// Root of the demo glTF model; spun by `spin_speed`.
 #[derive(Component)]
 pub struct ModelRoot;
 
@@ -36,8 +44,8 @@ pub struct ModelRoot;
 #[derive(Resource)]
 pub struct ModelHandle(pub Handle<WorldAsset>);
 
-/// Whether the engine starts with the fixed Gate A demo scene (native host)
-/// or empty, waiting for a graph (browser editor and exported players).
+/// Whether the engine starts with the fixed demo scene (native host) or
+/// empty, waiting for a graph (browser editor and exported players).
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct DemoScene(pub bool);
 
@@ -45,33 +53,37 @@ pub struct DemoScene(pub bool);
 struct KeyLight;
 
 #[derive(Component)]
-struct SceneCube;
-
-#[derive(Component)]
 struct DemoPointLight;
 
 #[derive(Component)]
 struct DemoFloor;
 
+#[derive(Component)]
+struct FieldPanel;
+
+#[derive(Component)]
+struct SkyDome;
+
 /// Identity is graph-owned, never a transient Bevy Entity ID.
 #[derive(Component)]
-struct GraphObject {
-    id: String,
-    kind: SceneKind,
-    geometry: GeometryDesc,
-    twist: Option<TwistDesc>,
+pub(crate) struct GraphObject {
+    pub(crate) id: String,
+    model: bool,
+    shape: ShapeDesc,
     asset_path: Option<String>,
     material: MaterialDesc,
+    texture_revisions: [u64; 2],
     spin_speed: f32,
+    rotation: Quat,
+    /// Bounding radius in local units, for picking and framing.
+    pub(crate) radius: f32,
 }
 
 #[derive(Component)]
 struct GraphLight {
     id: String,
+    kind: LightKind,
 }
-
-#[derive(Component)]
-struct FieldPanel;
 
 pub(crate) struct ScenePlugin;
 
@@ -86,14 +98,16 @@ impl Plugin for ScenePlugin {
         .add_systems(
             Update,
             (
-                apply_graph_transforms.run_if(resource_changed::<GraphSpatialState>),
                 spin_model,
                 apply_params.run_if(resource_changed::<EngineParams>),
-                apply_graph_visibility,
-                sync_graph_scene.run_if(resource_changed::<GraphSceneState>),
-                sync_ambient.run_if(resource_changed::<GraphSceneState>),
+                apply_post,
+                apply_demo_visibility.run_if(resource_changed::<GraphScene>),
+                sync_environment,
+                sync_graph_scene.run_if(
+                    resource_changed::<GraphScene>.or(resource_changed::<TextureRegistry>),
+                ),
                 spin_graph_models,
-                disable_demo_lights,
+                follow_camera_with_sky,
                 pick_graph_object,
             )
                 .chain(),
@@ -120,11 +134,7 @@ fn setup(
             intensity: params.bloom,
             ..Bloom::NATURAL
         },
-        PostProcessSettings {
-            aberration: params.aberration,
-            vignette: params.vignette,
-            ..default()
-        },
+        PostProcessSettings::lens(params.aberration, params.vignette),
         orbit.transform(),
         orbit,
     ));
@@ -186,22 +196,6 @@ fn setup(
         })),
     ));
 
-    // Standalone geometry is a separate scene output from its use as a
-    // cloner source. Connecting Cube -> Scene.geometry makes it visible.
-    let cube_mesh = meshes.add(Cuboid::new(1.0, 1.0, 1.0));
-    commands.spawn((
-        SceneCube,
-        Visibility::Hidden,
-        Mesh3d(cube_mesh),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            base_color: Color::srgb(0.66, 0.82, 0.96),
-            metallic: 0.35,
-            perceptual_roughness: 0.42,
-            ..default()
-        })),
-        Transform::IDENTITY,
-    ));
-
     // The compute shader's storage texture, shown as an emissive panel.
     commands.spawn((
         FieldPanel,
@@ -215,6 +209,22 @@ fn setup(
             ..default()
         })),
         Transform::from_xyz(0.0, 2.4, -4.0),
+    ));
+
+    commands.spawn((
+        SkyDome,
+        Visibility::Hidden,
+        NotShadowCaster,
+        NotShadowReceiver,
+        Mesh3d(meshes.add(sky_mesh())),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::WHITE,
+            unlit: true,
+            fog_enabled: false,
+            cull_mode: None,
+            ..default()
+        })),
+        Transform::from_scale(Vec3::splat(SKY_RADIUS)),
     ));
 }
 
@@ -230,248 +240,411 @@ fn spin_model(
 
 fn apply_params(
     params: Res<EngineParams>,
+    scene: Res<GraphScene>,
     mut lights: Query<&mut DirectionalLight, With<KeyLight>>,
-    mut cameras: Query<(&mut Bloom, &mut PostProcessSettings)>,
     mut field: ResMut<ComputeFieldParams>,
 ) {
     for mut light in &mut lights {
-        light.illuminance = params.light_intensity;
-    }
-    for (mut bloom, mut post) in &mut cameras {
-        bloom.intensity = params.bloom;
-        post.aberration = params.aberration;
-        post.vignette = params.vignette;
+        light.illuminance = if scene.active {
+            0.0
+        } else {
+            params.light_intensity
+        };
     }
     field.speed = params.field_speed;
     field.scale = params.field_scale;
 }
 
-/// Apply transforms to stable scene entities without triggering GLB reloads.
-/// Rotations are authored in degrees in the editor and use YXZ Euler order.
-fn apply_graph_transforms(
-    spatial: Res<GraphSpatialState>,
-    mut objects: Query<
-        (
-            &mut Transform,
-            Option<&ModelRoot>,
-            Option<&SceneCube>,
-            Option<&FieldPanel>,
-            Option<&KeyLight>,
-        ),
-        Or<(
-            With<ModelRoot>,
-            With<SceneCube>,
-            With<FieldPanel>,
-            With<KeyLight>,
-        )>,
-    >,
-) {
-    for (mut transform, model, cube, field, light) in &mut objects {
-        let source = if model.is_some() {
-            spatial.model
-        } else if cube.is_some() {
-            spatial.cube
-        } else if field.is_some() {
-            spatial.field
-        } else if light.is_some() {
-            spatial.light
-        } else {
-            continue;
-        };
-        transform.translation = Vec3::from_array(source.position);
-        transform.scale = Vec3::from_array(source.scale);
-        transform.rotation = Quat::from_euler(
-            EulerRot::YXZ,
-            source.rotation[1].to_radians(),
-            source.rotation[0].to_radians(),
-            source.rotation[2].to_radians(),
+fn linear(color: [f32; 3]) -> LinearRgba {
+    LinearRgba::from(Color::srgb(color[0], color[1], color[2]))
+}
+
+/// The camera's effect stack: the graph's while one is active, otherwise
+/// the demo's bloom, aberration and vignette.
+pub(crate) fn post_settings(post: &PostDesc, seconds: f32) -> PostProcessSettings {
+    let mut settings = PostProcessSettings::lens(post.aberration, post.vignette);
+    if let Some((amount, size)) = post.grain {
+        settings.lens.z = amount;
+        settings.lens.w = size;
+    }
+    if let Some(grade) = post.grade {
+        settings.grade = Vec4::new(
+            grade.exposure,
+            grade.contrast,
+            grade.saturation,
+            grade.hue_shift,
         );
+        let tint = linear(grade.tint);
+        settings.tint = Vec4::new(tint.red, tint.green, tint.blue, 0.0);
+    }
+    settings.tint.w = seconds;
+    if let Some(kaleido) = post.kaleido {
+        settings.warp.x = kaleido.segments;
+        settings.warp.y = kaleido.rotation;
+        settings.warp.z = kaleido.zoom;
+    }
+    if let Some(cell) = post.pixelate {
+        settings.warp.w = cell;
+    }
+    if let Some(feedback) = post.feedback {
+        settings.feedback = Vec4::new(
+            feedback.amount,
+            feedback.zoom,
+            feedback.rotation,
+            feedback.hue_drift,
+        );
+    }
+    settings
+}
+
+fn apply_post(
+    time: Res<Time>,
+    params: Res<EngineParams>,
+    scene: Res<GraphScene>,
+    post: Res<GraphPost>,
+    mut cameras: Query<(&mut Bloom, &mut PostProcessSettings)>,
+) {
+    let stack = if scene.active {
+        post.0
+    } else {
+        PostDesc {
+            bloom: params.bloom,
+            aberration: params.aberration,
+            vignette: params.vignette,
+            ..PostDesc::default()
+        }
+    };
+    let settings = post_settings(&stack, time.elapsed_secs_wrapped());
+    for (mut bloom, mut current) in &mut cameras {
+        if bloom.intensity != stack.bloom {
+            bloom.intensity = stack.bloom;
+        }
+        *current = settings;
     }
 }
 
-fn apply_graph_visibility(
-    graph: Res<GraphVisibility>,
-    scene: Res<GraphSceneState>,
-    spatial: Res<GraphSpatialState>,
+fn visibility(visible: bool) -> Visibility {
+    if visible {
+        Visibility::Visible
+    } else {
+        Visibility::Hidden
+    }
+}
+
+pub(crate) fn spatial_rotation(node: Spatial) -> Quat {
+    Quat::from_euler(
+        EulerRot::YXZ,
+        node.rotation[1].to_radians(),
+        node.rotation[0].to_radians(),
+        node.rotation[2].to_radians(),
+    )
+}
+
+/// Rotations are authored in degrees in the editor and use YXZ Euler order.
+pub(crate) fn bevy_transform(source: Spatial) -> Transform {
+    Transform {
+        translation: Vec3::from_array(source.position),
+        rotation: spatial_rotation(source),
+        scale: Vec3::from_array(source.scale),
+    }
+}
+
+/// Demo entities give way to the graph; the field panel follows the graph.
+fn apply_demo_visibility(
+    scene: Res<GraphScene>,
     mut objects: Query<
         (
             &mut Visibility,
-            Option<&ModelRoot>,
-            Option<&SceneCube>,
-            Option<&FieldPanel>,
-            Option<&DemoFloor>,
+            &mut Transform,
+            Has<ModelRoot>,
+            Has<FieldPanel>,
+            Has<DemoFloor>,
         ),
-        Or<(
-            With<ModelRoot>,
-            With<SceneCube>,
-            With<FieldPanel>,
-            With<DemoFloor>,
-        )>,
+        Or<(With<ModelRoot>, With<FieldPanel>, With<DemoFloor>)>,
     >,
+    mut fills: Query<&mut PointLight, With<DemoPointLight>>,
+    mut key: Query<&mut DirectionalLight, With<KeyLight>>,
+    params: Res<EngineParams>,
 ) {
-    for (mut visibility, model, cube, field, floor) in &mut objects {
-        let visible = if model.is_some() {
-            !scene.active && graph.model
-        } else if cube.is_some() {
-            !scene.active && spatial.cube_visible
-        } else if field.is_some() {
-            graph.field
-        } else if floor.is_some() {
+    for (mut shown, mut transform, model, field, floor) in &mut objects {
+        let visible = if model {
+            !scene.active
+        } else if field {
+            if scene.active {
+                transform.set_if_neq(bevy_transform(scene.field_transform));
+            }
+            scene.field_visible
+        } else if floor {
             !scene.active || scene.show_grid
         } else {
             false
         };
-        *visibility = if visible {
-            Visibility::Visible
+        shown.set_if_neq(visibility(visible));
+    }
+    // Demo lights must not contaminate a graph-authored lighting rig.
+    for mut light in &mut fills {
+        let intensity = if scene.active { 0.0 } else { 250_000.0 };
+        if light.intensity != intensity {
+            light.intensity = intensity;
+        }
+    }
+    for mut light in &mut key {
+        let intensity = if scene.active {
+            0.0
         } else {
-            Visibility::Hidden
+            params.light_intensity
         };
+        if light.illuminance != intensity {
+            light.illuminance = intensity;
+        }
     }
 }
 
-fn sync_ambient(scene: Res<GraphSceneState>, mut ambient: ResMut<GlobalAmbientLight>) {
+/// A unit sphere whose vertex colours hold the sky gradient.
+fn sky_mesh() -> Mesh {
+    let mut mesh = Sphere::new(1.0).mesh().uv(48, 24);
+    let count = mesh.count_vertices();
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.0_f32; 4]; count]);
+    mesh
+}
+
+/// Vertical gradient: bottom below the horizon, top above it.
+pub(crate) fn sky_color(sky: &SkyDesc, height: f32) -> LinearRgba {
+    let (from, to, t) = if height >= 0.0 {
+        (sky.horizon, sky.top, height.min(1.0).powf(0.6))
+    } else {
+        (sky.horizon, sky.bottom, (-height).min(1.0).powf(0.5))
+    };
+    let (a, b) = (linear(from), linear(to));
+    LinearRgba::rgb(
+        a.red + (b.red - a.red) * t,
+        a.green + (b.green - a.green) * t,
+        a.blue + (b.blue - a.blue) * t,
+    )
+}
+
+fn sync_environment(
+    mut commands: Commands,
+    scene: Res<GraphScene>,
+    environment: Res<GraphEnvironment>,
+    mut clear: ResMut<ClearColor>,
+    mut ambient: ResMut<GlobalAmbientLight>,
+    cameras: Query<Entity, With<OrbitCamera>>,
+    mut sky: Query<(&Mesh3d, &mut Visibility), With<SkyDome>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut applied: Local<Option<(GraphEnvironment, [f32; 3], [f32; 3], u32)>>,
+) {
     if !scene.active {
         return;
     }
+    let key = (
+        *environment,
+        scene.background,
+        scene.ambient_color,
+        scene.ambient_brightness.to_bits(),
+    );
+    if *applied == Some(key) {
+        return;
+    }
+    let previous_sky = applied.and_then(|(e, ..)| e.0.sky);
+    *applied = Some(key);
+
+    clear.0 = Color::srgb(
+        scene.background[0],
+        scene.background[1],
+        scene.background[2],
+    );
     ambient.color = Color::srgb(
         scene.ambient_color[0],
         scene.ambient_color[1],
         scene.ambient_color[2],
     );
     ambient.brightness = scene.ambient_brightness;
-}
 
-fn bevy_transform(source: Spatial) -> Transform {
-    Transform {
-        translation: Vec3::from_array(source.position),
-        rotation: Quat::from_euler(
-            EulerRot::YXZ,
-            source.rotation[1].to_radians(),
-            source.rotation[0].to_radians(),
-            source.rotation[2].to_radians(),
-        ),
-        scale: Vec3::from_array(source.scale),
+    for camera in &cameras {
+        match environment.0.fog {
+            Some(fog) => {
+                let falloff = match fog.mode {
+                    1 => FogFalloff::Linear {
+                        start: fog.start,
+                        end: fog.end,
+                    },
+                    3 => FogFalloff::ExponentialSquared {
+                        density: fog.density,
+                    },
+                    _ => FogFalloff::Exponential {
+                        density: fog.density,
+                    },
+                };
+                commands.entity(camera).insert(DistanceFog {
+                    color: Color::srgb(fog.color[0], fog.color[1], fog.color[2]),
+                    // Light scattering towards the sun; alpha scales it.
+                    directional_light_color: Color::LinearRgba(LinearRgba::new(
+                        1.0,
+                        0.82,
+                        0.6,
+                        fog.sun_glow,
+                    )),
+                    directional_light_exponent: 24.0,
+                    falloff,
+                });
+            }
+            None => {
+                commands.entity(camera).remove::<DistanceFog>();
+            }
+        }
+    }
+
+    for (mesh, mut shown) in &mut sky {
+        shown.set_if_neq(visibility(environment.0.sky.is_some()));
+        let Some(desc) = environment.0.sky else {
+            continue;
+        };
+        if previous_sky == Some(desc) {
+            continue;
+        }
+        let Some(mut mesh) = meshes.get_mut(&mesh.0) else {
+            continue;
+        };
+        let Some(VertexAttributeValues::Float32x3(positions)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            continue;
+        };
+        let colors: Vec<[f32; 4]> = positions
+            .iter()
+            .map(|p| {
+                let c = sky_color(&desc, p[1]);
+                [c.red, c.green, c.blue, 1.0]
+            })
+            .collect();
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
     }
 }
 
-fn apply_material(target: &mut StandardMaterial, source: &MaterialDesc) {
-    target.base_color = Color::srgb(
+fn follow_camera_with_sky(
+    cameras: Query<&Transform, (With<OrbitCamera>, Without<SkyDome>)>,
+    mut sky: Query<&mut Transform, With<SkyDome>>,
+) {
+    let Ok(camera) = cameras.single() else {
+        return;
+    };
+    for mut transform in &mut sky {
+        if transform.translation != camera.translation {
+            transform.translation = camera.translation;
+        }
+    }
+}
+
+fn texture_revisions(material: &MaterialDesc, textures: &TextureRegistry) -> [u64; 2] {
+    let revision = |id: &Option<String>| id.as_deref().map_or(0, |id| textures.revision(id));
+    [
+        revision(&material.base_texture),
+        revision(&material.emissive_texture),
+    ]
+}
+
+fn apply_material(target: &mut StandardMaterial, source: &MaterialDesc, textures: &TextureRegistry) {
+    let opacity = source.opacity.clamp(0.0, 1.0);
+    target.base_color = Color::srgba(
         source.base_color[0],
         source.base_color[1],
         source.base_color[2],
+        opacity,
     );
+    target.alpha_mode = if opacity < 1.0 {
+        AlphaMode::Blend
+    } else {
+        AlphaMode::Opaque
+    };
     target.metallic = source.metallic;
     target.perceptual_roughness = source.roughness;
+    let emissive = linear(source.emissive_color);
+    let strength = source.emissive_strength;
     target.emissive = LinearRgba::rgb(
-        source.emissive_color[0] * source.emissive_strength,
-        source.emissive_color[1] * source.emissive_strength,
-        source.emissive_color[2] * source.emissive_strength,
+        emissive.red * strength,
+        emissive.green * strength,
+        emissive.blue * strength,
     );
+    target.clearcoat = source.clearcoat;
+    target.unlit = source.unlit;
+    target.double_sided = source.double_sided;
+    target.cull_mode = if source.double_sided {
+        None
+    } else {
+        Some(Face::Back)
+    };
+    let image = |id: &Option<String>| id.as_deref().and_then(|id| textures.image(id));
+    target.base_color_texture = image(&source.base_texture);
+    target.emissive_texture = image(&source.emissive_texture);
+    target.uv_transform = Affine2::from_scale(Vec2::splat(source.texture_scale.max(0.001)));
 }
 
-fn new_material(source: &MaterialDesc) -> StandardMaterial {
+pub(crate) fn standard_material(
+    source: &MaterialDesc,
+    textures: &TextureRegistry,
+) -> StandardMaterial {
     let mut material = StandardMaterial::default();
-    apply_material(&mut material, source);
+    apply_material(&mut material, source, textures);
     material
 }
 
-/// Diff the desired graph-owned objects against existing Bevy entity IDs.
-/// Existing cube entities and material assets are reused when positions or
-/// colours change; deletion despawns only the associated graph node entity.
-/// Produce a new GPU mesh only when source geometry changes. Graph objects
-/// each own their mesh handle so changing sphere radius cannot mutate cube B.
-pub(crate) fn geometry_mesh(
-    meshes: &mut Assets<Mesh>,
-    kind: SceneKind,
-    geometry: GeometryDesc,
-) -> Handle<Mesh> {
-    match kind {
-        SceneKind::Cube => meshes.add(Cuboid::new(geometry.width, geometry.height, geometry.depth)),
-        SceneKind::Sphere => meshes.add(
-            Sphere::new(geometry.radius)
-                .mesh()
-                .uv(geometry.segments, geometry.rings),
-        ),
-        SceneKind::Cylinder => meshes.add(Cylinder::new(geometry.radius, geometry.height)),
-        SceneKind::Plane => meshes.add(
-            Plane3d::default()
-                .mesh()
-                .size(geometry.width, geometry.depth),
-        ),
-        SceneKind::Torus => meshes.add(Torus::new(geometry.inner_radius, geometry.outer_radius)),
-        SceneKind::Model => unreachable!("GLB scene is not a procedural mesh"),
+fn spawn_light(commands: &mut Commands, light: &LightDesc) {
+    let color = Color::srgb(light.color[0], light.color[1], light.color[2]);
+    let mut entity = commands.spawn((
+        GraphLight {
+            id: light.id.clone(),
+            kind: light.kind,
+        },
+        bevy_transform(light.transform),
+        visibility(light.enabled),
+    ));
+    match light.kind {
+        LightKind::Directional => {
+            entity.insert((
+                DirectionalLight {
+                    illuminance: light.intensity,
+                    color,
+                    shadow_maps_enabled: light.shadows,
+                    ..default()
+                },
+                CascadeShadowConfigBuilder {
+                    num_cascades: 2,
+                    maximum_distance: 20.0,
+                    ..default()
+                }
+                .build(),
+            ));
+        }
+        LightKind::Point => {
+            entity.insert(PointLight {
+                intensity: light.intensity,
+                color,
+                range: light.range,
+                radius: light.radius,
+                shadow_maps_enabled: light.shadows,
+                ..default()
+            });
+        }
+        LightKind::Spot => {
+            entity.insert(SpotLight {
+                intensity: light.intensity,
+                color,
+                range: light.range,
+                radius: light.radius,
+                shadow_maps_enabled: light.shadows,
+                inner_angle: light.inner_angle.min(light.outer_angle).to_radians(),
+                outer_angle: light.outer_angle.to_radians(),
+                ..default()
+            });
+        }
     }
-}
-
-/// Deform a copied procedural mesh in local space. The source mesh is never
-/// modified, so each deformer can have its own geometry and materials.
-pub(crate) fn twisted_geometry_mesh(
-    meshes: &mut Assets<Mesh>,
-    kind: SceneKind,
-    geometry: GeometryDesc,
-    twist: Option<TwistDesc>,
-) -> Handle<Mesh> {
-    let handle = geometry_mesh(meshes, kind, geometry);
-    let Some(twist) = twist else {
-        return handle;
-    };
-    let Some(mut mesh) = meshes.get_mut(&handle) else {
-        return handle;
-    };
-    let positions = match mesh.attribute(Mesh::ATTRIBUTE_POSITION) {
-        Some(VertexAttributeValues::Float32x3(values)) => values.clone(),
-        _ => return handle,
-    };
-    let normals = match mesh.attribute(Mesh::ATTRIBUTE_NORMAL) {
-        Some(VertexAttributeValues::Float32x3(values)) => Some(values.clone()),
-        _ => None,
-    };
-    let axis_length = match twist.axis {
-        0 => geometry.width.max(geometry.radius * 2.0),
-        2 => geometry.depth.max(geometry.radius * 2.0),
-        _ => geometry.height.max(geometry.radius * 2.0),
-    };
-    let rotated: Vec<[f32; 3]> = positions
-        .iter()
-        .map(|position| {
-            let (point, _) = twist_point(Vec3::from_array(*position), twist, axis_length);
-            point.to_array()
-        })
-        .collect();
-    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, rotated);
-    if let Some(normals) = normals {
-        let rotated_normals: Vec<[f32; 3]> = normals
-            .iter()
-            .zip(&positions)
-            .map(|(normal, position)| {
-                let (_, rotation) = twist_point(Vec3::from_array(*position), twist, axis_length);
-                (rotation * Vec3::from_array(*normal))
-                    .normalize_or_zero()
-                    .to_array()
-            })
-            .collect();
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, rotated_normals);
-    }
-    handle
-}
-
-fn twist_point(point: Vec3, twist: TwistDesc, length: f32) -> (Vec3, Quat) {
-    let coord = point[twist.axis as usize] / (length * 0.5).max(0.001);
-    let normalized = coord.clamp(-1.0, 1.0);
-    let angle =
-        normalized.signum() * normalized.abs().powf(twist.falloff) * twist.angle.to_radians();
-    let axis = match twist.axis {
-        0 => Vec3::X,
-        2 => Vec3::Z,
-        _ => Vec3::Y,
-    };
-    let rotation = Quat::from_axis_angle(axis, angle);
-    (rotation * point, rotation)
 }
 
 fn sync_graph_scene(
     mut commands: Commands,
-    desired: Res<GraphSceneState>,
+    desired: Res<GraphScene>,
+    textures: Res<TextureRegistry>,
     model_asset: Option<Res<ModelHandle>>,
     asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -493,7 +666,9 @@ fn sync_graph_scene(
             &GraphLight,
             &mut Transform,
             &mut Visibility,
-            &mut DirectionalLight,
+            Option<&mut DirectionalLight>,
+            Option<&mut PointLight>,
+            Option<&mut SpotLight>,
         ),
         Without<GraphObject>,
     >,
@@ -502,233 +677,168 @@ fn sync_graph_scene(
         return;
     }
     let mut demo_model = model_asset.map(|handle| handle.0.clone());
-    let mut seen_objects = HashSet::new();
-    let mut existing_objects = HashMap::new();
-    for (entity, object, _, _, material, mesh) in &mut objects {
-        existing_objects.insert(
-            object.id.clone(),
-            (
-                entity,
-                object.kind,
-                material.map(|m| m.0.clone()),
-                mesh.map(|m| m.0.clone()),
-            ),
-        );
-    }
+    let mut existing: HashMap<String, (Entity, Option<Handle<StandardMaterial>>, Option<Handle<Mesh>>)> =
+        objects
+            .iter()
+            .map(|(entity, object, _, _, material, mesh)| {
+                (
+                    object.id.clone(),
+                    (entity, material.map(|m| m.0.clone()), mesh.map(|m| m.0.clone())),
+                )
+            })
+            .collect();
+    let release = |entry: (Entity, Option<Handle<StandardMaterial>>, Option<Handle<Mesh>>),
+                   commands: &mut Commands,
+                   meshes: &mut Assets<Mesh>,
+                   materials: &mut Assets<StandardMaterial>| {
+        let (entity, material, mesh) = entry;
+        if let Some(mesh) = mesh {
+            meshes.remove(&mesh);
+        }
+        if let Some(material) = material {
+            materials.remove(&material);
+        }
+        commands.entity(entity).despawn();
+    };
+
     for item in &desired.items {
-        seen_objects.insert(item.id.clone());
-        if let Some((entity, kind, _, _)) = existing_objects.get(&item.id) {
-            let entity = *entity;
-            if *kind == item.kind
-                && (item.kind != SceneKind::Model
-                    || objects
-                        .get(entity)
-                        .is_ok_and(|(_, object, _, _, _, _)| object.asset_path == item.asset_path))
-                && let Ok((_, mut object, mut transform, mut visibility, material, mesh)) =
-                    objects.get_mut(entity)
+        let model = item.shape.kind == SceneKind::Model;
+        let revisions = texture_revisions(&item.material, &textures);
+        if let Some(entry) = existing.remove(&item.id) {
+            let entity = entry.0;
+            if let Ok((_, mut object, mut transform, mut shown, material, mesh)) =
+                objects.get_mut(entity)
+                && object.model == model
+                && (!model || object.asset_path == item.asset_path)
             {
-                *transform = bevy_transform(item.transform);
-                *visibility = if item.visible {
-                    Visibility::Visible
-                } else {
-                    Visibility::Hidden
-                };
+                let target = bevy_transform(item.transform);
+                object.rotation = target.rotation;
                 object.spin_speed = item.spin_speed;
-                if (object.geometry != item.geometry || object.twist != item.twist)
-                    && kind != &SceneKind::Model
-                {
-                    if let Some(mesh) = mesh {
-                        let previous = mesh.0.clone();
-                        commands.entity(entity).insert(Mesh3d(twisted_geometry_mesh(
-                            &mut meshes,
-                            item.kind,
-                            item.geometry,
-                            item.twist,
-                        )));
-                        meshes.remove(&previous);
-                    }
-                    object.geometry = item.geometry;
-                    object.twist = item.twist;
+                if model {
+                    // Spin owns the rotation of models.
+                    transform.translation = target.translation;
+                    transform.scale = target.scale;
+                } else {
+                    transform.set_if_neq(target);
                 }
-                if object.material != item.material
+                shown.set_if_neq(visibility(item.visible));
+                if !model && object.shape != item.shape {
+                    if let Some(mesh) = mesh {
+                        let (built, radius) = shape_mesh(&item.shape);
+                        let _ = meshes.insert(&mesh.0, built);
+                        object.radius = radius;
+                    }
+                    object.shape = item.shape.clone();
+                }
+                if (object.material != item.material || object.texture_revisions != revisions)
                     && let Some(material) = material
                     && let Some(mut asset) = materials.get_mut(&material.0)
                 {
-                    apply_material(&mut asset, &item.material);
-                    object.material = item.material;
+                    apply_material(&mut asset, &item.material, &textures);
+                    object.material = item.material.clone();
+                    object.texture_revisions = revisions;
                 }
                 continue;
             }
-            if let Some((_, _, material, mesh)) = existing_objects.get(&item.id) {
-                if let Some(mesh) = mesh {
-                    meshes.remove(mesh);
-                }
-                if let Some(material) = material {
-                    materials.remove(material);
-                }
-            }
-            commands.entity(entity).despawn();
+            release(entry, &mut commands, &mut meshes, &mut materials);
         }
-        let identity = GraphObject {
-            id: item.id.clone(),
-            kind: item.kind,
-            geometry: item.geometry,
-            twist: item.twist,
-            asset_path: item.asset_path.clone(),
-            material: item.material,
-            spin_speed: item.spin_speed,
-        };
         let transform = bevy_transform(item.transform);
-        let visibility = if item.visible {
-            Visibility::Visible
-        } else {
-            Visibility::Hidden
+        let mut identity = GraphObject {
+            id: item.id.clone(),
+            model,
+            shape: item.shape.clone(),
+            asset_path: item.asset_path.clone(),
+            material: item.material.clone(),
+            texture_revisions: revisions,
+            spin_speed: item.spin_speed,
+            rotation: transform.rotation,
+            radius: 1.0,
         };
-        match item.kind {
-            SceneKind::Cube
-            | SceneKind::Sphere
-            | SceneKind::Cylinder
-            | SceneKind::Plane
-            | SceneKind::Torus => {
-                commands.spawn((
-                    identity,
-                    Mesh3d(twisted_geometry_mesh(
-                        &mut meshes,
-                        item.kind,
-                        item.geometry,
-                        item.twist,
-                    )),
-                    MeshMaterial3d(materials.add(new_material(&item.material))),
-                    transform,
-                    visibility,
-                ));
-            }
-            SceneKind::Model => {
-                let handle = match &item.asset_path {
-                    Some(path) => {
-                        asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned()))
-                    }
-                    None => demo_model
-                        .get_or_insert_with(|| {
-                            let handle =
-                                asset_server.load(GltfAssetLabel::Scene(0).from_asset(DEMO_MODEL));
-                            commands.insert_resource(ModelHandle(handle.clone()));
-                            handle
-                        })
-                        .clone(),
-                };
-                commands.spawn((identity, WorldAssetRoot(handle), transform, visibility));
-            }
+        if model {
+            let handle = match &item.asset_path {
+                Some(path) => asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned())),
+                None => demo_model
+                    .get_or_insert_with(|| {
+                        let handle = asset_server.load(GltfAssetLabel::Scene(0).from_asset(DEMO_MODEL));
+                        commands.insert_resource(ModelHandle(handle.clone()));
+                        handle
+                    })
+                    .clone(),
+            };
+            commands.spawn((identity, WorldAssetRoot(handle), transform, visibility(item.visible)));
+        } else {
+            let (mesh, radius) = shape_mesh(&item.shape);
+            identity.radius = radius;
+            commands.spawn((
+                identity,
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(materials.add(standard_material(&item.material, &textures))),
+                transform,
+                visibility(item.visible),
+            ));
         }
     }
-    for (id, (entity, _, material, mesh)) in existing_objects {
-        if !seen_objects.contains(&id) {
-            if let Some(mesh) = mesh {
-                meshes.remove(&mesh);
-            }
-            if let Some(material) = material {
-                materials.remove(&material);
-            }
-            commands.entity(entity).despawn();
-        }
+    for (_, entry) in existing {
+        release(entry, &mut commands, &mut meshes, &mut materials);
     }
 
-    let mut seen_lights = HashSet::new();
-    let mut existing_lights = HashMap::new();
-    for (entity, light, _, _, _) in &mut lights {
-        existing_lights.insert(light.id.clone(), entity);
-    }
-    for descriptor in &desired.lights {
-        seen_lights.insert(descriptor.id.clone());
-        let transform = bevy_transform(descriptor.transform);
-        let visibility = if descriptor.enabled {
-            Visibility::Visible
-        } else {
-            Visibility::Hidden
-        };
-        let color = Color::srgb(
-            descriptor.color[0],
-            descriptor.color[1],
-            descriptor.color[2],
-        );
-        if let Some(&entity) = existing_lights.get(&descriptor.id)
-            && let Ok((_, _, mut t, mut v, mut light)) = lights.get_mut(entity)
-        {
-            *t = transform;
-            *v = visibility;
-            light.illuminance = descriptor.intensity;
-            light.color = color;
-            continue;
-        }
-        commands.spawn((
-            GraphLight {
-                id: descriptor.id.clone(),
-            },
-            DirectionalLight {
-                illuminance: descriptor.intensity,
-                color,
-                shadow_maps_enabled: true,
-                ..default()
-            },
-            CascadeShadowConfigBuilder {
-                num_cascades: 2,
-                maximum_distance: 20.0,
-                ..default()
+    let mut existing_lights: HashMap<String, Entity> = lights
+        .iter()
+        .map(|(entity, light, ..)| (light.id.clone(), entity))
+        .collect();
+    for desc in &desired.lights {
+        let color = Color::srgb(desc.color[0], desc.color[1], desc.color[2]);
+        if let Some(entity) = existing_lights.remove(&desc.id) {
+            if let Ok((_, light, mut transform, mut shown, sun, point, spot)) = lights.get_mut(entity)
+                && light.kind == desc.kind
+            {
+                transform.set_if_neq(bevy_transform(desc.transform));
+                shown.set_if_neq(visibility(desc.enabled));
+                if let Some(mut sun) = sun {
+                    sun.illuminance = desc.intensity;
+                    sun.color = color;
+                    sun.shadow_maps_enabled = desc.shadows;
+                }
+                if let Some(mut point) = point {
+                    point.intensity = desc.intensity;
+                    point.color = color;
+                    point.range = desc.range;
+                    point.radius = desc.radius;
+                    point.shadow_maps_enabled = desc.shadows;
+                }
+                if let Some(mut spot) = spot {
+                    spot.intensity = desc.intensity;
+                    spot.color = color;
+                    spot.range = desc.range;
+                    spot.radius = desc.radius;
+                    spot.shadow_maps_enabled = desc.shadows;
+                    spot.inner_angle = desc.inner_angle.min(desc.outer_angle).to_radians();
+                    spot.outer_angle = desc.outer_angle.to_radians();
+                }
+                continue;
             }
-            .build(),
-            transform,
-            visibility,
-        ));
-    }
-    for (id, entity) in existing_lights {
-        if !seen_lights.contains(&id) {
             commands.entity(entity).despawn();
         }
+        spawn_light(&mut commands, desc);
+    }
+    for (_, entity) in existing_lights {
+        commands.entity(entity).despawn();
     }
 }
 
-fn spin_graph_models(
-    playback: Res<PlaybackClock>,
-    scene: Res<GraphSceneState>,
-    mut objects: Query<(&GraphObject, &mut Transform)>,
-) {
+fn spin_graph_models(playback: Res<PlaybackClock>, mut objects: Query<(&GraphObject, &mut Transform)>) {
     for (object, mut transform) in &mut objects {
-        if object.kind == SceneKind::Model
-            && let Some(item) = scene.items.iter().find(|item| item.id == object.id)
-        {
-            transform.rotation = bevy_transform(item.transform).rotation
-                * Quat::from_rotation_y(object.spin_speed * playback.seconds);
+        if object.model {
+            let rotation = object.rotation * Quat::from_rotation_y(object.spin_speed * playback.seconds);
+            if transform.rotation != rotation {
+                transform.rotation = rotation;
+            }
         }
     }
 }
 
-fn disable_demo_lights(
-    graph: Res<GraphSceneState>,
-    mut key: Query<&mut DirectionalLight, With<KeyLight>>,
-    mut fills: Query<&mut PointLight, With<DemoPointLight>>,
-    params: Res<EngineParams>,
-) {
-    // Demo fill lights must not contaminate a graph-authored lighting rig.
-    for mut light in &mut key {
-        let intensity = if graph.active {
-            0.0
-        } else {
-            params.light_intensity
-        };
-        if light.illuminance != intensity {
-            light.illuminance = intensity;
-        }
-    }
-    for mut light in &mut fills {
-        let intensity = if graph.active { 0.0 } else { 250_000.0 };
-        if light.intensity != intensity {
-            light.intensity = intensity;
-        }
-    }
-}
-
-/// Real camera rays select graph-owned objects, never demo entities.
-/// This uses conservative bounding spheres until mesh-precise picking ships.
+/// Real camera rays select graph-owned objects, never demo entities, using
+/// bounding spheres.
 fn sphere_hit(origin: Vec3, direction: Vec3, center: Vec3, radius: f32) -> Option<f32> {
     if radius <= 0.0 || !radius.is_finite() {
         return None;
@@ -750,27 +860,6 @@ fn sphere_hit(origin: Vec3, direction: Vec3, center: Vec3, radius: f32) -> Optio
     } else {
         None
     }
-}
-
-fn graph_radius(object: &GraphObject, scale: Vec3) -> f32 {
-    let local = match object.kind {
-        SceneKind::Sphere => object.geometry.radius,
-        SceneKind::Cylinder => {
-            (object.geometry.radius.powi(2) + (object.geometry.height * 0.5).powi(2)).sqrt()
-        }
-        SceneKind::Torus => object.geometry.outer_radius,
-        SceneKind::Model => 1.0,
-        _ => {
-            Vec3::new(
-                object.geometry.width,
-                object.geometry.height,
-                object.geometry.depth,
-            )
-            .length()
-                * 0.5
-        }
-    };
-    local * scale.abs().max_element()
 }
 
 fn pick_graph_object(
@@ -798,7 +887,7 @@ fn pick_graph_object(
             continue;
         }
         let (scale, _, position) = transform.to_scale_rotation_translation();
-        let radius = graph_radius(object, scale);
+        let radius = object.radius * scale.abs().max_element();
         if let Some(distance) = sphere_hit(ray.origin, *ray.direction, position, radius)
             && nearest.is_none_or(|(_, closest)| distance < closest)
         {
@@ -811,8 +900,10 @@ fn pick_graph_object(
 }
 
 #[cfg(test)]
-mod viewport_tests {
+mod tests {
     use super::*;
+    use graph_core::{FeedbackDesc, GradeDesc, KaleidoDesc};
+
     #[test]
     fn picking_rejects_misses_and_objects_behind_the_camera() {
         let origin = Vec3::ZERO;
@@ -824,31 +915,63 @@ mod viewport_tests {
         assert!(sphere_hit(origin, direction, Vec3::new(5.0, 0.0, -5.0), 1.0).is_none());
         assert!(sphere_hit(origin, direction, Vec3::new(0.0, 0.0, 5.0), 1.0).is_none());
     }
-}
 
-#[cfg(test)]
-mod twist_tests {
-    use super::*;
     #[test]
-    fn twist_rotates_ends_oppositely_and_respects_axis() {
-        let twist = TwistDesc {
-            angle: 90.0,
-            axis: 1,
-            falloff: 1.0,
+    fn the_sky_runs_from_bottom_through_horizon_to_top() {
+        let sky = SkyDesc {
+            top: [0.0, 0.0, 1.0],
+            horizon: [1.0, 0.0, 0.0],
+            bottom: [0.0, 1.0, 0.0],
         };
-        let (top, _) = twist_point(Vec3::new(1.0, 1.0, 0.0), twist, 2.0);
-        let (bottom, _) = twist_point(Vec3::new(1.0, -1.0, 0.0), twist, 2.0);
-        assert!(top.z.abs() > 0.99);
-        assert!(bottom.z.abs() > 0.99);
-        assert!(top.z * bottom.z < 0.0);
-        let (middle, _) = twist_point(Vec3::new(1.0, 0.0, 0.0), twist, 2.0);
-        assert!((middle - Vec3::X).length() < 0.00001);
+        assert_eq!(sky_color(&sky, 1.0), linear([0.0, 0.0, 1.0]));
+        assert_eq!(sky_color(&sky, 0.0), linear([1.0, 0.0, 0.0]));
+        assert_eq!(sky_color(&sky, -1.0), linear([0.0, 1.0, 0.0]));
+        let above = sky_color(&sky, 0.3);
+        assert!(above.red > 0.0 && above.blue > 0.0 && above.green == 0.0);
     }
-}
 
-#[cfg(test)]
-mod system_access_tests {
-    use super::*;
+    #[test]
+    fn effects_reach_the_shader_only_when_connected() {
+        let none = post_settings(&PostDesc::default(), 2.0);
+        assert_eq!(none.lens, Vec4::ZERO);
+        // Neutral grade, no warp, no feedback: the pass changes nothing.
+        assert_eq!(none.grade, Vec4::new(0.0, 1.0, 1.0, 0.0));
+        assert_eq!(none.warp, Vec4::new(0.0, 0.0, 1.0, 0.0));
+        assert_eq!(none.feedback.x, 0.0);
+        assert_eq!(none.tint.w, 2.0);
+
+        let stack = PostDesc {
+            bloom: 0.2,
+            aberration: 0.01,
+            vignette: 0.4,
+            grade: Some(GradeDesc {
+                exposure: 0.5,
+                contrast: 1.2,
+                saturation: 0.8,
+                hue_shift: 30.0,
+                tint: [1.0, 1.0, 1.0],
+            }),
+            grain: Some((0.1, 2.0)),
+            kaleido: Some(KaleidoDesc {
+                segments: 6.0,
+                rotation: 15.0,
+                zoom: 1.5,
+            }),
+            pixelate: Some(8.0),
+            feedback: Some(FeedbackDesc {
+                amount: 0.9,
+                zoom: 1.02,
+                rotation: 0.5,
+                hue_drift: 3.0,
+            }),
+        };
+        let all = post_settings(&stack, 0.0);
+        assert_eq!(all.lens, Vec4::new(0.01, 0.4, 0.1, 2.0));
+        assert_eq!(all.grade, Vec4::new(0.5, 1.2, 0.8, 30.0));
+        assert_eq!(all.warp, Vec4::new(6.0, 15.0, 1.5, 8.0));
+        assert_eq!(all.feedback, Vec4::new(0.9, 1.02, 0.5, 3.0));
+        assert!((all.tint.x - 1.0).abs() < 1e-6);
+    }
 
     /// Bevy validates query access when a system is initialised and panics
     /// on overlapping mutable queries (B0001). In the browser that panic
@@ -858,14 +981,14 @@ mod system_access_tests {
         let mut world = World::new();
         let mut schedule = Schedule::default();
         schedule.add_systems((
-            apply_graph_transforms,
             spin_model,
             apply_params,
-            apply_graph_visibility,
+            apply_post,
+            apply_demo_visibility,
+            sync_environment,
             sync_graph_scene,
-            sync_ambient,
             spin_graph_models,
-            disable_demo_lights,
+            follow_camera_with_sky,
             pick_graph_object,
         ));
         schedule

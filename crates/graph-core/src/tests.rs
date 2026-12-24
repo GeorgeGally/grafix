@@ -944,3 +944,75 @@ fn registry_lists_every_family_with_unique_types_and_modulatable_numbers() {
         assert!(categories.contains(family), "{family}");
     }
 }
+
+#[test]
+fn every_example_opens_validates_and_renders_something() {
+    let examples = crate::examples();
+    assert!(examples.len() >= 11);
+    let mut slugs = std::collections::BTreeSet::new();
+    for example in &examples {
+        assert!(slugs.insert(example.slug), "duplicate slug {}", example.slug);
+        // Through the same door a saved project takes.
+        let json = serde_json::to_string(&example.document).unwrap();
+        let document = Document::from_json(&json)
+            .unwrap_or_else(|e| panic!("{} does not open: {e}", example.slug));
+        let validated = validate(&document).unwrap();
+        // Every node in an example is wired into the output.
+        for node in &document.nodes {
+            assert!(
+                validated.active.contains(&node.id),
+                "{}: {} is not connected",
+                example.slug,
+                node.id
+            );
+        }
+        let controls = compile(&document).unwrap();
+        let visible = controls.scene_items.len()
+            + controls.clone_sets.len()
+            + controls.particles.len();
+        assert!(visible > 0, "{} renders nothing", example.slug);
+        assert!(controls.camera.is_some(), "{} has no camera", example.slug);
+    }
+}
+
+#[test]
+fn each_capability_has_an_example_that_uses_it() {
+    let examples = crate::examples();
+    let uses = |slug: &str, type_id: &str| {
+        examples
+            .iter()
+            .find(|e| e.slug == slug)
+            .unwrap_or_else(|| panic!("no example {slug}"))
+            .document
+            .nodes
+            .iter()
+            .any(|n| n.type_id == type_id)
+    };
+    assert!(uses("particle-fountain", "particles.emitter"));
+    assert!(uses("signal-garden", "signal.math") && uses("signal-garden", "signal.noise"));
+    assert!(uses("bass-bloom", "input.audio"));
+    assert!(uses("light-rig", "lighting.spot") && uses("light-rig", "lighting.point"));
+    assert!(uses("fog-field", "environment.atmosphere"));
+    assert!(uses("texture-lab", "texture.pattern") && uses("texture-lab", "texture.webcam"));
+    assert!(uses("type-specimen", "geometry.text"));
+    for effect in ["fx.grade", "fx.grain", "fx.kaleido", "fx.pixelate"] {
+        assert!(uses("kaleido-grade", effect), "{effect}");
+    }
+    assert!(uses("echoes", "fx.feedback"));
+    assert!(uses("liquid-metal", "deform.noise") && uses("liquid-metal", "effector.noise"));
+}
+
+#[test]
+fn format_one_cloners_keep_shrinking_copies_and_new_cloners_keep_source_size() {
+    let mut v1 = serde_json::to_value(Document::demo()).unwrap();
+    v1["format_version"] = serde_json::json!(1);
+    for node in v1["nodes"].as_array_mut().unwrap() {
+        if let Some(params) = node["params"].as_object_mut() {
+            params.remove("auto_size");
+        }
+    }
+    let upgraded = Document::from_json(&v1.to_string()).unwrap();
+    assert!(compile(&upgraded).unwrap().clone_sets[0].auto_size);
+    let fresh = Node::new("c", "clone.grid", 0.0, 0.0);
+    assert_eq!(fresh.params["auto_size"], serde_json::json!(false));
+}

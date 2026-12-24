@@ -463,6 +463,8 @@ pub struct CloneSetDesc {
     /// `custom`, `builtin` or `unbatched`.
     pub mode: String,
     pub animate: bool,
+    /// Shrink copies as the count grows, instead of keeping the source size.
+    pub auto_size: bool,
     pub radius: f32,
     pub spacing: f32,
     pub height: f32,
@@ -723,6 +725,7 @@ fn clone_set_for(
         count: number(cloner, "count", count) as u32,
         mode: option(cloner, "mode", "custom").to_owned(),
         animate: option(cloner, "animate", animate) == "on",
+        auto_size: flag(cloner, "auto_size", false),
         radius: number(
             cloner,
             "radius",
