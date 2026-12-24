@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Handle, Position, type NodeProps } from '@xyflow/svelte';
-  import { PORT_COLORS, type GraphCardData } from './graph-types';
+  import { PORT_COLORS, type GraphCardData, type PortType } from './graph-types';
+  import { accepts, cableDrag } from './connection-drag.svelte';
 
-  let { data, selected = false }: NodeProps = $props();
+  let { id, data, selected = false }: NodeProps = $props();
   const spec = $derived((data as GraphCardData).spec);
   const execution = $derived((data as GraphCardData).execution);
   const label = $derived((data as GraphCardData).label || spec.title);
@@ -24,7 +25,14 @@
   const HEAD = 36;
   const ROW = 24;
   const handleStyle = (i: number, color: string, side: 'left' | 'right') =>
-    `top:${HEAD + 6 + i * ROW + ROW / 2}px; ${side}:-6px; background:${color};`;
+    `top:${HEAD + 6 + i * ROW + ROW / 2}px; ${side}:-6px; background:${color}; --port-color:${color};`;
+  // While a cable is dragged, sockets that would take it light up and the
+  // rest step back.
+  const fit = (side: 'source' | 'target', type: PortType) => {
+    const drag = cableDrag.current;
+    if (!drag) return '';
+    return accepts(drag, id, side, type) ? 'accepts' : 'refuses';
+  };
 </script>
 
 <div class="node" class:selected class:inactive={execution?.state === 'inactive'}
@@ -39,6 +47,7 @@
       {#each spec.inputs as input, i (input.name)}
         <div class="port">
           <Handle type="target" id={input.name} position={Position.Left}
+            class={fit('target', input.data_type)}
             style={handleStyle(i, PORT_COLORS[input.data_type] ?? '#b6c3ce', 'left')}/>
           <span>{input.name}</span>
         </div>
@@ -56,6 +65,7 @@
         <div class="port output">
           <span>{output.name}</span>
           <Handle type="source" id={output.name} position={Position.Right}
+            class={fit('source', output.data_type)}
             style={handleStyle(i, PORT_COLORS[output.data_type] ?? '#b6c3ce', 'right')}/>
         </div>
       {/each}
@@ -104,5 +114,10 @@
   .output { justify-content: flex-end; }
   .driven { color: #cfd8e0; }
   .port span { overflow: hidden; text-overflow: ellipsis; }
-  .node :global(.svelte-flow__handle) { width: 11px; height: 11px; border: 2px solid #181c24; }
+  .node :global(.svelte-flow__handle) { width: 11px; height: 11px; border: 2px solid #181c24; transition: opacity .12s, scale .12s, box-shadow .12s; }
+  .node :global(.svelte-flow__handle.accepts) {
+    scale: 1.35;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--port-color) 35%, transparent);
+  }
+  .node :global(.svelte-flow__handle.refuses) { opacity: .25; }
 </style>

@@ -3,7 +3,8 @@
   import { slide } from 'svelte/transition';
   import {
     SvelteFlow, Controls, MiniMap, Background, BackgroundVariant, useSvelteFlow,
-    type Node as FlowNode, type Edge as FlowEdge, type Connection, type OnConnectEnd,
+    type Node as FlowNode, type Edge as FlowEdge, type Connection,
+    type OnConnectStart, type OnConnectEnd,
   } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
   import GraphNode from './GraphNode.svelte';
@@ -12,6 +13,9 @@
   import { engine, type Example, type Telemetry } from './engine';
   import { exportPlayer, fetchBuildFile } from './export';
   import { readMedia, storeMedia } from './media';
+  import { autoWire, besidePosition, cardHeight, CARD_WIDTH, freeSpot, type Box } from './wiring';
+  import { searchNodes } from './node-search';
+  import { cableDrag } from './connection-drag.svelte';
   import {
     PROJECT_STORAGE_KEY,
     type GraphDocument, type GraphNode as GraphRecord,
@@ -54,10 +58,22 @@
   let history = $state<GraphDocument[]>([]);
   let future = $state<GraphDocument[]>([]);
   let gesture: GraphDocument | null = null;
-  let nextPlacement = 0;
   let commandOpen = $state(false);
   let commandSearch = $state('');
   let commandInput = $state<HTMLInputElement | undefined>(undefined);
+  let commandIndex = $state(0);
+  // Where the pointer last was over the graph, so Tab adds under it.
+  let graphPointer: { x: number; y: number } | null = null;
+  let commandAt: { x: number; y: number } | undefined;
+  let inspectorElement = $state<HTMLElement | undefined>(undefined);
+  const TRANSFORM_OPEN_KEY = 'grafix:inspector:transform-open';
+  let transformOpen = $state(localStorage.getItem(TRANSFORM_OPEN_KEY) === '1');
+  function rememberTransformOpen(value: boolean) {
+    if (value === transformOpen) return;
+    transformOpen = value;
+    localStorage.setItem(TRANSFORM_OPEN_KEY, value ? '1' : '0');
+  }
+  let dropTip = $state<{ x: number; y: number; text: string } | null>(null);
   let propertySearch = $state('');
   let clipboard: GraphRecord | null = null;
   let inspectorWidth = $state(290);
@@ -158,13 +174,13 @@
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
 
-  // Titles that start with the query come first, so "sphere" finds Sphere
-  // before Sphere Cloner and Atmosphere.
-  const commandResults = $derived.by(() => {
+  const commandResults = $derived.by((): Entry[] => {
+    const found = searchNodes(catalog, commandSearch)
+      .map((spec) => ({ key: spec.type_id, spec, title: spec.title }));
     const query = commandSearch.trim().toLowerCase();
-    const rank = (entry: Entry) => entry.title.toLowerCase() === query ? 0
-      : entry.title.toLowerCase().startsWith(query) ? 1 : 2;
-    return entries(query).sort((a, b) => rank(a) - rank(b)).slice(0, 12);
+    const variants = entries(commandSearch).filter((entry) => entry.preset);
+    const exact = variants.filter((entry) => entry.title.toLowerCase() === query);
+    return [...exact, ...found, ...variants.filter((entry) => !exact.includes(entry))].slice(0, 12);
   });
 
   // Svelte 5 $state creates proxies. structuredClone(proxy) throws a
@@ -205,6 +221,13 @@
       ...edge,
       class: reached.has(edge.source) && reached.has(edge.target) ? 'feeds' : undefined,
     }));
+  });
+
+  // A newly selected node's inspector starts at its top, not wherever the
+  // previous node's inspector was scrolled to.
+  $effect(() => {
+    void selectedId;
+    untrack(() => { if (inspectorElement) inspectorElement.scrollTop = 0; });
   });
 
   // Status notices are transient; errors stay until dismissed or replaced.
@@ -311,6 +334,12 @@
       description: 'This engine build has no ' + node.type + ' node.',
       inputs: ports('to'), outputs: ports('from'), params: [] };
   }
+  /** A cable takes the colour of the data it carries, like its sockets. */
+  function cableColor(document: GraphDocument, edge: GraphEdge): string {
+    const from = document.nodes.find((n) => n.id === edge.from.node);
+    const type = from && getSpec(from.type)?.outputs.find((p) => p.name === edge.from.port)?.data_type;
+    return (type && PORT_COLORS[type]) ?? '#5d6b7c';
+  }
   function syncFlow(document: GraphDocument) {
     nodes = document.nodes.map((n) => ({
       id: n.id, type: 'grafix', position: { ...n.ui },
@@ -325,6 +354,7 @@
     edges = document.edges.map((e) => ({
       id: edgeId(e), source: e.from.node, sourceHandle: e.from.port,
       target: e.to.node, targetHandle: e.to.port, type: 'smoothstep',
+      style: '--edge-color:' + cableColor(document, e),
     }));
   }
   function persist() {
@@ -379,6 +409,19 @@
     })();
   });
 
+  /** Every card's box in graph coordinates, measured where rendered. */
+  function cardBoxes(document: GraphDocument): Box[] {
+    return document.nodes.map((n) => {
+      const flow = nodes.find((f) => f.id === n.id);
+      return { x: n.ui.x, y: n.ui.y,
+        width: flow?.measured?.width ?? CARD_WIDTH,
+        height: flow?.measured?.height ?? cardHeight(getSpec(n.type)) };
+    });
+  }
+  // A new node joins the patch where the work is: wired into the selected
+  // node (or the Scene / Output) when a free input of its type exists,
+  // placed beside what it connects to (or under the pointer), and never on
+  // top of another card.
   function add(spec: NodeSpec, client?: { x: number; y: number },
     preset: Record<string, GraphParamValue> = {}, title = spec.title) {
     if (!doc || !flowElement) return;
@@ -387,24 +430,38 @@
     const position = screenToFlowPosition(point);
     // Center the node under the pointer, rather than adding it offscreen
     // at an arbitrary graph coordinate.
-    position.x -= 92;
-    position.y -= 42;
-    nextPlacement++;
+    position.x -= CARD_WIDTH / 2;
+    position.y -= cardHeight(spec) / 2;
     const node: GraphRecord = {
       id: spec.type_id.replaceAll('.', '-') + '-' + crypto.randomUUID().slice(0, 8),
       type: spec.type_id, version: 1,
       params: { ...Object.fromEntries(spec.params.map((p) => [p.name, p.default])), ...preset },
-      ui: { x: position.x + (client ? 0 : (nextPlacement % 3) * 14), y: position.y },
+      ui: position,
     };
     const next = clone(doc);
+    const boxes = cardBoxes(next);
     next.nodes.push(node);
+    const wire = autoWire(next, getSpec, node, selected ? clone(selected) : null);
+    if (!client && wire.anchor) {
+      const box = boxes[doc.nodes.findIndex((n) => n.id === wire.anchor!.node.id)];
+      if (box) node.ui = besidePosition(box, wire.anchor.side);
+    }
+    node.ui = freeSpot(node.ui, { width: CARD_WIDTH, height: cardHeight(spec) }, boxes);
+    const removed = new Set(wire.remove.map(edgeId));
+    next.edges = [...next.edges.filter((e) => !removed.has(edgeId(e))), ...wire.add];
     if (open(next)) {
       selectedId = node.id;
       search = '';
-      notice = 'Added ' + title + ' — connect it to Output to make it live.';
+      const target = wire.add.find((e) => e.from.node === node.id)?.to.node ??
+        wire.add.find((e) => e.to.node === node.id)?.from.node;
+      const partner = target && next.nodes.find((n) => n.id === target);
+      notice = partner
+        ? 'Added ' + title + ', connected to ' + (partner.label ?? getSpec(partner.type)?.title ?? partner.type) + '.'
+        : 'Added ' + title + ' — connect it to Output to make it live.';
       // Keep click-created nodes in view; native drop retains its location.
       if (!client) requestAnimationFrame(() => {
-        void setCenter(node.ui.x + 92, node.ui.y + 42, { zoom: Math.max(0.6, getZoom()), duration: 200 });
+        void setCenter(node.ui.x + CARD_WIDTH / 2, node.ui.y + cardHeight(spec) / 2,
+          { zoom: Math.max(0.6, getZoom()), duration: 200 });
       });
     }
   }
@@ -517,15 +574,34 @@
       frameGraph();
     }
   }
-  function showCommand() {
+  /** Opens quick add; from the keyboard it adds under the graph pointer. */
+  function showCommand(fromKeyboard = false) {
     if (!doc) return;
     commandSearch = '';
+    commandIndex = 0;
+    commandAt = fromKeyboard && graphPointer ? graphPointer : undefined;
     commandOpen = true;
     requestAnimationFrame(() => commandInput?.focus());
   }
   function addFromCommand(entry: Entry) {
     commandOpen = false;
-    add(entry.spec, undefined, entry.preset, entry.title);
+    add(entry.spec, commandAt, entry.preset, entry.title);
+  }
+  function commandKeydown(event: KeyboardEvent) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!commandResults.length) return;
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      commandIndex = (commandIndex + step + commandResults.length) % commandResults.length;
+      requestAnimationFrame(() => document.querySelector('.command-options .active')
+        ?.scrollIntoView({ block: 'nearest' }));
+    } else if (event.key === 'Enter' && commandResults.length) {
+      event.preventDefault();
+      addFromCommand(commandResults[Math.min(commandIndex, commandResults.length - 1)]);
+    }
+  }
+  function trackGraphPointer(event: PointerEvent) {
+    graphPointer = { x: event.clientX, y: event.clientY };
   }
   function dragPane(event: PointerEvent, which: 'palette' | 'inspector') {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -756,6 +832,31 @@
   function validConnection(c: Connection | FlowEdge): boolean {
     return connectionProblem(c) === null;
   }
+  const connectStart: OnConnectStart = (_event, { nodeId, handleId, handleType }) => {
+    const node = doc?.nodes.find((n) => n.id === nodeId);
+    const spec = node && getSpec(node.type);
+    const port = handleType === 'source'
+      ? spec?.outputs.find((p) => p.name === handleId)
+      : spec?.inputs.find((p) => p.name === handleId);
+    cableDrag.current = node && port && handleType
+      ? { node: node.id, side: handleType, type: port.data_type } : null;
+  };
+  // A drop on a socket that refuses the cable says why, at the pointer.
+  let dropTipTimer: ReturnType<typeof setTimeout> | undefined;
+  function explainRefusal(event: MouseEvent | TouchEvent, state: Parameters<OnConnectEnd>[1]) {
+    if (state.isValid !== false || !state.fromHandle || !state.toHandle) return;
+    const fromOutput = state.fromHandle.type === 'source';
+    const [out, input] = fromOutput ? [state.fromHandle, state.toHandle] : [state.toHandle, state.fromHandle];
+    const problem = out.type === input.type
+      ? (out.type === 'source' ? 'Outputs connect to inputs' : 'Inputs connect to outputs')
+      : connectionProblem({ source: out.nodeId, sourceHandle: out.id ?? null,
+        target: input.nodeId, targetHandle: input.id ?? null });
+    if (!problem) return;
+    const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+    dropTip = { x: point.clientX, y: point.clientY, text: problem };
+    clearTimeout(dropTipTimer);
+    dropTipTimer = setTimeout(() => (dropTip = null), 2500);
+  }
   function connect(c: Connection) {
     if (!doc || !c.sourceHandle || !c.targetHandle) return;
     const problem = connectionProblem(c);
@@ -815,6 +916,8 @@
   // Dropping a modifier's cable anywhere on a card offers that node's
   // number parameters, so modulating needs no socket per parameter.
   const connectEnd: OnConnectEnd = (event, state) => {
+    cableDrag.current = null;
+    explainRefusal(event, state);
     if (!doc || state.isValid || !state.fromNode || !state.fromHandle?.id) return;
     const from = doc.nodes.find((n) => n.id === state.fromNode!.id);
     const out = from && getSpec(from.type)?.outputs.find((p) => p.name === state.fromHandle!.id);
@@ -1064,7 +1167,7 @@
     const modifier = event.metaKey || event.ctrlKey;
     if (!typing && ((modifier && event.key.toLowerCase() === 'k') ||
       (event.key === 'Tab' && !event.shiftKey && !event.altKey && !modifier))) {
-      event.preventDefault(); showCommand(); return;
+      event.preventDefault(); showCommand(true); return;
     }
     if (typing || commandOpen) return;
     if (modifier && event.key.toLowerCase() === 'z') {
@@ -1103,7 +1206,7 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4l3.5 3.5L10 11M13 7.5H6.5a3.5 3.5 0 0 0 0 7H8"/></svg>
       </button>
     </div>
-    <button onclick={showCommand} disabled={!doc} title="Add node (Tab)">Add node</button>
+    <button onclick={() => showCommand()} disabled={!doc} title="Add node (Tab)">Add node</button>
     <button onclick={arrangeGraph} disabled={!doc}>Arrange</button>
     <span class="spacer">
       {#if error}<span class="bar-error" role="alert" title={error}>{error}</span>
@@ -1188,12 +1291,17 @@
     <button type="button" class="pane-divider" aria-label="Resize palette"
       onpointerdown={(event) => dragPane(event, 'palette')} onpointermove={movePane}
       onpointerup={endPane} onpointercancel={endPane}></button>
-    <div class="flow" role="application" aria-label="Node graph canvas" bind:this={flowElement} ondragover={dragOver} ondrop={drop}>
+    <div class="flow" role="application" aria-label="Node graph canvas" bind:this={flowElement}
+      class:cable-drag={!!cableDrag.current}
+      style:--drag-color={cableDrag.current ? PORT_COLORS[cableDrag.current.type] : undefined}
+      ondragover={dragOver} ondrop={drop}
+      onpointermove={trackGraphPointer} onpointerleave={() => (graphPointer = null)}>
       {#if doc}
         <SvelteFlow bind:nodes bind:edges {nodeTypes} colorMode="dark"
           fitView fitViewOptions={{ padding: 0.08, maxZoom: 1 }} minZoom={0.2}
           isValidConnection={validConnection}
           onconnect={connect}
+          onconnectstart={connectStart}
           onconnectend={connectEnd}
           ondelete={onDeleted}
           onnodeclick={({ node }) => (selectedId = node.id)}
@@ -1211,7 +1319,7 @@
     <button type="button" class="pane-divider" aria-label="Resize inspector"
       onpointerdown={(event) => dragPane(event, 'inspector')} onpointermove={movePane}
       onpointerup={endPane} onpointercancel={endPane}></button>
-    <aside class="inspector">
+    <aside class="inspector" bind:this={inspectorElement}>
       {#if selected && selectedSpec}
         <input id="grafix-node-title" class="node-title" aria-label="Node name"
           title="Rename node"
@@ -1307,55 +1415,6 @@
               </select>
             </div>
           {/if}
-        {/if}
-        {#if hasTransform}
-          <div class="transform-controls">
-            <div class="transform-heading">
-              <h4>Transform</h4>
-              <button class="reset-transform" onclick={resetTransform}>Reset</button>
-            </div>
-            {#each ['position', 'rotation', 'scale'] as group}
-              <div class="transform-group">
-                <div class="transform-label">{humanize(group)}{group === 'rotation' ? ' °' : ''}</div>
-                <div class="transform-axes">
-                  {#each ['x', 'y', 'z'] as axis}
-                    {@const key = group + '_' + axis}
-                    {@const param = selectedSpec.params.find((entry) => entry.name === key)}
-                    {#if param}
-                      <div class="axis-cell">
-                      <label class="axis-control" for={selected.id + '-' + key}>
-                        <span class:axis-x={axis === 'x'} class:axis-y={axis === 'y'} class:axis-z={axis === 'z'}>{axis.toUpperCase()}</span>
-                        <input
-                          id={selected.id + '-' + key}
-                          type="number"
-                          min={param.min}
-                          max={param.max}
-                          step={group === 'scale' ? 0.01 : 0.1}
-                          value={Number(selected.params[key] ?? param.default)}
-                          onfocus={beginParamEdit}
-                          oninput={(event) => {
-                            const raw = event.currentTarget.value;
-                            if (raw === '' || raw === '-') return;
-                            const value = Number(raw);
-                            if (Number.isFinite(value) && value >= (param.min ?? -Infinity) &&
-                              value <= (param.max ?? Infinity)) paramValue(key, value);
-                          }}
-                          onblur={finishParamEdit}
-                        />
-                      </label>
-                      {#if keyframable(key)}
-                        <button class="keyframe-button" title={'Set keyframe at current time for ' + key}
-                          aria-label={'Keyframe ' + key} onclick={() => keyframe(key)}>
-                          {selectedTracks.some((track) => track.parameter === key) ? '◆' : '◇'}
-                        </button>
-                      {/if}
-                      </div>
-                    {/if}
-                  {/each}
-                </div>
-              </div>
-            {/each}
-          </div>
         {/if}
         {#if selectedSpec.params.length}
           <input class="property-filter" aria-label="Filter properties" placeholder="Find a property…"
@@ -1461,6 +1520,66 @@
             {/each}
           </section>
         {/each}
+        {#if hasTransform}
+          <details class="transform-controls" open={transformOpen}
+            ontoggle={(event) => rememberTransformOpen(event.currentTarget.open)}>
+            <summary class="transform-heading">
+              <h4>Transform</h4>
+              {#if !transformOpen}
+                <span class="transform-summary">{['x', 'y', 'z'].map((axis) =>
+                  Number(selected.params['position_' + axis] ?? 0).toFixed(2)).join('  ')}</span>
+              {/if}
+              {#if selectedTracks.some((track) => /^(position|rotation|scale)_/.test(track.parameter))}
+                <span class="transform-keyed" title="Keyframed">◆</span>
+              {/if}
+              {#if transformOpen}
+                <button class="reset-transform"
+                  onclick={(event) => { event.preventDefault(); resetTransform(); }}>Reset</button>
+              {/if}
+            </summary>
+            {#each ['position', 'rotation', 'scale'] as group}
+              <div class="transform-group">
+                <div class="transform-label">{humanize(group)}{group === 'rotation' ? ' °' : ''}</div>
+                <div class="transform-axes">
+                  {#each ['x', 'y', 'z'] as axis}
+                    {@const key = group + '_' + axis}
+                    {@const param = selectedSpec.params.find((entry) => entry.name === key)}
+                    {#if param}
+                      <div class="axis-cell">
+                      <label class="axis-control" for={selected.id + '-' + key}>
+                        <span class:axis-x={axis === 'x'} class:axis-y={axis === 'y'} class:axis-z={axis === 'z'}>{axis.toUpperCase()}</span>
+                        <input
+                          id={selected.id + '-' + key}
+                          type="number"
+                          min={param.min}
+                          max={param.max}
+                          step={group === 'scale' ? 0.01 : 0.1}
+                          value={Number(selected.params[key] ?? param.default)}
+                          onfocus={beginParamEdit}
+                          oninput={(event) => {
+                            const raw = event.currentTarget.value;
+                            if (raw === '' || raw === '-') return;
+                            const value = Number(raw);
+                            if (Number.isFinite(value) && value >= (param.min ?? -Infinity) &&
+                              value <= (param.max ?? Infinity)) paramValue(key, value);
+                          }}
+                          onblur={finishParamEdit}
+                        />
+                      </label>
+                      {#if keyframable(key)}
+                        <button class="keyframe-button" title={'Set keyframe at current time for ' + key}
+                          aria-label={'Keyframe ' + key} onclick={() => keyframe(key)}>
+                          {selectedTracks.some((track) => track.parameter === key) ? '◆' : '◇'}
+                        </button>
+                      {/if}
+                      </div>
+                    {/if}
+                  {/each}
+                </div>
+              </div>
+            {/each}
+          </details>
+        {/if}
         {#if selectedTracks.length}
           <section class="animation-tracks" aria-label="Animation tracks">
             <h4>Animation</h4>
@@ -1529,21 +1648,26 @@
     </div>
   </div>
 {/if}
+{#if dropTip}
+  <p class="drop-tip" role="status" style:left={dropTip.x + 'px'} style:top={dropTip.y + 'px'}>{dropTip.text}</p>
+{/if}
 {#if commandOpen}
   <div class="command-backdrop">
     <dialog open class="command-dialog" aria-label="Quick add node">
       <input class="command-search" bind:this={commandInput} bind:value={commandSearch}
         aria-label="Quick add search" placeholder="Find a node…"
-        onkeydown={(event) => {
-          if (event.key === 'Enter' && commandResults.length) {
-            event.preventDefault(); addFromCommand(commandResults[0]);
-          }
-        }}/>
+        oninput={() => (commandIndex = 0)}
+        onkeydown={commandKeydown}/>
       <div class="command-options">
-        {#each commandResults as entry (entry.key)}
-          <button onclick={() => addFromCommand(entry)}>
+        {#each commandResults as entry, index (entry.key)}
+          <button class:active={index === commandIndex} aria-current={index === commandIndex}
+            title={entry.spec.description}
+            onpointermove={() => (commandIndex = index)}
+            onclick={() => addFromCommand(entry)}>
             <span>{entry.title}</span><small>{entry.spec.category}</small>
           </button>
+        {:else}
+          <p class="command-empty">No matches</p>
         {/each}
       </div>
     </dialog>
@@ -1609,9 +1733,11 @@
 .flow :global(.svelte-flow__controls-button:hover) { background:#222833; }
 .flow :global(.svelte-flow__minimap) { border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
 .flow :global(.svelte-flow__attribution) { background:transparent; opacity:.45; }
-.flow :global(.svelte-flow__edge-path) { stroke:#5d6b7c; stroke-width:1.5; }
-.flow :global(.svelte-flow__edge.feeds .svelte-flow__edge-path) { stroke:#8fb8d8; stroke-width:2; }
-.flow :global(.svelte-flow__edge.selected .svelte-flow__edge-path) { stroke:var(--accent); }
+.flow :global(.svelte-flow__edge-path) { stroke:var(--edge-color, #5d6b7c); stroke-width:1.5; opacity:.55; }
+.flow :global(.svelte-flow__edge.feeds .svelte-flow__edge-path) { stroke-width:2.5; opacity:1; }
+.flow :global(.svelte-flow__connection-path) { stroke:var(--drag-color, #8fb8d8); stroke-width:2; }
+.drop-tip { position:fixed; z-index:20; margin:0; padding:5px 9px; transform:translate(12px, -50%); background:#361f22; border:1px solid #5a2e2c; border-radius:var(--radius); color:#ffb3a8; font-size:12px; pointer-events:none; white-space:nowrap; }
+.flow :global(.svelte-flow__edge.selected .svelte-flow__edge-path) { stroke:var(--accent); opacity:1; }
 .loading { padding:16px; color:var(--muted); }
 
 .inspector { border-left:1px solid var(--line); }
@@ -1636,8 +1762,13 @@
 
 h4 { font-size:13px; }
 .transform-controls, .parameter-group, .animation-tracks { margin-top:20px; padding-top:14px; border-top:1px solid var(--line); }
-.transform-heading { display:flex; justify-content:space-between; align-items:center; }
-.reset-transform { padding:3px 8px; font-size:12px; }
+.transform-heading { display:flex; align-items:center; gap:8px; min-height:24px; cursor:pointer; list-style:none; }
+.transform-heading::-webkit-details-marker { display:none; }
+.transform-heading::before { content:''; width:6px; height:6px; margin-right:2px; border-right:1.5px solid var(--muted); border-bottom:1.5px solid var(--muted); transform:rotate(-45deg); transition:transform .15s; }
+.transform-controls[open] > .transform-heading::before { transform:rotate(45deg); }
+.transform-summary { flex:1; color:var(--muted); font:11px var(--mono); white-space:pre; text-align:right; }
+.transform-keyed { color:#ebbe7e; font-size:11px; }
+.reset-transform { margin-left:auto; padding:3px 8px; font-size:12px; }
 .transform-group { margin-top:10px; }
 .transform-label { margin-bottom:4px; color:var(--muted); font-size:12px; }
 .transform-axes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
@@ -1697,7 +1828,8 @@ h4 { font-size:13px; }
 .command-search { width:100%; padding:10px; background:#11151c; border:1px solid #3a4558; border-radius:var(--radius); color:var(--text); }
 .command-options { display:grid; gap:1px; max-height:380px; overflow:auto; }
 .command-options button { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; text-align:left; background:transparent; border-color:transparent; }
-.command-options button:hover, .command-options button:focus-visible { background:#252c38; }
+.command-options button:hover, .command-options button:focus-visible, .command-options button.active { background:#252c38; }
+.command-empty { margin:0; padding:8px 10px; color:var(--muted); }
 .command-options small { color:var(--muted); font-size:12px; }
 
 @media (max-width:1000px) {

@@ -1,6 +1,14 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+
+/** Transform sits last in the inspector, folded until opened. */
+async function openTransform(page: Page) {
+  const details = page.locator('details.transform-controls');
+  if (!(await details.evaluate((d: HTMLDetailsElement) => d.open))) {
+    await details.locator('summary').click();
+  }
+}
 
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', (e) => console.log('PAGEERROR:', e.stack));
@@ -104,6 +112,7 @@ test('editing a connected cloner count updates the graph runtime API', async ({ 
 test('Cube XYZ position rotation and scale are editable, resettable, and visible as a scene object', async ({ page }) => {
   await page.locator('.svelte-flow__node').filter({ hasText: 'Cube' }).click();
   await expect(page.getByRole('heading', { name: 'Transform' })).toBeVisible();
+  await openTransform(page);
   await page.locator('#cube-position_x').fill('3.25');
   await page.locator('#cube-rotation_y').fill('42');
   await page.locator('#cube-scale_z').fill('2.5');
@@ -126,8 +135,10 @@ test('GLB model has independent position and per-axis scale controls', async ({ 
   await page.getByRole('button', { name: 'Add GLB Model' }).click();
   await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('GLB Model');
   await expect(page.locator('.axis-control input')).toHaveCount(9);
-  await page.getByRole('button', { name: 'Connect to Scene' }).click();
+  // A new model plugs straight into the Scene.
   await expect(page.getByText('Connected to render output')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use this model in scene' })).toHaveCount(0);
+  await openTransform(page);
   await page.locator('.axis-control input[id$="position_y"]').fill('4.5');
   await page.locator('.axis-control input[id$="scale_x"]').fill('25');
   const model = await page.evaluate(() => (window as any).__grafixGraph.nodes.find((n: any) => n.type === 'asset.boombox'));
@@ -163,11 +174,13 @@ test('orbit camera parameters remain live node settings', async ({ page }) => {
 test('Scene accepts two independent cube connections instead of replacing the first', async ({ page }) => {
   await page.locator('.svelte-flow__node').filter({ hasText: 'Cube' }).click();
   await page.getByRole('button', { name: 'Connect to Scene' }).click();
+  // With the first cube selected, a new geometry has nothing to plug into on it,
+  // so it joins the Scene beside the first instead of replacing it.
   await page.getByRole('button', { name: 'Add Geometry' }).click();
   const second = await page.evaluate(() => (window as any).__grafixGraph.nodes
     .filter((n: any) => n.type === 'geometry.shape').at(-1).id);
+  await openTransform(page);
   await page.locator('.axis-control input[id$="position_x"]').fill('3');
-  await page.getByRole('button', { name: 'Connect to Scene' }).click();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
   const connected = graph.edges.filter((e: any) => e.to.node === 'scene' && e.to.port === 'geometry')
     .map((e: any) => e.from.node);
@@ -272,7 +285,7 @@ test('quick add search creates a new live-ready primitive and supports precise s
   await page.getByRole('textbox', { name: 'Quick add search' }).fill('sphere');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Sphere');
-  await page.getByRole('button', { name: 'Connect to Scene' }).click();
+  await expect(page.getByRole('button', { name: 'Connect to Scene' })).toHaveCount(0);
   const exact = page.getByRole('spinbutton', { name: 'Exact radius' });
   await exact.fill('2.75');
   await exact.blur();
@@ -360,6 +373,7 @@ test('viewport selection updates graph inspector and framing targets the selecte
 
 test('keyframe tracks persist, undo and delete with their graph node', async ({ page }) => {
   await page.locator('.svelte-flow__node').filter({hasText: 'Cube'}).first().click();
+  await openTransform(page);
   await page.getByRole('button', {name: 'Keyframe position_x'}).click();
   const tracked = await page.evaluate(() => (window as any).__grafixGraph);
   expect(tracked.tracks).toHaveLength(1);
@@ -676,4 +690,126 @@ test('the built-in test beat drives bass and beat, and the pointer maps to -1..1
   expect(seen.beat).toBeGreaterThan(0.5);
   // Top-left is (-1, 1): +y is up. Three quarters across, three quarters down is (0.5, -0.5).
   expect(seen.pointer).toEqual([[-1, 1], [0.5, -0.5]]);
+
+const graphOf = (page: Page) => page.evaluate(() => (window as any).__grafixGraph);
+const cardBox = (page: Page, id: string) =>
+  page.locator(`.svelte-flow__node[data-id="${id}"]`).boundingBox();
+
+test('a new node plugs into the Scene and lands clear of every other card', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add Geometry' }).click();
+  await expect(page.getByText('Added Geometry, connected to Scene.')).toBeVisible();
+  const graph = await graphOf(page);
+  const sphere = graph.nodes.find((n: any) => n.type === 'geometry.shape');
+  expect(graph.edges).toContainEqual({ from: { node: sphere.id, port: 'geometry' },
+    to: { node: 'scene', port: 'geometry' } });
+  await expect(page.locator('.inspector .active-note')).toBeVisible();
+  const added = (await cardBox(page, sphere.id))!;
+  for (const other of graph.nodes.filter((n: any) => n.id !== sphere.id)) {
+    const box = (await cardBox(page, other.id))!;
+    const overlap = added.x < box.x + box.width && added.x + added.width > box.x &&
+      added.y < box.y + box.height && added.y + added.height > box.y;
+    expect(overlap, 'Sphere overlaps ' + other.id).toBe(false);
+  }
+});
+
+test('a new node feeds the selected node, or is inserted after it, without replacing cables', async ({ page }) => {
+  await page.locator('.svelte-flow__node').filter({ hasText: 'Cube' }).click();
+  await page.getByRole('button', { name: 'Add PBR Material' }).click();
+  let graph = await graphOf(page);
+  const material = graph.nodes.find((n: any) => n.type === 'material.pbr');
+  expect(graph.edges).toContainEqual({ from: { node: material.id, port: 'material' },
+    to: { node: 'cube', port: 'material' } });
+
+  // Cube feeds the cloner through one cable: a deformer added after it goes in between.
+  await page.locator('.svelte-flow__node[data-id="cube"]').click();
+  await page.getByRole('button', { name: 'Add Twist Deformer' }).click();
+  graph = await graphOf(page);
+  const twist = graph.nodes.find((n: any) => n.type === 'deform.twist');
+  expect(graph.edges).toContainEqual({ from: { node: 'cube', port: 'geometry' },
+    to: { node: twist.id, port: 'source' } });
+  expect(graph.edges).toContainEqual({ from: { node: twist.id, port: 'geometry' },
+    to: { node: 'clones', port: 'source' } });
+  expect(graph.edges.some((e: any) => e.from.node === 'cube' && e.to.node === 'clones')).toBe(false);
+
+  // Output's camera input is taken: a second camera is added but not swapped in.
+  await page.locator('.svelte-flow__node[data-id="output"]').click();
+  const before = (await graphOf(page)).edges;
+  await page.getByRole('button', { name: 'Add Orbit Camera' }).click();
+  graph = await graphOf(page);
+  expect(graph.edges).toEqual(before);
+  await expect(page.getByText('Not connected to Output', { exact: false })).toBeVisible();
+});
+
+test('Tab adds the chosen node under the pointer', async ({ page }) => {
+  const flow = (await page.getByRole('application', { name: 'Node graph canvas' }).boundingBox())!;
+  const at = { x: flow.x + 120, y: flow.y + flow.height - 90 };
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.press('Tab');
+  await page.getByRole('textbox', { name: 'Quick add search' }).fill('torus');
+  await page.keyboard.press('Enter');
+  const torus = (await graphOf(page)).nodes.find((n: any) => n.type === 'geometry.torus');
+  const box = (await cardBox(page, torus.id))!;
+  expect(Math.abs(box.x + box.width / 2 - at.x)).toBeLessThan(box.width);
+  expect(Math.abs(box.y + box.height / 2 - at.y)).toBeLessThan(box.height * 2);
+});
+
+test('quick add finds nodes by everyday words and moves with the arrow keys', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add node' }).click();
+  const search = page.getByRole('textbox', { name: 'Quick add search' });
+  const options = page.locator('.command-options button');
+  await search.fill('glow');
+  await expect(options.first()).toContainText('Bloom');
+  await search.fill('copies');
+  await expect(options.first()).toContainText('Cloner');
+  await search.fill('zzzz');
+  await expect(page.getByText('No matches')).toBeVisible();
+  await search.fill('cylinder');
+  await expect(options.first()).toHaveClass(/active/);
+  await search.fill('cloner');
+  const second = (await options.nth(1).locator('span').textContent())!;
+  await page.keyboard.press('ArrowDown');
+  await expect(options.nth(1)).toHaveClass(/active/);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue(second);
+});
+
+test('the inspector opens at the top with the node\'s own settings before Transform', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.locator('.svelte-flow__node').filter({ hasText: 'Fibonacci Cloner' }).click();
+  const inspector = page.locator('.inspector');
+  await inspector.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  expect(await inspector.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Add Geometry' }).click();
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Cube');
+  expect(await inspector.evaluate((el) => el.scrollTop)).toBe(0);
+  const order = await inspector.evaluate((el) => [...el.querySelectorAll('.parameter-group, .transform-controls')]
+    .map((section) => section.classList.contains('transform-controls') ? 'transform' : 'settings'));
+  expect(order.at(-1)).toBe('transform');
+  expect(order[0]).toBe('settings');
+  // Folded Transform still shows where the object is.
+  await expect(page.locator('.transform-summary')).toHaveText('0.00  0.00  0.00');
+});
+
+test('cables take the colour of their data and refused drops say why', async ({ page }) => {
+  const cable = page.locator('.svelte-flow__edge[data-id="cube:geometry->clones:source"] .svelte-flow__edge-path');
+  await expect(cable).toHaveAttribute('style', /--edge-color:\s*#dcb482/);
+
+  await page.getByRole('button', { name: 'Add PBR Material' }).click();
+  const material = (await graphOf(page)).nodes.find((n: any) => n.type === 'material.pbr');
+  // Let the view finish gliding to the new card before grabbing its socket.
+  await page.waitForTimeout(400);
+  const from = (await page.locator(`.svelte-flow__handle[data-nodeid="${material.id}"][data-handleid="material"]`).boundingBox())!;
+  const to = (await page.locator('.svelte-flow__handle[data-nodeid="scene"][data-handleid="geometry"]').boundingBox())!;
+  const edgesBefore = (await graphOf(page)).edges;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y + 20, { steps: 4 });
+  // Mid-drag, the Cube's material input lights up and the Scene's inputs step back.
+  await expect(page.locator('.svelte-flow__handle[data-nodeid="cube"][data-handleid="material"]')).toHaveClass(/accepts/);
+  await expect(page.locator('.svelte-flow__handle[data-nodeid="scene"][data-handleid="geometry"]')).toHaveClass(/refuses/);
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator('.drop-tip')).toHaveText('Incompatible sockets: material → geometry');
+  await expect(page.locator('.svelte-flow__handle.accepts')).toHaveCount(0);
+  expect((await graphOf(page)).edges).toEqual(edgesBefore);
 });
