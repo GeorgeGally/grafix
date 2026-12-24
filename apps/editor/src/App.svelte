@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import GraphEditor from './lib/GraphEditor.svelte';
+  import TimelineKeys from './lib/TimelineKeys.svelte';
   import type { SpatialSelection, GraphDocument } from './lib/graph-types';
   import { SvelteFlowProvider } from '@xyflow/svelte';
   import {
@@ -36,6 +37,7 @@
     engine.setPlayback(playback.seconds, playback.playing, playback.rate, playback.duration);
   }
   let activeDocument = $state<GraphDocument | null>(null);
+  let selectedNode = $state<string | null>(null);
   // Sound, MIDI, pointer and video feeds into the running graph.
   let live = $state<LiveInputs | null>(null);
   let media: MediaFeeds | null = null;
@@ -340,12 +342,16 @@
         </svg>
       </button>
       <span class="transport-time">{playback.seconds.toFixed(1)}s</span>
-      <input type="range" aria-label="Scrub animation timeline"
-        min="0" max={playback.duration} step="0.01" value={playback.seconds}
-        onpointerdown={() => (scrubbing = true)}
-        oninput={(event) => applyPlayback({seconds: Number(event.currentTarget.value), playing: false})}
-        onpointerup={() => (scrubbing = false)}
-        onblur={() => (scrubbing = false)}/>
+      <div class="scrub">
+        <input type="range" aria-label="Scrub animation timeline"
+          min="0" max={playback.duration} step="0.01" value={playback.seconds}
+          onpointerdown={() => (scrubbing = true)}
+          oninput={(event) => applyPlayback({seconds: Number(event.currentTarget.value), playing: false})}
+          onpointerup={() => (scrubbing = false)}
+          onblur={() => (scrubbing = false)}/>
+        <TimelineKeys document={activeDocument} node={selectedNode} duration={playback.duration}
+          onseek={(seconds) => applyPlayback({ seconds, playing: false })}/>
+      </div>
       <select aria-label="Animation playback speed" value={String(playback.rate)}
         onchange={(event) => applyPlayback({rate: Number(event.currentTarget.value)})}>
         <option value="0.25">¼×</option><option value="0.5">½×</option>
@@ -451,6 +457,7 @@
   <SvelteFlowProvider>
     <GraphEditor ready={!!telemetry} {telemetry} suspended={playing}
       onSpatialSelection={(value) => (selectedSpatial = value)}
+      onSelect={(id) => (selectedNode = id)}
       onGraphChange={(value) => (activeDocument = value)}
       onExample={startExample}
       lastMidi={live?.lastMidi ?? null}
@@ -555,7 +562,8 @@
     display:grid; place-items:center; width:30px; height:30px; padding:0;
     background:#22303f; color:#edf6ff; border:0; border-radius:6px;
   }
-  .transport input[type=range] { flex:1; min-width:40px; accent-color:var(--accent); }
+  .scrub { position:relative; flex:1; min-width:40px; display:flex; align-items:center; }
+  .transport input[type=range] { width:100%; margin:0; accent-color:var(--accent); }
   .transport select, .transport input[type=number] {
     height:26px; color:var(--text); background:#1a2029; border:1px solid #303846; border-radius:5px;
   }

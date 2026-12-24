@@ -1,7 +1,7 @@
 // Where a new node goes and what it plugs into. Pure functions over the
 // graph document, so the editor and its tests share one set of rules.
 
-import type { GraphDocument, GraphEdge, GraphNode, NodeSpec, PortSpec } from './graph-types';
+import type { GraphDocument, GraphEdge, GraphNode, NodeSpec, PortSpec, PortType } from './graph-types';
 
 /** Card geometry, matching GraphNode's layout. */
 export const CARD_WIDTH = 196;
@@ -10,15 +10,57 @@ export function cardHeight(spec: NodeSpec | undefined): number {
   return 36 + rows * 24 + 12;
 }
 
-/** Scene inputs that collect any number of cables; every other input takes one. */
-export function acceptsMany(nodeType: string, port: string): boolean {
-  return nodeType === 'scene.compose' && ['model', 'geometry', 'light'].includes(port);
-}
-
 /** Inputs a new node may fill without replacing an existing cable. */
 function freeInputs(document: GraphDocument, node: GraphNode, spec: NodeSpec): PortSpec[] {
-  return spec.inputs.filter((input) => acceptsMany(node.type, input.name) ||
+  return spec.inputs.filter((input) => input.multiple ||
     !document.edges.some((e) => e.to.node === node.id && e.to.port === input.name));
+}
+
+/** The end of a cable dragged out of a socket and let go over empty canvas. */
+export interface LooseCable {
+  node: string;
+  port: string;
+  /** The socket's side: an output (source) or an input (target). */
+  side: 'source' | 'target';
+  type: PortType;
+}
+
+/** Whether a node of `spec` has a socket the loose cable can plug into. */
+export function fitsCable(spec: NodeSpec, cable: LooseCable): boolean {
+  if (cable.side === 'target') return spec.outputs.some((o) => o.data_type === cable.type);
+  return spec.inputs.some((i) => i.data_type === cable.type) ||
+    (cable.type === 'float' && spec.params.some((p) => p.kind === 'number'));
+}
+
+/**
+ * The cable that joins a new node to a loose cable's socket, and any cable it
+ * replaces (an input that takes one cable gives up its old one). A float
+ * cable meeting a node with no float socket returns `drive: true`: the
+ * caller asks which number setting it should drive.
+ */
+export function joinCable(
+  document: GraphDocument,
+  getSpec: (type: string) => NodeSpec | undefined,
+  added: GraphNode,
+  cable: LooseCable,
+): { add: GraphEdge[]; remove: GraphEdge[]; drive: boolean } {
+  const spec = getSpec(added.type);
+  if (!spec) return { add: [], remove: [], drive: false };
+  if (cable.side === 'source') {
+    const input = spec.inputs.find((i) => i.data_type === cable.type);
+    if (!input) return { add: [], remove: [], drive: cable.type === 'float' };
+    return { add: [{ from: { node: cable.node, port: cable.port }, to: { node: added.id, port: input.name } }],
+      remove: [], drive: false };
+  }
+  const output = spec.outputs.find((o) => o.data_type === cable.type);
+  if (!output) return { add: [], remove: [], drive: false };
+  const target = document.nodes.find((n) => n.id === cable.node);
+  const many = target && getSpec(target.type)?.inputs.find((i) => i.name === cable.port)?.multiple;
+  return {
+    add: [{ from: { node: added.id, port: output.name }, to: { node: cable.node, port: cable.port } }],
+    remove: many ? [] : document.edges.filter((e) => e.to.node === cable.node && e.to.port === cable.port),
+    drive: false,
+  };
 }
 
 export interface AutoWire {

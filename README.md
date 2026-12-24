@@ -65,10 +65,13 @@ connections. A new node is wired in where it fits without replacing any
 cable: into a free input of the selected node, after the selected node, or
 into the Scene or Output, and it is placed beside that node, clear of other
 cards. Cables are coloured by the data they carry; while one is dragged, the
-sockets that accept it light up, and a refused drop says why. Rename a node in
+sockets that accept it light up, and a refused drop says why. Let a cable go
+over empty canvas to open quick add with only the nodes it fits; the chosen
+node lands there, already connected. Rename a node in
 its inspector, filter properties, edit precise numeric values and reset
 individual settings. The inspector opens at the top of the selected node with
-its own settings first; Transform sits last and folds away.
+its own settings first; ways to attach it to other nodes and Transform come
+after, and Transform folds away.
 Palette categories fold accordion-style; open state is remembered between
 visits, and search still finds nodes in folded categories.
 
@@ -97,7 +100,10 @@ See [implementation notes and acceptance checklist](docs/decisions/2026-11-22-r1
   jitters clone positions and sizes deterministically by seed.
 - Use the viewport **timeline** to pause, seek, change speed and duration.
   Diamond controls in the inspector set keyframes for supported object transforms
-  and PBR scalar settings. The custom GPU cloner now uses seekable shader time.
+  and PBR scalar settings; setting one pauses playback at that moment. The
+  selected node's keys show as diamonds on the timeline: click one to jump
+  there, drag it to retime it, and press Delete (or use the arrow keys) to
+  remove or nudge it. The custom GPU cloner now uses seekable shader time.
 - Implementation details, limitations and real-GPU verification checklist:
   [R2–R4 implementation report](docs/decisions/2026-11-23-r2-r4-implementation.md).
 
