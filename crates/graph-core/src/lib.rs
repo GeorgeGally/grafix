@@ -343,7 +343,10 @@ pub fn execution_status(doc: &Document) -> Result<Vec<NodeExecutionStatus>, Grap
             } else if needs_source && input(doc, &node.id, "source").is_none() {
                 ("incomplete", "Connect geometry to the source input")
             } else if approximate_materials.contains(node.id.as_str()) {
-                ("partial", "Fast GPU clone mode approximates PBR lighting")
+                (
+                    "partial",
+                    "A Fast cloner draws this with simplified lighting",
+                )
             } else {
                 ("active", "Connected to render output")
             };

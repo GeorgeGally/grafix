@@ -96,13 +96,9 @@ test('dragging a cloner into the graph exposes inactive status and activation', 
 test('editing a connected cloner count updates the graph runtime API', async ({ page }) => {
   await page.locator('.svelte-flow__node[data-id="clones"]').click();
   await expect(page.getByText('Connected to render output')).toBeVisible();
-  await page.locator('.inspector input[type="range"]').first().fill('4321');
-  console.log('AFTER EDIT:', await page.evaluate(() => ({
-    rangeValue: (document.querySelector('.inspector input[type=range]') as HTMLInputElement)?.value,
-    graphCount: (window as any).__grafixGraph?.nodes.find((n: any) => n.id === 'clones')?.params.count,
-    savedCount: JSON.parse(localStorage.getItem('grafix:graph:v1') || '{}')?.nodes?.find((n: any) => n.id === 'clones')?.params.count,
-    error: document.querySelector('.bar-error')?.textContent,
-  })));
+  const exact = page.locator('.inspector input[type="number"]').first();
+  await exact.fill('4321');
+  await exact.blur();
   const count = await page.evaluate(() => (window as any).__grafixGraph.nodes
     .find((n: any) => n.id === 'clones').params.count);
   expect(count).toBe(4321);
@@ -235,7 +231,7 @@ test('engine statuses distinguish inactive nodes and approximate GPU PBR materia
   await page.getByRole('button', { name: 'Add PBR Material' }).click();
   await page.locator('#material-target').selectOption('cube');
   await page.getByRole('button', { name: 'Apply material' }).click();
-  await expect(page.getByText('Fast GPU clone mode approximates PBR lighting.', { exact: false }))
+  await expect(page.getByText('A Fast cloner draws this with simplified lighting.', { exact: false }))
     .toBeVisible();
   await expect(page.locator('.svelte-flow__node').filter({ hasText: 'PBR Material' }))
     .toContainText('Approximate');
@@ -952,4 +948,174 @@ test('a material\'s own settings come before the ways to attach it', async ({ pa
       .map((section) => section.classList.contains('material-target') ? 'attach' : 'settings'));
   expect(order[0]).toBe('settings');
   expect(order.at(-1)).toBe('attach');
+});
+
+const paramOf = async (page: Page, id: string, name: string) =>
+  (await graphOf(page)).nodes.find((n: any) => n.id === id).params[name];
+
+test('dragging a setting\'s name or number changes it, and the slider covers useful values', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="clones"]').click();
+  const slider = page.locator('input[type="range"][id="clones-count"]');
+  // Count's hard limit is 100,000 with a default of 500: the slider stops well short.
+  const sliderMax = Number(await slider.getAttribute('max'));
+  expect(sliderMax).toBeGreaterThanOrEqual(1000);
+  expect(sliderMax).toBeLessThanOrEqual(5000);
+
+  const before = Number(await paramOf(page, 'clones', 'count'));
+  const label = page.locator('.parameter > label[for="clones-count"]');
+  const box = (await label.boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 45, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const dragged = Number(await paramOf(page, 'clones', 'count'));
+  expect(dragged).toBeGreaterThan(before);
+  expect(Number.isInteger(dragged)).toBe(true);
+  // One drag is one undo step.
+  await page.getByTitle('Undo').click();
+  expect(Number(await paramOf(page, 'clones', 'count'))).toBe(before);
+
+  // Dragging the number left lowers it; Shift drags finer.
+  const exact = page.getByRole('spinbutton', { name: 'Exact radius' });
+  const radius = Number(await exact.inputValue());
+  const at = (await exact.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 - 40, at.y + at.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const coarse = radius - Number(await paramOf(page, 'clones', 'radius'));
+  await expect(exact).toHaveValue(String(await paramOf(page, 'clones', 'radius')));
+  expect(coarse).toBeGreaterThan(0);
+  await expect(exact).not.toBeFocused();
+  const mid = Number(await paramOf(page, 'clones', 'radius'));
+  await page.keyboard.down('Shift');
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 - 40, at.y + at.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  const fine = mid - Number(await paramOf(page, 'clones', 'radius'));
+  expect(fine).toBeGreaterThan(0);
+  expect(fine).toBeLessThan(coarse / 4);
+
+  // A plain click still edits the number by typing, past the slider's end.
+  await exact.click();
+  await expect(exact).toBeFocused();
+  const count = page.getByRole('spinbutton', { name: 'Exact count' });
+  await count.fill('20000');
+  await count.blur();
+  expect(Number(await paramOf(page, 'clones', 'count'))).toBe(20000);
+  expect(Number(await slider.getAttribute('max'))).toBeGreaterThanOrEqual(20000);
+});
+
+test('each node\'s slider range follows its own value when the selection changes', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="clones"]').click();
+  const slider = page.locator('input[type="range"][id$="-count"]');
+  const bigMax = Number(await slider.getAttribute('max'));
+  const canvas = page.getByRole('application', { name: 'Node graph canvas' });
+  await page.getByRole('button', { name: 'Add Cloner' }).dragTo(canvas, { targetPosition: { x: 320, y: 170 } });
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(6);
+  const added = (await graphOf(page)).nodes.findLast((n: any) => n.type === 'clone.cloner');
+  expect(added.id).not.toBe('clones');
+  expect(Number(added.params.count)).toBeLessThan(2000);
+  const smallMax = Number(await slider.getAttribute('max'));
+  expect(smallMax).toBeLessThan(bigMax);
+  await page.locator('.svelte-flow__node[data-id="clones"]').click();
+  expect(Number(await slider.getAttribute('max'))).toBe(bigMax);
+});
+
+test('Use current view saves the viewport\'s shot into the Orbit Camera in one undo step', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="camera"]').click();
+  const use = page.getByRole('button', { name: 'Use current view' });
+  await expect(use).toBeDisabled();
+  const before = (await graphOf(page)).nodes.find((n: any) => n.id === 'camera').params;
+  await page.evaluate(() => {
+    (window as any).__grafixTelemetry = {
+      editor_view: { target: [1.5, 2.25, -3], distance: 250, yaw: 120.12345, pitch: -10 },
+    };
+  });
+  await expect(use).toBeEnabled();
+  await use.click();
+  const after = (await graphOf(page)).nodes.find((n: any) => n.id === 'camera').params;
+  expect(after).toMatchObject({ target_x: 1.5, target_y: 2.25, target_z: -3,
+    distance: 200, yaw: 120.123, pitch: -10 });
+  // Settings the view doesn't cover are kept.
+  expect(after.fov).toBe(before.fov);
+  await page.getByTitle('Undo').click();
+  expect((await graphOf(page)).nodes.find((n: any) => n.id === 'camera').params).toEqual(before);
+});
+
+test('Arrange lays the graph out backwards from Output at a zoom that stays readable', async ({ page }) => {
+  await page.getByRole('button', { name: 'Arrange' }).click();
+  await page.waitForTimeout(400);
+  const graph = await graphOf(page);
+  const boxes = new Map<string, { x: number; y: number; width: number; height: number }>();
+  for (const node of graph.nodes) boxes.set(node.id, (await cardBox(page, node.id))!);
+  const output = boxes.get('output')!;
+  for (const [id, box] of boxes) if (id !== 'output') expect(box.x, id).toBeLessThan(output.x);
+  // Each cable runs left to right: a node sits left of everything it feeds.
+  for (const edge of graph.edges) {
+    expect(boxes.get(edge.from.node)!.x, edge.from.node + ' → ' + edge.to.node)
+      .toBeLessThan(boxes.get(edge.to.node)!.x);
+  }
+  const zoom = await page.locator('.svelte-flow__viewport').evaluate((el) =>
+    new DOMMatrix(getComputedStyle(el).transform).a);
+  expect(zoom).toBeGreaterThanOrEqual(0.5);
+});
+
+test('the minimap hides when the graph pane is short', async ({ page }) => {
+  await expect(page.locator('.svelte-flow__minimap')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 300 });
+  await expect(page.locator('.svelte-flow__minimap')).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator('.svelte-flow__minimap')).toBeVisible();
+});
+
+test('settings read in plain words: on/off is a checkbox, cloner drawing modes have names', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="clones"]').click();
+  const animate = page.getByRole('checkbox', { name: 'Animate' });
+  await expect(animate).toBeChecked();
+  await animate.uncheck();
+  expect(await paramOf(page, 'clones', 'animate')).toBe('off');
+  await animate.check();
+  expect(await paramOf(page, 'clones', 'animate')).toBe('on');
+
+  const drawing = page.getByRole('combobox', { name: 'Drawing' });
+  await expect(drawing.locator('option')).toHaveText(['Fast', 'Full lighting', 'One by one']);
+  await drawing.selectOption({ label: 'Full lighting' });
+  expect(await paramOf(page, 'clones', 'mode')).toBe('builtin');
+  await expect(page.locator('.inspector')).not.toContainText('custom');
+  await expect(page.locator('.inspector')).not.toContainText('builtin');
+});
+
+test('an Imported GLB node picks a model from the library or imports one', async ({ page }) => {
+  const glb = (size: number) => {
+    const buffer = Buffer.alloc(size);
+    buffer.write('glTF', 0, 'ascii');
+    buffer.writeUInt32LE(2, 4);
+    buffer.writeUInt32LE(size, 8);
+    return buffer;
+  };
+  await page.getByRole('button', { name: 'Add Imported GLB' }).click();
+  const model = page.getByRole('combobox', { name: 'Model' });
+  await expect(model).toHaveValue('');
+  await page.getByLabel('Import a GLB into this node').setInputFiles({
+    name: 'chair.glb', mimeType: 'model/gltf-binary', buffer: glb(20),
+  });
+  const node = () => graphOf(page).then((g) => g.nodes.find((n: any) => n.type === 'asset.glb'));
+  const chair = createHash('sha256').update(glb(20)).digest('hex');
+  await expect.poll(async () => (await node()).params.asset_ref).toBe(chair);
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('chair');
+  await expect(model).toHaveValue(chair);
+  // The raw hash is never shown.
+  await expect(page.locator('.inspector')).not.toContainText(chair.slice(0, 12));
+
+  await page.locator('input[aria-label="Import GLB asset"]').setInputFiles({
+    name: 'lamp.glb', mimeType: 'model/gltf-binary', buffer: glb(24),
+  });
+  const lamp = createHash('sha256').update(glb(24)).digest('hex');
+  await page.locator('.svelte-flow__node').filter({ hasText: 'chair' }).click();
+  await model.selectOption({ label: 'lamp.glb' });
+  await expect.poll(async () => (await graphOf(page)).nodes
+    .find((n: any) => n.label === 'chair').params.asset_ref).toBe(lamp);
 });

@@ -60,17 +60,24 @@ The updated editor supports a draggable viewport/graph divider and resizable
 palette/inspector panes. Press **Tab** or **Cmd/Ctrl+K** to quick-add a node
 (it searches everyday words too, such as "glow" for Bloom; arrow keys pick,
 and Tab adds the node under the pointer); use **Cmd/Ctrl+D** to duplicate,
-**Cmd/Ctrl+C/V** to copy/paste in the graph, and **Arrange** to lay out
-connections. A new node is wired in where it fits without replacing any
-cable: into a free input of the selected node, after the selected node, or
+**Cmd/Ctrl+C/V** to copy/paste in the graph, and **Arrange** to lay the graph
+out backwards from the Output, each node just left of what it feeds, at a zoom
+where card text stays readable (the minimap hides when the graph pane is short). A new node is wired in where it fits without
+replacing any cable: into a free input of the selected node, after the selected node, or
 into the Scene or Output, and it is placed beside that node, clear of other
 cards. Cables are coloured by the data they carry; while one is dragged, the
 sockets that accept it light up, and a refused drop says why. Let a cable go
 over empty canvas to open quick add with only the nodes it fits; the chosen
 node lands there, already connected. Rename a node in
 its inspector, filter properties, edit precise numeric values and reset
-individual settings. The inspector opens at the top of the selected node with
-its own settings first; ways to attach it to other nodes and Transform come
+individual settings. Drag a number setting's name or value left and right to
+change it (Shift for fine steps, Alt for coarse). Sliders cover the useful
+range (a Cloner's count slider, for one, stops near a few thousand); typing or
+dragging still reaches the full limits. On/off settings are checkboxes, and
+the Cloner's **Drawing** setting reads Fast, Full lighting or One by one.
+**Use current view** on an **Orbit Camera** saves the shot framed in the
+viewport into the camera, as one undo step. The inspector opens at the top of the selected node
+with its own settings first; ways to attach it to other nodes and Transform come
 after, and Transform folds away.
 Palette categories fold accordion-style; open state is remembered between
 visits, and search still finds nodes in folded categories.
@@ -92,7 +99,8 @@ See [implementation notes and acceptance checklist](docs/decisions/2026-11-22-r1
 
 - **Import GLB** accepts local self-contained binary glTF files (50 MB maximum),
   stores them in IndexedDB, and assigns a content-addressed resource to the new
-  `Imported GLB` node. The **Assets** palette can reuse previously imported models.
+  `Imported GLB` node. The **Assets** palette can reuse previously imported models,
+  and an `Imported GLB` node's inspector picks one by name or imports a new one.
   Saved JSON projects do not bundle their original GLB bytes (keep the source files); [Export](#play-and-export) does.
 - Click a graph-owned viewport object to select it, then **F** to frame it.
   Overlay **Move / Rotate / Scale** supports axis dragging and snapping (W/E/R).
