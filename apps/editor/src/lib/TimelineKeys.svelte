@@ -59,6 +59,7 @@
   function key(event: KeyboardEvent, time: number) {
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
+      event.stopPropagation();
       edit(time, null);
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();

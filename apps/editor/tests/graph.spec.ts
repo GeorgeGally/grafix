@@ -931,6 +931,20 @@ test('the selected node\'s keys show as diamonds on the timeline: click seeks, d
   await expect(keys).toHaveCount(0);
 });
 
+test('Backspace on a focused key removes the key but keeps the selected node', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="cube"]').click();
+  await openTransform(page);
+  await page.getByRole('button', { name: 'Keyframe position_x' }).click();
+  const before = await graphOf(page);
+  const keys = page.getByRole('group', { name: 'Keys of the selected node' }).getByRole('button');
+  await keys.first().focus();
+  await page.keyboard.press('Backspace');
+  const after = await graphOf(page);
+  expect(after.tracks ?? []).toHaveLength(0);
+  expect(after.nodes.map((n: any) => n.id)).toEqual(before.nodes.map((n: any) => n.id));
+  expect(after.edges ?? after.connections ?? []).toEqual(before.edges ?? before.connections ?? []);
+});
+
 test('a material\'s own settings come before the ways to attach it', async ({ page }) => {
   await page.getByRole('button', { name: 'Add PBR Material' }).click();
   const order = await page.locator('.inspector').evaluate((el) =>
