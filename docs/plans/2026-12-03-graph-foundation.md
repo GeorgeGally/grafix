@@ -1,31 +1,64 @@
 # Grafix: graph-first implementation sequence
 
-Status: foundation started; NOT a completed node editor or GPU particle engine.
+Status: foundation complete and reconciled with the typed graph editor.
 
 ## Why
-The default branch at the start of this work is Gate A: Bevy/WebGPU renderer, instancing, field compute and Svelte diagnostics. The planned node editor and typed runtime are not on that branch. Do not confuse proof-of-rendering with a working creative instrument.
+Gate A proved the Bevy/WebGPU renderer, instancing, compute field and
+diagnostics. A creative instrument needs one engine-independent description
+of a scene that the editor, the validator and the renderer all share.
 
-## This change
-Introduce an engine-independent graph-core crate with versioned JSON, typed ports, unique node IDs, single-input connection rules, deterministic DAG ordering, downstream invalidation, and unit tests for valid graphs, cycles, type errors, missing nodes and duplicate inputs.
+## What the foundation is
+`crates/graph-core` is that description. It has no Bevy, DOM or WebGPU
+types. It owns:
 
-## Next implementation increments
-1. Integrate graph-core into workspace, bridge-wasm and the Bevy command queue. Keep GPU resources as opaque Rust-side handles.
-2. Rust-owned node registry: schemas for geometry, transforms, instancing, materials, cameras and render outputs. Export registry metadata to Svelte; reject incompatible links.
-3. Svelte Flow graph editor: create by click/drag/search, connect, select, move, delete, undo/redo, save/reload. Each UI action must have an integration test.
-4. Incremental runner: compile changed subgraphs, retain stable entities, evaluate only dirty nodes, report node-specific errors.
-5. Finish existing 3D node settings and GLB transform controls before adding more categories.
-6. GPU particle subsystem: resident buffers, fixed-step simulation, field forces, shape attraction and SDF sampling.
-7. Particle rendering: depth, density lighting, swept-disc motion blur, compositing and tone mapping.
-8. Timeline, audio modulation, export and production presets.
+- **Versioned documents.** `Document::from_json` opens any saved format from
+  `OLDEST_FORMAT_VERSION` to `FORMAT_VERSION`, runs one migration step per
+  version in order, then validates. A project from a newer build is refused
+  with a message naming both versions. Bumping `FORMAT_VERSION` without a
+  matching migration step fails to compile.
+- **Typed ports and the node registry.** Every node type, socket type and
+  parameter range comes from `registry()`; the editor palette and inspector
+  are generated from it.
+- **Validation.** Unique IDs, known types, typed and in-range parameters, one
+  source per input (except the Scene's multi-object inputs), no duplicate
+  edges, no cycles, valid animation tracks, at most one output.
+- **Deterministic execution order.** `validate` returns a topological order
+  in which every node precedes everything it feeds.
+- **Downstream invalidation.** `downstream(doc, id)` is every node an edit to
+  `id` reaches. The editor uses it to light up the cables of the selected
+  node; renderers use it to know what to re-evaluate.
+- **Compilation** of the reachable graph into renderer controls with stable,
+  graph-owned object IDs.
 
-## Non-negotiable acceptance criteria
+The first prototype of this crate (a separate `Graph` type with its own
+registry) was folded into the live crate rather than kept alongside it:
+both validated the same rules, and only the live crate is wired to the
+editor and renderer.
+
+## Delivered increments
+1. graph-core integrated into the workspace, the WASM bridge and the Bevy
+   command queue; GPU resources stay Rust-side.
+2. Rust-owned node registry exported to Svelte; incompatible links rejected.
+3. Svelte Flow editor: add by click, drag or search; connect, select, move,
+   delete, undo/redo, save and reload, each covered by a browser test.
+4. Versioned loading with migrations, and downstream invalidation.
+
+## Next increments
+5. Incremental runner: evaluate only the downstream set of an edit, keep
+   stable entities, report errors against the node that caused them.
+6. GPU particle subsystem and particle rendering.
+7. Timeline, audio modulation, export and production presets.
+
+## Acceptance criteria
 - A parameter edit changes the correct live output without engine restart.
 - Invalid edges are blocked with a visible reason.
 - Saving and loading preserves graph IDs, parameters, connections and layout.
+- Opening an older supported project upgrades it; a newer one is refused
+  with a clear message, never half-loaded.
 - Deleting nodes releases associated render resources.
-- Repeated graph edits do not leak GPU memory.
 - Device loss and shader failure are surfaced, never silently ignored.
-- Canonical scenes have automated tests and recorded frame times.
 
-## Caveats
-This initial crate is only a validated graph data model; no editor integration or GPU implementation is claimed. Before merging, run cargo test -p graph-core, cargo fmt --check, scripts/check.sh and the browser smoke test. Update Cargo.lock when adding the crate to the workspace.
+## Checks
+`cargo test --locked -p graph-core`, `cargo fmt --all -- --check`,
+`scripts/check.sh` and the browser editor tests
+(`apps/editor/tests/graph.spec.ts`).

@@ -190,6 +190,18 @@ test('engine statuses distinguish inactive nodes and approximate GPU PBR materia
   await expect(page.locator('.inspector .inactive-note')).toContainText('Not connected to Output');
 });
 
+test('selecting a node lights up every cable its edits travel down', async ({ page }) => {
+  const feeding = page.locator('.svelte-flow__edge.feeds');
+  await expect(feeding).toHaveCount(0);
+  await page.locator('.svelte-flow__node').filter({ hasText: 'Cube' }).click();
+  // cube -> clones -> scene -> output; the camera cable is not on the path.
+  await expect(feeding).toHaveCount(3);
+  await page.locator('.svelte-flow__node').filter({ hasText: 'Orbit Camera' }).click();
+  await expect(feeding).toHaveCount(1);
+  await page.locator('.svelte-flow__pane').click({ position: { x: 20, y: 20 } });
+  await expect(feeding).toHaveCount(0);
+});
+
 test('invalid connection is rejected without changing the working graph', async ({ page }) => {
   const edgesBefore = await page.evaluate(() => (window as any).__grafixGraph.edges.length);
   await page.getByRole('button', { name: 'Add PBR Material' }).click();

@@ -169,6 +169,16 @@ mod web {
         })?
     }
 
+    /// IDs of the nodes an edit to `node_id` reaches, itself included, as a
+    /// JSON array. Empty when the node is not in the current graph.
+    #[wasm_bindgen]
+    pub fn graph_downstream(node_id: &str) -> Result<String, JsValue> {
+        with_handles(|h| {
+            let doc = h.graph.borrow();
+            serde_json::to_string(&graph_core::downstream(&doc, node_id)).unwrap_or_default()
+        })
+    }
+
     /// The default composition reproduces the Gate A scene, but as a graph.
     #[wasm_bindgen]
     pub fn default_graph() -> String {
@@ -176,11 +186,12 @@ mod web {
     }
 
     /// Validate the entire graph before accepting it. Connection changes are
-    /// atomic: invalid edits cannot replace the last working scene.
+    /// atomic: invalid edits cannot replace the last working scene. Projects
+    /// saved in an older supported format are upgraded on the way in.
     #[wasm_bindgen]
     pub fn load_graph(json: &str) -> Result<(), JsValue> {
-        let document: graph_core::Document =
-            serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let document =
+            graph_core::Document::from_json(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
         let projection =
             graph_core::compile(&document).map_err(|e| JsValue::from_str(&e.to_string()))?;
         with_handles(|h| {

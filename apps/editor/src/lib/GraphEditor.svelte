@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import {
     SvelteFlow, Controls, MiniMap, Background, BackgroundVariant, useSvelteFlow,
     type Node as FlowNode, type Edge as FlowEdge, type Connection,
@@ -120,6 +121,21 @@
       active: selectedActive,
       position,
     });
+  });
+
+  // Light up the path an edit to the selected node travels: every cable
+  // between nodes the engine reports downstream of it.
+  $effect(() => {
+    const id = selectedId;
+    if (!doc) return;
+    let reached = new Set<string>();
+    if (id) {
+      try { reached = new Set(engine.graphDownstream(id)); } catch { /* engine not ready */ }
+    }
+    edges = untrack(() => edges).map((edge) => ({
+      ...edge,
+      class: reached.has(edge.source) && reached.has(edge.target) ? 'feeds' : undefined,
+    }));
   });
 
   // Status notices are transient; errors stay until dismissed or replaced.
@@ -1272,6 +1288,7 @@
 .flow :global(.svelte-flow__minimap) { border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
 .flow :global(.svelte-flow__attribution) { background:transparent; opacity:.45; }
 .flow :global(.svelte-flow__edge-path) { stroke:#5d6b7c; stroke-width:1.5; }
+.flow :global(.svelte-flow__edge.feeds .svelte-flow__edge-path) { stroke:#8fb8d8; stroke-width:2; }
 .flow :global(.svelte-flow__edge.selected .svelte-flow__edge-path) { stroke:var(--accent); }
 .loading { padding:16px; color:var(--muted); }
 

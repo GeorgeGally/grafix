@@ -7,7 +7,22 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Format written by this build.
 pub const FORMAT_VERSION: u32 = 1;
+/// Oldest saved format this build can still upgrade and open.
+pub const OLDEST_FORMAT_VERSION: u32 = 1;
+
+/// Upgrades a raw saved document by exactly one format version.
+type Migration = fn(&mut Value) -> Result<(), GraphError>;
+
+/// `MIGRATIONS[i]` upgrades format `OLDEST_FORMAT_VERSION + i` to the next
+/// one. Append a step whenever `FORMAT_VERSION` is bumped.
+const MIGRATIONS: &[Migration] = &[];
+
+const _: () = assert!(
+    MIGRATIONS.len() as u32 == FORMAT_VERSION - OLDEST_FORMAT_VERSION,
+    "every format bump needs exactly one migration step"
+);
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Document {
@@ -603,6 +618,68 @@ impl std::error::Error for GraphError {}
 
 fn err(message: impl Into<String>) -> GraphError {
     GraphError(message.into())
+}
+
+/// Upgrade a raw saved document from `version` to `FORMAT_VERSION`.
+fn upgrade(value: &mut Value, migrations: &[Migration], newest: u32) -> Result<(), GraphError> {
+    let version = value
+        .get("format_version")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| err("not a grafix document: format_version is missing"))?;
+    if version > u64::from(newest) {
+        return Err(err(format!(
+            "this project was saved by a newer grafix (format {version}); \
+             this build opens formats {OLDEST_FORMAT_VERSION} to {newest}"
+        )));
+    }
+    if version < u64::from(OLDEST_FORMAT_VERSION) {
+        return Err(err(format!("unsupported graph format version {version}")));
+    }
+    for step in &migrations[(version - u64::from(OLDEST_FORMAT_VERSION)) as usize..] {
+        step(value)?;
+        let next = value
+            .get("format_version")
+            .and_then(Value::as_u64)
+            .map_or(0, |v| v + 1);
+        value["format_version"] = json!(next);
+    }
+    Ok(())
+}
+
+impl Document {
+    /// Open a saved project: upgrade any supported older format to the
+    /// current one, then validate it. Saving always writes `FORMAT_VERSION`.
+    pub fn from_json(source: &str) -> Result<Self, GraphError> {
+        let mut value: Value =
+            serde_json::from_str(source).map_err(|e| err(format!("not a grafix document: {e}")))?;
+        upgrade(&mut value, MIGRATIONS, FORMAT_VERSION)?;
+        let document: Document = serde_json::from_value(value)
+            .map_err(|e| err(format!("not a grafix document: {e}")))?;
+        validate(&document)?;
+        Ok(document)
+    }
+}
+
+/// Every node whose result can change when `id` changes: `id` itself and
+/// everything it feeds, directly or through other nodes. This is the set a
+/// renderer must re-evaluate after an edit, and what the editor highlights.
+pub fn downstream(doc: &Document, id: &str) -> BTreeSet<String> {
+    let mut affected = BTreeSet::new();
+    if !doc.nodes.iter().any(|node| node.id == id) {
+        return affected;
+    }
+    let mut pending = vec![id];
+    while let Some(current) = pending.pop() {
+        if affected.insert(current.to_owned()) {
+            pending.extend(
+                doc.edges
+                    .iter()
+                    .filter(|edge| edge.from.node == current)
+                    .map(|edge| edge.to.node.as_str()),
+            );
+        }
+    }
+    affected
 }
 
 #[derive(Debug)]
@@ -2408,6 +2485,93 @@ mod tests {
             .params
             .insert("asset_ref".into(), json!("../unsafe.glb"));
         assert!(validate(&doc).unwrap_err().0.contains("asset ID"));
+    }
+
+    #[test]
+    fn saved_projects_open_through_versioned_loading() {
+        let doc = Document::demo();
+        let saved = serde_json::to_string(&doc).unwrap();
+        assert_eq!(Document::from_json(&saved).unwrap(), doc);
+
+        let mut newer: Value = serde_json::from_str(&saved).unwrap();
+        newer["format_version"] = json!(FORMAT_VERSION + 1);
+        let message = Document::from_json(&newer.to_string()).unwrap_err().0;
+        assert!(message.contains("newer grafix"), "{message}");
+
+        let mut unversioned: Value = serde_json::from_str(&saved).unwrap();
+        unversioned
+            .as_object_mut()
+            .unwrap()
+            .remove("format_version");
+        assert!(
+            Document::from_json(&unversioned.to_string())
+                .unwrap_err()
+                .0
+                .contains("format_version is missing")
+        );
+        assert!(
+            Document::from_json("{")
+                .unwrap_err()
+                .0
+                .contains("not a grafix")
+        );
+
+        // Opening never bypasses validation.
+        let mut broken = doc.clone();
+        broken.edges.push(broken.edges[0].clone());
+        let broken = serde_json::to_string(&broken).unwrap();
+        assert!(
+            Document::from_json(&broken)
+                .unwrap_err()
+                .0
+                .contains("duplicate")
+        );
+    }
+
+    #[test]
+    fn migrations_run_in_order_from_the_saved_version() {
+        fn rename(value: &mut Value) -> Result<(), GraphError> {
+            value["name"] = json!(format!("{}+a", value["name"].as_str().unwrap()));
+            Ok(())
+        }
+        fn retitle(value: &mut Value) -> Result<(), GraphError> {
+            value["name"] = json!(format!("{}+b", value["name"].as_str().unwrap()));
+            Ok(())
+        }
+        let steps: &[Migration] = &[rename, retitle];
+        let mut oldest = json!({ "format_version": 1, "name": "x" });
+        upgrade(&mut oldest, steps, 3).unwrap();
+        assert_eq!(oldest, json!({ "format_version": 3, "name": "x+a+b" }));
+        let mut middle = json!({ "format_version": 2, "name": "x" });
+        upgrade(&mut middle, steps, 3).unwrap();
+        assert_eq!(middle, json!({ "format_version": 3, "name": "x+b" }));
+        let mut current = json!({ "format_version": 3, "name": "x" });
+        upgrade(&mut current, steps, 3).unwrap();
+        assert_eq!(current["name"], "x");
+    }
+
+    #[test]
+    fn downstream_lists_every_node_an_edit_reaches() {
+        let doc = Document::demo();
+        let from_material = downstream(&doc, "material");
+        assert_eq!(
+            from_material,
+            ["material", "cube", "clones", "scene", "output"]
+                .map(String::from)
+                .into_iter()
+                .collect()
+        );
+        assert_eq!(
+            downstream(&doc, "output"),
+            BTreeSet::from(["output".to_owned()])
+        );
+        assert!(downstream(&doc, "missing").is_empty());
+        // Execution order always lists a node before everything it feeds.
+        let order = validate(&doc).unwrap().order;
+        let position = |id: &str| order.iter().position(|n| n == id).unwrap();
+        for edge in &doc.edges {
+            assert!(position(&edge.from.node) < position(&edge.to.node));
+        }
     }
 
     #[test]
