@@ -286,6 +286,19 @@ export function graph_status() {
       'Connected to render output',
   })));
 }
+export function graph_downstream(id) {
+  const doc = globalThis.__grafixGraph || initial;
+  if (!doc.nodes.some((n) => n.id === id)) return '[]';
+  const reached = new Set();
+  const stack = [id];
+  while (stack.length) {
+    const current = stack.pop();
+    if (reached.has(current)) continue;
+    reached.add(current);
+    for (const edge of doc.edges) if (edge.from.node === current) stack.push(edge.to.node);
+  }
+  return JSON.stringify([...reached].sort());
+}
 export function default_graph() { return JSON.stringify(initial); }
 export function load_graph(data) {
   const project = JSON.parse(data);

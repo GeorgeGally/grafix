@@ -68,13 +68,11 @@ fn orbit_camera(
         *previous = spatial.camera;
     }
     for (mut orbit, mut transform) in &mut cameras {
-        if graph_changed {
-            if let Some(settings) = spatial.camera {
-                orbit.focus = Vec3::from_array(settings.target);
-                orbit.radius = settings.distance;
-                orbit.yaw = settings.yaw.to_radians();
-                orbit.pitch = settings.pitch.to_radians();
-            }
+        if graph_changed && let Some(settings) = spatial.camera {
+            orbit.focus = Vec3::from_array(settings.target);
+            orbit.radius = settings.distance;
+            orbit.yaw = settings.yaw.to_radians();
+            orbit.pitch = settings.pitch.to_radians();
         }
         if reset_requested {
             *orbit = OrbitCamera::default();

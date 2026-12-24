@@ -7,7 +7,22 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Format written by this build.
 pub const FORMAT_VERSION: u32 = 1;
+/// Oldest saved format this build can still upgrade and open.
+pub const OLDEST_FORMAT_VERSION: u32 = 1;
+
+/// Upgrades a raw saved document by exactly one format version.
+type Migration = fn(&mut Value) -> Result<(), GraphError>;
+
+/// `MIGRATIONS[i]` upgrades format `OLDEST_FORMAT_VERSION + i` to the next
+/// one. Append a step whenever `FORMAT_VERSION` is bumped.
+const MIGRATIONS: &[Migration] = &[];
+
+const _: () = assert!(
+    MIGRATIONS.len() as u32 == FORMAT_VERSION - OLDEST_FORMAT_VERSION,
+    "every format bump needs exactly one migration step"
+);
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Document {
@@ -605,6 +620,68 @@ fn err(message: impl Into<String>) -> GraphError {
     GraphError(message.into())
 }
 
+/// Upgrade a raw saved document from `version` to `FORMAT_VERSION`.
+fn upgrade(value: &mut Value, migrations: &[Migration], newest: u32) -> Result<(), GraphError> {
+    let version = value
+        .get("format_version")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| err("not a grafix document: format_version is missing"))?;
+    if version > u64::from(newest) {
+        return Err(err(format!(
+            "this project was saved by a newer grafix (format {version}); \
+             this build opens formats {OLDEST_FORMAT_VERSION} to {newest}"
+        )));
+    }
+    if version < u64::from(OLDEST_FORMAT_VERSION) {
+        return Err(err(format!("unsupported graph format version {version}")));
+    }
+    for step in &migrations[(version - u64::from(OLDEST_FORMAT_VERSION)) as usize..] {
+        step(value)?;
+        let next = value
+            .get("format_version")
+            .and_then(Value::as_u64)
+            .map_or(0, |v| v + 1);
+        value["format_version"] = json!(next);
+    }
+    Ok(())
+}
+
+impl Document {
+    /// Open a saved project: upgrade any supported older format to the
+    /// current one, then validate it. Saving always writes `FORMAT_VERSION`.
+    pub fn from_json(source: &str) -> Result<Self, GraphError> {
+        let mut value: Value =
+            serde_json::from_str(source).map_err(|e| err(format!("not a grafix document: {e}")))?;
+        upgrade(&mut value, MIGRATIONS, FORMAT_VERSION)?;
+        let document: Document = serde_json::from_value(value)
+            .map_err(|e| err(format!("not a grafix document: {e}")))?;
+        validate(&document)?;
+        Ok(document)
+    }
+}
+
+/// Every node whose result can change when `id` changes: `id` itself and
+/// everything it feeds, directly or through other nodes. This is the set a
+/// renderer must re-evaluate after an edit, and what the editor highlights.
+pub fn downstream(doc: &Document, id: &str) -> BTreeSet<String> {
+    let mut affected = BTreeSet::new();
+    if !doc.nodes.iter().any(|node| node.id == id) {
+        return affected;
+    }
+    let mut pending = vec![id];
+    while let Some(current) = pending.pop() {
+        if affected.insert(current.to_owned()) {
+            pending.extend(
+                doc.edges
+                    .iter()
+                    .filter(|edge| edge.from.node == current)
+                    .map(|edge| edge.to.node.as_str()),
+            );
+        }
+    }
+    affected
+}
+
 #[derive(Debug)]
 pub struct Validated {
     pub order: Vec<String>,
@@ -1159,12 +1236,11 @@ pub fn execution_status(doc: &Document) -> Result<Vec<NodeExecutionStatus>, Grap
             && valid.active.contains(&n.id)
             && option(n, "mode", "custom") == "custom"
     }) {
-        if let Some(source) = input(doc, &cloner.id, "source") {
-            if source.type_id == "geometry.cube" {
-                if let Some(material) = input(doc, &source.id, "material") {
-                    approximate_materials.insert(material.id.as_str());
-                }
-            }
+        if let Some(source) = input(doc, &cloner.id, "source")
+            && source.type_id == "geometry.cube"
+            && let Some(material) = input(doc, &source.id, "material")
+        {
+            approximate_materials.insert(material.id.as_str());
         }
     }
     Ok(doc
@@ -1374,143 +1450,142 @@ pub fn compile(doc: &Document) -> Result<Controls, GraphError> {
         output.params = params;
         return Ok(output);
     }
-    if let Some(scene) = input(doc, &renderer.id, "scene") {
-        if scene.type_id == "scene.compose" {
-            output.show_grid = flag(scene, "show_grid", false);
-            output.ambient_color = color(scene, "ambient_color", [0.75, 0.82, 1.0]);
-            output.ambient_brightness = number(scene, "ambient_brightness", 120.0);
-            for model in inputs(doc, &scene.id, "model") {
-                if model.type_id != "asset.boombox" && model.type_id != "asset.glb" {
-                    continue;
-                }
-                let uploaded = model.type_id == "asset.glb";
-                let path = model
-                    .params
-                    .get("asset_ref")
-                    .and_then(Value::as_str)
-                    .filter(|id| !id.is_empty())
-                    .map(|id| format!("uploads://{id}.glb"));
-                if uploaded && path.is_none() {
-                    continue;
-                }
-                output.scene_items.push(SceneItemDesc {
-                    id: model.id.clone(),
-                    kind: SceneKind::Model,
-                    geometry: GeometryDesc::default(),
-                    twist: None,
-                    asset_path: path,
-                    transform: spatial(
-                        model,
-                        if uploaded {
-                            Spatial::default()
-                        } else {
-                            Spatial {
-                                position: [0.0, 1.0, 0.0],
-                                scale: [100.0; 3],
-                                ..Spatial::default()
-                            }
-                        },
-                    ),
-                    visible: flag(model, "visible", true),
-                    material: MaterialDesc::default(),
-                    spin_speed: number(model, "spin_speed", if uploaded { 0.0 } else { 0.35 }),
-                });
+    if let Some(scene) = input(doc, &renderer.id, "scene")
+        && scene.type_id == "scene.compose"
+    {
+        output.show_grid = flag(scene, "show_grid", false);
+        output.ambient_color = color(scene, "ambient_color", [0.75, 0.82, 1.0]);
+        output.ambient_brightness = number(scene, "ambient_brightness", 120.0);
+        for model in inputs(doc, &scene.id, "model") {
+            if model.type_id != "asset.boombox" && model.type_id != "asset.glb" {
+                continue;
             }
-            for node in inputs(doc, &scene.id, "geometry") {
-                let Some((source, twist)) = resolve_geometry(doc, node) else {
-                    continue;
-                };
-                let Some(kind) = scene_kind(&source.type_id) else {
-                    continue;
-                };
-                output.scene_items.push(SceneItemDesc {
-                    id: node.id.clone(),
-                    kind,
-                    geometry: geometry_for(source),
-                    twist,
-                    asset_path: None,
-                    transform: spatial(source, Spatial::default()),
-                    visible: flag(source, "visible", true),
-                    material: material_for(doc, source),
-                    spin_speed: 0.0,
-                });
+            let uploaded = model.type_id == "asset.glb";
+            let path = model
+                .params
+                .get("asset_ref")
+                .and_then(Value::as_str)
+                .filter(|id| !id.is_empty())
+                .map(|id| format!("uploads://{id}.glb"));
+            if uploaded && path.is_none() {
+                continue;
             }
-            for light in inputs(doc, &scene.id, "light") {
-                if light.type_id != "lighting.directional" {
-                    continue;
-                }
-                output.scene_lights.push(LightDesc {
-                    id: light.id.clone(),
-                    transform: spatial(
-                        light,
+            output.scene_items.push(SceneItemDesc {
+                id: model.id.clone(),
+                kind: SceneKind::Model,
+                geometry: GeometryDesc::default(),
+                twist: None,
+                asset_path: path,
+                transform: spatial(
+                    model,
+                    if uploaded {
+                        Spatial::default()
+                    } else {
                         Spatial {
-                            position: [4.0, 7.0, 3.0],
-                            rotation: [-54.0, 53.0, 0.0],
+                            position: [0.0, 1.0, 0.0],
+                            scale: [100.0; 3],
                             ..Spatial::default()
-                        },
-                    ),
-                    intensity: number(light, "intensity", 8000.0),
-                    color: color(light, "color", [1.0; 3]),
-                    enabled: flag(light, "enabled", true),
-                });
-            }
-            if let Some(model) = input(doc, &scene.id, "model") {
-                output.model_visible = true;
-                params.insert("spin_speed".into(), number(model, "spin_speed", 0.35));
-                output.model_transform = spatial(model, output.model_transform);
-            }
-            if let Some(cube) = input(doc, &scene.id, "geometry") {
-                if cube.type_id == "geometry.cube" {
-                    output.cube_visible = true;
-                    output.cube_transform = spatial(cube, output.cube_transform);
-                }
-            }
-            if let Some(light) = input(doc, &scene.id, "light") {
-                params.insert("light_intensity".into(), number(light, "intensity", 8000.0));
-                output.light_transform = spatial(light, output.light_transform);
-            }
-            if let Some(field) = input(doc, &scene.id, "field") {
-                output.field_visible = true;
-                params.insert("field_speed".into(), number(field, "speed", 0.6));
-                params.insert("field_scale".into(), number(field, "scale", 4.0));
-                output.field_transform = spatial(field, output.field_transform);
-            }
-            if let Some(cloner) = input(doc, &scene.id, "clones") {
-                if input(doc, &cloner.id, "source").is_some() {
-                    output.clone_count = number(cloner, "count", 2000.0) as u32;
-                    output.clone_mode = option(cloner, "mode", "custom").into();
-                    output.clone_animate = option(cloner, "animate", "on") == "on";
-                    output.clone_distribution = match cloner.type_id.as_str() {
-                        "clone.grid" => "grid",
-                        "clone.radial" => "radial",
-                        _ => "fibonacci",
-                    }
-                    .into();
-                    output.clone_radius = number(cloner, "radius", 3.4);
-                    output.clone_spacing = number(cloner, "spacing", 0.7);
-                    output.clone_random = input(doc, &cloner.id, "effector").and_then(|node| {
-                        (node.type_id == "effector.random").then(|| RandomEffectorDesc {
-                            seed: number(node, "seed", 1.0) as u32,
-                            jitter: number(node, "jitter", 0.4),
-                            scale_variation: number(node, "scale_variation", 0.2),
-                        })
-                    });
-                    output.cloner_transform = spatial(cloner, output.cloner_transform);
-                    if let Some(node) = input(doc, &cloner.id, "source") {
-                        if let Some((source, twist)) = resolve_geometry(doc, node) {
-                            if let Some(kind) = scene_kind(&source.type_id) {
-                                output.cube_transform = spatial(source, output.cube_transform);
-                                output.clone_source_kind = kind;
-                                output.clone_source_geometry = geometry_for(source);
-                                output.clone_source_twist = twist;
-                                if input(doc, &source.id, "material")
-                                    .is_some_and(|material| material.type_id == "material.pbr")
-                                {
-                                    output.clone_material = Some(material_for(doc, source));
-                                }
-                            }
                         }
-                    }
+                    },
+                ),
+                visible: flag(model, "visible", true),
+                material: MaterialDesc::default(),
+                spin_speed: number(model, "spin_speed", if uploaded { 0.0 } else { 0.35 }),
+            });
+        }
+        for node in inputs(doc, &scene.id, "geometry") {
+            let Some((source, twist)) = resolve_geometry(doc, node) else {
+                continue;
+            };
+            let Some(kind) = scene_kind(&source.type_id) else {
+                continue;
+            };
+            output.scene_items.push(SceneItemDesc {
+                id: node.id.clone(),
+                kind,
+                geometry: geometry_for(source),
+                twist,
+                asset_path: None,
+                transform: spatial(source, Spatial::default()),
+                visible: flag(source, "visible", true),
+                material: material_for(doc, source),
+                spin_speed: 0.0,
+            });
+        }
+        for light in inputs(doc, &scene.id, "light") {
+            if light.type_id != "lighting.directional" {
+                continue;
+            }
+            output.scene_lights.push(LightDesc {
+                id: light.id.clone(),
+                transform: spatial(
+                    light,
+                    Spatial {
+                        position: [4.0, 7.0, 3.0],
+                        rotation: [-54.0, 53.0, 0.0],
+                        ..Spatial::default()
+                    },
+                ),
+                intensity: number(light, "intensity", 8000.0),
+                color: color(light, "color", [1.0; 3]),
+                enabled: flag(light, "enabled", true),
+            });
+        }
+        if let Some(model) = input(doc, &scene.id, "model") {
+            output.model_visible = true;
+            params.insert("spin_speed".into(), number(model, "spin_speed", 0.35));
+            output.model_transform = spatial(model, output.model_transform);
+        }
+        if let Some(cube) = input(doc, &scene.id, "geometry")
+            && cube.type_id == "geometry.cube"
+        {
+            output.cube_visible = true;
+            output.cube_transform = spatial(cube, output.cube_transform);
+        }
+        if let Some(light) = input(doc, &scene.id, "light") {
+            params.insert("light_intensity".into(), number(light, "intensity", 8000.0));
+            output.light_transform = spatial(light, output.light_transform);
+        }
+        if let Some(field) = input(doc, &scene.id, "field") {
+            output.field_visible = true;
+            params.insert("field_speed".into(), number(field, "speed", 0.6));
+            params.insert("field_scale".into(), number(field, "scale", 4.0));
+            output.field_transform = spatial(field, output.field_transform);
+        }
+        if let Some(cloner) = input(doc, &scene.id, "clones")
+            && input(doc, &cloner.id, "source").is_some()
+        {
+            output.clone_count = number(cloner, "count", 2000.0) as u32;
+            output.clone_mode = option(cloner, "mode", "custom").into();
+            output.clone_animate = option(cloner, "animate", "on") == "on";
+            output.clone_distribution = match cloner.type_id.as_str() {
+                "clone.grid" => "grid",
+                "clone.radial" => "radial",
+                _ => "fibonacci",
+            }
+            .into();
+            output.clone_radius = number(cloner, "radius", 3.4);
+            output.clone_spacing = number(cloner, "spacing", 0.7);
+            output.clone_random = input(doc, &cloner.id, "effector").and_then(|node| {
+                (node.type_id == "effector.random").then(|| RandomEffectorDesc {
+                    seed: number(node, "seed", 1.0) as u32,
+                    jitter: number(node, "jitter", 0.4),
+                    scale_variation: number(node, "scale_variation", 0.2),
+                })
+            });
+            output.cloner_transform = spatial(cloner, output.cloner_transform);
+            if let Some(node) = input(doc, &cloner.id, "source")
+                && let Some((source, twist)) = resolve_geometry(doc, node)
+                && let Some(kind) = scene_kind(&source.type_id)
+            {
+                output.cube_transform = spatial(source, output.cube_transform);
+                output.clone_source_kind = kind;
+                output.clone_source_geometry = geometry_for(source);
+                output.clone_source_twist = twist;
+                if input(doc, &source.id, "material")
+                    .is_some_and(|material| material.type_id == "material.pbr")
+                {
+                    output.clone_material = Some(material_for(doc, source));
                 }
             }
         }
@@ -2408,6 +2483,93 @@ mod tests {
             .params
             .insert("asset_ref".into(), json!("../unsafe.glb"));
         assert!(validate(&doc).unwrap_err().0.contains("asset ID"));
+    }
+
+    #[test]
+    fn saved_projects_open_through_versioned_loading() {
+        let doc = Document::demo();
+        let saved = serde_json::to_string(&doc).unwrap();
+        assert_eq!(Document::from_json(&saved).unwrap(), doc);
+
+        let mut newer: Value = serde_json::from_str(&saved).unwrap();
+        newer["format_version"] = json!(FORMAT_VERSION + 1);
+        let message = Document::from_json(&newer.to_string()).unwrap_err().0;
+        assert!(message.contains("newer grafix"), "{message}");
+
+        let mut unversioned: Value = serde_json::from_str(&saved).unwrap();
+        unversioned
+            .as_object_mut()
+            .unwrap()
+            .remove("format_version");
+        assert!(
+            Document::from_json(&unversioned.to_string())
+                .unwrap_err()
+                .0
+                .contains("format_version is missing")
+        );
+        assert!(
+            Document::from_json("{")
+                .unwrap_err()
+                .0
+                .contains("not a grafix")
+        );
+
+        // Opening never bypasses validation.
+        let mut broken = doc.clone();
+        broken.edges.push(broken.edges[0].clone());
+        let broken = serde_json::to_string(&broken).unwrap();
+        assert!(
+            Document::from_json(&broken)
+                .unwrap_err()
+                .0
+                .contains("duplicate")
+        );
+    }
+
+    #[test]
+    fn migrations_run_in_order_from_the_saved_version() {
+        fn rename(value: &mut Value) -> Result<(), GraphError> {
+            value["name"] = json!(format!("{}+a", value["name"].as_str().unwrap()));
+            Ok(())
+        }
+        fn retitle(value: &mut Value) -> Result<(), GraphError> {
+            value["name"] = json!(format!("{}+b", value["name"].as_str().unwrap()));
+            Ok(())
+        }
+        let steps: &[Migration] = &[rename, retitle];
+        let mut oldest = json!({ "format_version": 1, "name": "x" });
+        upgrade(&mut oldest, steps, 3).unwrap();
+        assert_eq!(oldest, json!({ "format_version": 3, "name": "x+a+b" }));
+        let mut middle = json!({ "format_version": 2, "name": "x" });
+        upgrade(&mut middle, steps, 3).unwrap();
+        assert_eq!(middle, json!({ "format_version": 3, "name": "x+b" }));
+        let mut current = json!({ "format_version": 3, "name": "x" });
+        upgrade(&mut current, steps, 3).unwrap();
+        assert_eq!(current["name"], "x");
+    }
+
+    #[test]
+    fn downstream_lists_every_node_an_edit_reaches() {
+        let doc = Document::demo();
+        let from_material = downstream(&doc, "material");
+        assert_eq!(
+            from_material,
+            ["material", "cube", "clones", "scene", "output"]
+                .map(String::from)
+                .into_iter()
+                .collect()
+        );
+        assert_eq!(
+            downstream(&doc, "output"),
+            BTreeSet::from(["output".to_owned()])
+        );
+        assert!(downstream(&doc, "missing").is_empty());
+        // Execution order always lists a node before everything it feeds.
+        let order = validate(&doc).unwrap().order;
+        let position = |id: &str| order.iter().position(|n| n == id).unwrap();
+        for edge in &doc.edges {
+            assert!(position(&edge.from.node) < position(&edge.to.node));
+        }
     }
 
     #[test]

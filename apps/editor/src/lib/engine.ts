@@ -67,6 +67,7 @@ export const engine = {
   paramSchema: (): ParamSpec[] => JSON.parse(wasm.param_schema()),
   graphSchema: (): NodeSpec[] => JSON.parse(wasm.graph_schema()),
   graphStatus: (): NodeExecutionStatus[] => JSON.parse(wasm.graph_status()),
+  graphDownstream: (nodeId: string): string[] => JSON.parse(wasm.graph_downstream(nodeId)),
   defaultGraph: (): GraphDocument => JSON.parse(wasm.default_graph()),
   loadGraph: (document: string) => wasm.load_graph(document),
   setNodeParam: (nodeId: string, name: string, value: number) => wasm.set_node_param(nodeId, name, value),

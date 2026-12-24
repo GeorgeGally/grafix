@@ -11,7 +11,7 @@ use std::{
 use bevy::{asset::io::memory::Dir, prelude::*};
 use graph_core::{
     CompiledTrack, Controls, GeometryDesc, Lfo, LightDesc, MaterialDesc, OrbitSettings,
-    RandomEffectorDesc, SceneItemDesc, SceneKind, Spatial, TwistDesc,
+    SceneItemDesc, SceneKind, Spatial, TwistDesc,
 };
 use serde::Serialize;
 
@@ -137,7 +137,7 @@ pub enum EngineCommand {
     ResetCamera,
     FrameNode(String),
     SetPlayback(PlaybackClock),
-    ApplyGraph(Controls),
+    ApplyGraph(Box<Controls>),
 }
 
 /// Visibility of currently connected graph scene elements. Disconnected
@@ -526,14 +526,13 @@ fn tick_graph_modulation(
     if !projection.tracks.is_empty() {
         let mut desired = projection.base_scene.clone();
         for track in &projection.tracks {
-            if let Some(value) = graph_core::sample_track(track, clock.seconds) {
-                if let Some(item) = desired
+            if let Some(value) = graph_core::sample_track(track, clock.seconds)
+                && let Some(item) = desired
                     .items
                     .iter_mut()
                     .find(|item| item.id == track.item_id)
-                {
-                    apply_track(item, &track.parameter, value);
-                }
+            {
+                apply_track(item, &track.parameter, value);
             }
         }
         scene.set_if_neq(desired);
@@ -567,9 +566,9 @@ mod tests {
         });
 
         let mut doc = graph_core::Document::demo();
-        queue.push(EngineCommand::ApplyGraph(
+        queue.push(EngineCommand::ApplyGraph(Box::new(
             graph_core::compile(&doc).unwrap(),
-        ));
+        )));
         app.update();
 
         let scene = app.world().resource::<GraphSceneState>();
@@ -586,9 +585,9 @@ mod tests {
 
         doc.edges
             .retain(|edge| !(edge.to.node == "cube" && edge.to.port == "material"));
-        queue.push(EngineCommand::ApplyGraph(
+        queue.push(EngineCommand::ApplyGraph(Box::new(
             graph_core::compile(&doc).unwrap(),
-        ));
+        )));
         app.update();
 
         assert!(
@@ -601,9 +600,9 @@ mod tests {
 
         doc.edges
             .retain(|edge| !(edge.to.node == "scene" && edge.to.port == "clones"));
-        queue.push(EngineCommand::ApplyGraph(
+        queue.push(EngineCommand::ApplyGraph(Box::new(
             graph_core::compile(&doc).unwrap(),
-        ));
+        )));
         app.update();
 
         assert_eq!(app.world().resource::<InstancingRequest>().count, 0);
@@ -642,9 +641,9 @@ mod playback_tests {
                 },
             ],
         });
-        queue.push(EngineCommand::ApplyGraph(
+        queue.push(EngineCommand::ApplyGraph(Box::new(
             graph_core::compile(&doc).unwrap(),
-        ));
+        )));
         queue.push(EngineCommand::SetPlayback(PlaybackClock {
             seconds: 1.0,
             playing: false,
