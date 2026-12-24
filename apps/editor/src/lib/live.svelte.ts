@@ -118,6 +118,7 @@ export class LiveInputs {
   private analyser: AnalyserNode | null = null;
   private stopSource: (() => void) | null = null;
   private frame = 0;
+  private request = 0;
   private last = 0;
   private detector = new BeatDetector();
   private midi: MIDIAccess | null = null;
@@ -142,53 +143,63 @@ export class LiveInputs {
     this.stop();
     this.error = null;
     if (source === 'off') return;
+    const request = this.request;
+    let teardown: (() => void) | null = null;
     try {
       const context = (this.context ??= new AudioContext());
       await context.resume();
+      if (request !== this.request) return;
       const analyser = context.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.55;
-      this.analyser = analyser;
       if (source === 'microphone') {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
         });
         const input = context.createMediaStreamSource(stream);
-        input.connect(analyser);
-        this.stopSource = () => {
+        teardown = () => {
           input.disconnect();
           stream.getTracks().forEach((track) => track.stop());
         };
+        input.connect(analyser);
       } else if (source === 'file') {
         if (!file) throw new Error('Choose an audio file');
         const element = new Audio(URL.createObjectURL(file));
         element.loop = true;
         const input = context.createMediaElementSource(element);
-        input.connect(analyser);
-        analyser.connect(context.destination);
-        await element.play();
-        this.stopSource = () => {
+        teardown = () => {
           element.pause();
           input.disconnect();
           analyser.disconnect();
           URL.revokeObjectURL(element.src);
         };
+        input.connect(analyser);
+        analyser.connect(context.destination);
+        await element.play();
       } else {
         const out = context.createGain();
         out.gain.value = 0.6;
         out.connect(analyser);
         analyser.connect(context.destination);
         const stopBeat = startBeat(context, out);
-        this.stopSource = () => {
+        teardown = () => {
           stopBeat();
           out.disconnect();
           analyser.disconnect();
         };
       }
+      if (request !== this.request) {
+        teardown();
+        return;
+      }
+      this.stopSource = teardown;
+      this.analyser = analyser;
       this.source = source;
       this.last = performance.now();
       this.frame = requestAnimationFrame(this.tick);
     } catch (cause) {
+      teardown?.();
+      if (request !== this.request) return;
       this.stop();
       this.error = cause instanceof Error ? cause.message : String(cause);
     }
@@ -220,6 +231,7 @@ export class LiveInputs {
   };
 
   stop() {
+    this.request++;
     cancelAnimationFrame(this.frame);
     this.stopSource?.();
     this.stopSource = null;
