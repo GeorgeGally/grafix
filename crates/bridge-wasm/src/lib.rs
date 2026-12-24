@@ -1,6 +1,6 @@
 //! Browser entry point. JS calls `start(canvasSelector, assetRoot)` once, then
-//! talks to the running engine through `set_param`, `set_instancing`,
-//! `set_animate_clones`, `reset_camera` and `telemetry`.
+//! loads graphs, feeds live inputs (audio bands, pointer, MIDI, video
+//! frames) and reads `telemetry`.
 //!
 //! Commands are queued and applied by the engine at a frame boundary; nothing
 //! here touches the ECS directly, and no GPU data crosses the boundary.
@@ -10,7 +10,8 @@ mod web {
     use std::cell::RefCell;
 
     use graphics_bevy::{
-        CommandQueue, EngineCommand, EngineConfig, EngineTelemetry, InstancingMode, ParamKey,
+        CommandQueue, EngineCommand, EngineConfig, EngineTelemetry, InstancingMode, LoadedGraph,
+        ParamKey, TextureUpload,
     };
     use wasm_bindgen::prelude::*;
 
@@ -180,26 +181,97 @@ mod web {
         })
     }
 
+    /// The shipped example projects as `[{slug, title, document}]`.
+    #[wasm_bindgen]
+    pub fn example_graphs() -> String {
+        serde_json::to_string(&graph_core::examples()).unwrap_or_else(|_| "[]".into())
+    }
+
     /// The default composition reproduces the Gate A scene, but as a graph.
     #[wasm_bindgen]
     pub fn default_graph() -> String {
         serde_json::to_string(&graph_core::Document::demo()).unwrap_or_default()
     }
 
+    fn error(e: impl ToString) -> JsValue {
+        JsValue::from_str(&e.to_string())
+    }
+
     /// Validate the entire graph before accepting it. Connection changes are
     /// atomic: invalid edits cannot replace the last working scene. Projects
-    /// saved in an older supported format are upgraded on the way in.
+    /// saved in an older supported format are upgraded on the way in. The
+    /// engine evaluates it every frame from then on.
     #[wasm_bindgen]
     pub fn load_graph(json: &str) -> Result<(), JsValue> {
-        let document =
-            graph_core::Document::from_json(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let projection =
-            graph_core::compile(&document).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let document = graph_core::Document::from_json(json).map_err(error)?;
+        let loaded = LoadedGraph::new(document.clone()).map_err(error)?;
         with_handles(|h| {
             h.graph.replace(document);
-            h.queue
-                .push(EngineCommand::ApplyGraph(Box::new(projection)));
+            h.queue.push(EngineCommand::LoadGraph(Box::new(loaded)));
         })
+    }
+
+    /// A saved project in the format this build writes, so the editor edits
+    /// the same document the engine plays.
+    #[wasm_bindgen]
+    pub fn upgrade_graph(json: &str) -> Result<String, JsValue> {
+        graph_core::Document::upgrade_json(json).map_err(error)
+    }
+
+    /// Audio analysis from the host, each band 0..1.
+    #[wasm_bindgen]
+    pub fn set_audio(
+        level: f32,
+        bass: f32,
+        mid: f32,
+        treble: f32,
+        beat: f32,
+    ) -> Result<(), JsValue> {
+        with_handles(|h| {
+            h.queue
+                .push(EngineCommand::SetAudio(graph_core::AudioBands {
+                    level,
+                    bass,
+                    mid,
+                    treble,
+                    beat,
+                }))
+        })
+    }
+
+    /// Pointer over the viewport, -1..1 with +y up.
+    #[wasm_bindgen]
+    pub fn set_pointer(x: f32, y: f32) -> Result<(), JsValue> {
+        with_handles(|h| h.queue.push(EngineCommand::SetPointer([x, y])))
+    }
+
+    /// A MIDI control change: channel 1..16, controller 0..127, value 0..127.
+    #[wasm_bindgen]
+    pub fn set_midi(channel: u8, controller: u8, value: u8) -> Result<(), JsValue> {
+        if !(1..=16).contains(&channel) || controller > 127 || value > 127 {
+            return Err(JsValue::from_str(
+                "MIDI channel 1-16, controller and value 0-127",
+            ));
+        }
+        with_handles(|h| {
+            h.queue.push(EngineCommand::SetMidi {
+                channel,
+                controller,
+                value: f32::from(value) / 127.0,
+            })
+        })
+    }
+
+    /// RGBA8 pixels for an image, video or camera texture node.
+    #[wasm_bindgen]
+    pub fn upload_texture(
+        node_id: &str,
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+    ) -> Result<(), JsValue> {
+        let upload = TextureUpload::new(node_id, width, height, rgba).map_err(error)?;
+        with_handles(|h| h.queue.push(EngineCommand::UploadTexture(upload)))
     }
 
     /// One-parameter command for continuous slider edits. The graph remains
@@ -217,11 +289,9 @@ mod web {
                 .find(|n| n.id == node_id)
                 .ok_or_else(|| JsValue::from_str("node does not exist"))?;
             node.params.insert(key.to_owned(), serde_json::json!(value));
-            let projection =
-                graph_core::compile(&candidate).map_err(|e| JsValue::from_str(&e.to_string()))?;
+            let loaded = LoadedGraph::new(candidate.clone()).map_err(error)?;
             h.graph.replace(candidate);
-            h.queue
-                .push(EngineCommand::ApplyGraph(Box::new(projection)));
+            h.queue.push(EngineCommand::LoadGraph(Box::new(loaded)));
             Ok::<(), JsValue>(())
         })?
     }

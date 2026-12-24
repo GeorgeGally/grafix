@@ -1,8 +1,9 @@
 //! Assembles the Bevy app used by both the browser bridge and the native CLI.
 //!
-//! This crate owns no creative node-graph logic: it exposes a small typed
-//! command queue and a telemetry snapshot. The graph (Gate B) will drive the
-//! engine through the same command boundary.
+//! The node graph itself lives in `graph-core`; this crate evaluates the
+//! loaded graph every frame and turns its descriptors into Bevy entities and
+//! GPU work. Hosts talk to it through a typed command queue and read a
+//! telemetry snapshot.
 
 use bevy::{
     asset::{
@@ -16,13 +17,18 @@ use bevy::{
 pub mod commands;
 pub mod floor;
 pub mod instancing;
+mod mesh;
+mod noise;
 pub mod orbit;
+pub mod particles;
 pub mod scene;
 pub mod telemetry;
+pub mod textures;
 
-pub use commands::{CommandQueue, EngineCommand, EngineParams, ParamKey};
+pub use commands::{CommandQueue, EngineCommand, EngineParams, LoadedGraph, ParamKey};
 pub use instancing::InstancingMode;
 pub use telemetry::{EngineTelemetry, RenderCapabilities, TelemetrySnapshot};
+pub use textures::TextureUpload;
 
 /// How the host wants the engine window set up.
 #[derive(Clone, Debug, Default)]
@@ -91,9 +97,11 @@ pub fn build_app(config: &EngineConfig) -> (App, CommandQueue, EngineTelemetry) 
         telemetry::TelemetryPlugin {
             telemetry: telemetry.clone(),
         },
+        textures::TexturesPlugin,
         scene::ScenePlugin,
         orbit::OrbitCameraPlugin,
         instancing::InstancingPlugin,
+        particles::ParticlesPlugin,
     ));
     (app, queue, telemetry)
 }

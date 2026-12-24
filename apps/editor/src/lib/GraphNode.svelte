@@ -6,7 +6,14 @@
   const spec = $derived((data as GraphCardData).spec);
   const execution = $derived((data as GraphCardData).execution);
   const label = $derived((data as GraphCardData).label || spec.title);
-  const rows = $derived(Math.max(spec.inputs.length, spec.outputs.length, 1));
+  // Every number parameter is also a socket; the ones a modifier drives
+  // show on the card so their cables have somewhere to land.
+  const driven = $derived((data as GraphCardData).driven ?? []);
+  const rows = $derived(Math.max(spec.inputs.length + driven.length, spec.outputs.length, 1));
+  const humanize = (name: string) => {
+    const words = name.replaceAll('_', ' ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
   // Live is the normal state, so it carries no badge. Only exceptions speak.
   const status = $derived(
     !execution || execution.state === 'active' ? null
@@ -34,6 +41,13 @@
           <Handle type="target" id={input.name} position={Position.Left}
             style={handleStyle(i, PORT_COLORS[input.data_type] ?? '#b6c3ce', 'left')}/>
           <span>{input.name}</span>
+        </div>
+      {/each}
+      {#each driven as param, i (param)}
+        <div class="port driven">
+          <Handle type="target" id={param} position={Position.Left}
+            style={handleStyle(spec.inputs.length + i, PORT_COLORS.float, 'left')}/>
+          <span>{humanize(param)}</span>
         </div>
       {/each}
     </div>
@@ -88,5 +102,7 @@
   .ports { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 12px; }
   .port { height: 24px; display: flex; align-items: center; color: var(--muted); white-space: nowrap; }
   .output { justify-content: flex-end; }
+  .driven { color: #cfd8e0; }
+  .port span { overflow: hidden; text-overflow: ellipsis; }
   .node :global(.svelte-flow__handle) { width: 11px; height: 11px; border: 2px solid #181c24; }
 </style>

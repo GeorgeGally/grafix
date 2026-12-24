@@ -85,6 +85,12 @@ jobs:
           export function default_graph(): string;
           export function load_graph(json: string): void;
           export function set_node_param(id: string, key: string, value: number): void;
+          export function upgrade_graph(json: string): string;
+          export function example_graphs(): string;
+          export function set_audio(level: number, bass: number, mid: number, treble: number, beat: number): void;
+          export function set_pointer(x: number, y: number): void;
+          export function set_midi(channel: number, controller: number, value: number): void;
+          export function upload_texture(id: string, width: number, height: number, rgba: Uint8Array): void;
           EOF
           cd apps/editor
           npm run check

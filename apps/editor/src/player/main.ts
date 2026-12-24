@@ -4,10 +4,14 @@
 import './player.css';
 import { engine, startEngine } from '../lib/engine';
 import type { GraphDocument } from '../lib/graph-types';
+import { MEDIA_MANIFEST, type MediaManifest } from '../lib/export';
+import { LiveInputs } from '../lib/live.svelte';
+import { MediaFeeds, mediaIds, type StoredMedia } from '../lib/media';
 
 const root = document.querySelector<HTMLElement>('.player')!;
 const message = document.getElementById('message')!;
 const fullscreenButton = document.getElementById('fullscreen') as HTMLButtonElement;
+const audioButton = document.getElementById('audio') as HTMLButtonElement;
 
 function show(text: string, detail = '') {
   message.replaceChildren(document.createTextNode(text));
@@ -80,6 +84,7 @@ async function play() {
     engine.loadGraph(JSON.stringify(project));
     const duration = Number(project.timeline?.duration);
     engine.setPlayback(0, true, 1, Number.isFinite(duration) ? duration : 12);
+    await startLive(project);
   } catch (cause) {
     show('Could not start the project.', String(cause));
     return;
@@ -94,6 +99,42 @@ async function play() {
     }
   }, 250);
   (window as unknown as Record<string, unknown>).__grafixPlayer = { engine, project };
+}
+
+async function mediaReader(project: GraphDocument): Promise<(id: string) => Promise<StoredMedia | null>> {
+  let manifest: MediaManifest = {};
+  // Exports write the manifest only when the project uses imported media.
+  if (mediaIds(project).length) {
+    const response = await fetch(MEDIA_MANIFEST);
+    if (response.ok) manifest = await response.json();
+  }
+  return async (id) => {
+    const entry = manifest[id];
+    return entry ? { bytes: await fetchBytes(entry.path), type: entry.type, name: id } : null;
+  };
+}
+
+// Pointer, MIDI, sound and video feeds, as in the editor.
+async function startLive(project: GraphDocument) {
+  const live = new LiveInputs(engine);
+  live.attachPointer(document.getElementById('grafix-canvas')!);
+  void live.syncMidi(project);
+  const media = new MediaFeeds(engine, await mediaReader(project), (problem) => show(problem));
+  media.sync(project);
+  if (!project.nodes.some((node) => node.type === 'input.audio')) return;
+  const beat = new URLSearchParams(location.search).get('audio') === 'beat';
+  audioButton.hidden = false;
+  audioButton.addEventListener('click', async () => {
+    if (live.source !== 'off') {
+      live.stop();
+      audioButton.setAttribute('aria-pressed', 'false');
+      return;
+    }
+    await live.setSource(beat ? 'beat' : 'microphone');
+    if (live.error) show('No sound input.', live.error);
+    audioButton.setAttribute('aria-pressed', String(live.source !== 'off'));
+  });
+  (window as unknown as Record<string, unknown>).__grafixLive = live;
 }
 
 fullscreenButton.addEventListener('click', toggleFullscreen);

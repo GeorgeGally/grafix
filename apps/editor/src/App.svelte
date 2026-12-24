@@ -14,6 +14,8 @@
   } from './lib/gpu-probe';
   import { engine, startEngine, type Telemetry } from './lib/engine';
   import { runBench, type BenchResult } from './lib/bench';
+  import { LiveInputs, type AudioSource } from './lib/live.svelte';
+  import { MediaFeeds, readMedia } from './lib/media';
 
   type Overlay = { title: string; message: string; action: 'reload' | 'none' } | null;
 
@@ -34,6 +36,23 @@
     engine.setPlayback(playback.seconds, playback.playing, playback.rate, playback.duration);
   }
   let activeDocument = $state<GraphDocument | null>(null);
+  // Sound, MIDI, pointer and video feeds into the running graph.
+  let live = $state<LiveInputs | null>(null);
+  let media: MediaFeeds | null = null;
+  let audioFile = $state<HTMLInputElement | undefined>(undefined);
+  const usesAudio = $derived(activeDocument?.nodes.some((n) => n.type === 'input.audio') ?? false);
+  $effect(() => {
+    const doc = activeDocument ? $state.snapshot(activeDocument) as GraphDocument : null;
+    media?.sync(doc);
+    void live?.syncMidi(doc);
+  });
+  function chooseAudio(source: AudioSource) {
+    if (source === 'file') audioFile?.click();
+    else void live?.setSource(source);
+  }
+  function startExample(document: GraphDocument) {
+    applyPlayback({ seconds: 0, playing: true, duration: document.timeline?.duration ?? playback.duration });
+  }
   // Play: the scene alone, full screen, still live and interactive.
   let playing = $state(false);
   let playIdle = $state(false);
@@ -211,6 +230,7 @@
     window.addEventListener('grafix:fatal', onFatal);
 
     let timer: ReturnType<typeof setInterval> | undefined;
+    let detachPointer = () => {};
     let lastDraws = 0;
     let lastFrame = 0;
 
@@ -233,6 +253,13 @@
         engineFailed = true;
         return;
       }
+      live = new LiveInputs(engine);
+      detachPointer = live.attachPointer(document.getElementById('grafix-canvas')!);
+      media = new MediaFeeds(engine, readMedia, (problem) => {
+        notice = problem;
+        setTimeout(() => (notice = null), 6000);
+      });
+      if (activeDocument) media.sync($state.snapshot(activeDocument) as GraphDocument);
       timer = setInterval(() => {
         const t = engine.telemetry();
         const frames = t.frame - lastFrame;
@@ -262,6 +289,7 @@
       }, 250);
       (window as unknown as Record<string, unknown>).__grafix = {
         engine,
+        live,
         counters,
         report,
         runBench,
@@ -278,6 +306,9 @@
       offGpu();
       window.removeEventListener('grafix:fatal', onFatal);
       clearInterval(timer);
+      detachPointer();
+      live?.stop();
+      media?.stop();
     };
   });
 </script>
@@ -325,6 +356,25 @@
           value={playback.duration}
           onchange={(event) => applyPlayback({duration: Math.max(1, Math.min(120, Number(event.currentTarget.value) || 12))})}/>s
       </label>
+      {#if usesAudio && live}
+        <span class="audio-source">
+          <i class="audio-level" style:--level={live.bands.level} aria-hidden="true"></i>
+          <select aria-label="Audio source" value={live.source}
+            onchange={(event) => chooseAudio(event.currentTarget.value as AudioSource)}>
+            <option value="off">No sound</option>
+            <option value="microphone">Microphone</option>
+            <option value="file">Audio file…</option>
+            <option value="beat">Test beat</option>
+          </select>
+          <input type="file" accept="audio/*" hidden bind:this={audioFile}
+            aria-label="Audio file"
+            onchange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) void live?.setSource('file', file);
+            }}/>
+        </span>
+      {/if}
     </div>
     {#if telemetry && showDiagnostics}
       <div class="hud">
@@ -402,6 +452,8 @@
     <GraphEditor ready={!!telemetry} {telemetry} suspended={playing}
       onSpatialSelection={(value) => (selectedSpatial = value)}
       onGraphChange={(value) => (activeDocument = value)}
+      onExample={startExample}
+      lastMidi={live?.lastMidi ?? null}
       onPlay={enterPlay}/>
   </SvelteFlowProvider>
   </div>
@@ -510,6 +562,8 @@
   .transport-length { display:flex; align-items:center; gap:4px; color:var(--muted); }
   .transport input[type=number] { width:44px; padding:0 4px; text-align:right; }
   .transport-time { min-width:40px; font:12px var(--mono); font-variant-numeric:tabular-nums; }
+  .audio-source { display:flex; align-items:center; gap:6px; }
+  .audio-level { width:4px; height:16px; border-radius:2px; background:linear-gradient(to top, var(--accent) calc(var(--level) * 100%), #2a313c 0); }
   .diagnostics-toggle {
     position:absolute; z-index:4; left:12px; bottom:12px; padding:5px 10px;
     background:rgb(16 19 25 / .88); border-color:#2d3440; color:var(--muted); font-size:12px;

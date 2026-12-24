@@ -10,7 +10,10 @@
     <main class="player">
       <canvas id="grafix-canvas" tabindex="-1"></canvas>
       <div class="message" id="message" role="status">Loading…</div>
-      <button class="fullscreen" id="fullscreen" type="button" aria-label="Full screen" title="Full screen (F)">
+      <button class="control audio" id="audio" type="button" aria-label="Listen" aria-pressed="false" title="React to sound" hidden>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5zM11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.5a6.3 6.3 0 0 1 0 9"/></svg>
+      </button>
+      <button class="control fullscreen" id="fullscreen" type="button" aria-label="Full screen" title="Full screen (F)">
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
       </button>
     </main>

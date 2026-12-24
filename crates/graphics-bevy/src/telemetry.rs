@@ -5,7 +5,10 @@
 //! Also installs the render error handler so GPU validation errors and device
 //! loss become visible state instead of a silent black viewport.
 
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+};
 
 use bevy::{
     asset::LoadState,
@@ -25,8 +28,9 @@ use graphics_gpu::GpuTelemetry;
 use serde::Serialize;
 
 use crate::{
-    commands::{EngineParams, PlaybackClock},
+    commands::{EngineParams, GraphClones, GraphEvaluation, GraphParticles, PlaybackClock},
     instancing::{self, CloneEntity, InstancingRequest},
+    particles,
     scene::ModelHandle,
 };
 
@@ -51,6 +55,14 @@ pub struct WindowInfo {
     pub scale_factor: f32,
 }
 
+/// One Cloner as drawn this frame.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct CloneSetTelemetry {
+    pub id: String,
+    pub count: u32,
+    pub mode: instancing::InstancingMode,
+}
+
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct TelemetrySnapshot {
     pub frame: u64,
@@ -62,6 +74,12 @@ pub struct TelemetrySnapshot {
     pub clone_entities: u32,
     pub instances: u32,
     pub instancing: Option<InstancingRequest>,
+    pub clone_sets: Vec<CloneSetTelemetry>,
+    /// Particles alive now, over every emitter.
+    pub particles: u32,
+    /// Modifier outputs by node ID, and the "node.param" values they drove.
+    pub signals: BTreeMap<String, f32>,
+    pub driven: BTreeMap<String, f32>,
     pub indirect_drawing: bool,
     pub compute_dispatches: u64,
     pub instance_uploads: u64,
@@ -221,7 +239,9 @@ fn write_snapshot(
     time: Res<Time>,
     params: Res<EngineParams>,
     playback: Res<PlaybackClock>,
-    request: Res<InstancingRequest>,
+    clone_sets: Res<GraphClones>,
+    emitters: Res<GraphParticles>,
+    evaluation: Res<GraphEvaluation>,
     entities: Query<()>,
     clones: Query<(), With<CloneEntity>>,
     cameras: Query<Has<NoIndirectDrawing>, With<Camera3d>>,
@@ -247,8 +267,30 @@ fn write_snapshot(
         }
         snap.entities = entities.iter().len() as u32;
         snap.clone_entities = clones.iter().len() as u32;
-        snap.instances = instancing::instance_count(&request);
-        snap.instancing = Some(*request);
+        let (instances, summary) = instancing::summary(&clone_sets.0);
+        snap.instances = instances;
+        snap.instancing = summary;
+        if clone_sets.is_changed() || snap.clone_sets.len() != clone_sets.0.len() {
+            snap.clone_sets = clone_sets
+                .0
+                .iter()
+                .map(|set| CloneSetTelemetry {
+                    id: set.id.clone(),
+                    count: instancing::drawn_count(set),
+                    mode: instancing::mode_of(set),
+                })
+                .collect();
+        }
+        snap.particles = emitters
+            .0
+            .iter()
+            .filter(|e| e.visible)
+            .map(|e| particles::alive(e, playback.seconds))
+            .sum();
+        if evaluation.is_changed() {
+            snap.signals = evaluation.0.signals.clone();
+            snap.driven = evaluation.0.driven.clone();
+        }
         snap.indirect_drawing = !cameras.iter().any(|no_indirect| no_indirect);
         snap.compute_dispatches = gpu.compute_dispatches();
         snap.instance_uploads = gpu.custom_instance_uploads();

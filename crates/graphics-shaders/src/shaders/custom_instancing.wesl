@@ -17,6 +17,7 @@ struct Vertex {
     @location(7) i_surface: vec4<f32>,
     @location(8) i_emissive: vec4<f32>,
     @location(9) i_playback: vec4<f32>,
+    @location(10) i_effector: vec4<f32>,
 };
 
 struct VertexOutput {
@@ -38,16 +39,50 @@ fn rotate_quat(v: vec3<f32>, q: vec4<f32>) -> vec3<f32> {
     return v + q.w * t + cross(q.xyz, t);
 }
 
+fn hash3(p: vec3<f32>) -> f32 {
+    return fract(sin(dot(p, vec3<f32>(127.1, 311.7, 74.7))) * 43758.5453);
+}
+
+// Smooth value noise in 0..1.
+fn value_noise(p: vec3<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let x00 = mix(hash3(i), hash3(i + vec3<f32>(1.0, 0.0, 0.0)), u.x);
+    let x10 = mix(hash3(i + vec3<f32>(0.0, 1.0, 0.0)), hash3(i + vec3<f32>(1.0, 1.0, 0.0)), u.x);
+    let x01 = mix(hash3(i + vec3<f32>(0.0, 0.0, 1.0)), hash3(i + vec3<f32>(1.0, 0.0, 1.0)), u.x);
+    let x11 = mix(hash3(i + vec3<f32>(0.0, 1.0, 1.0)), hash3(i + vec3<f32>(1.0, 1.0, 1.0)), u.x);
+    return mix(mix(x00, x10, u.y), mix(x01, x11, u.y), u.z);
+}
+
+// Three decorrelated channels in -1..1.
+fn noise_vector(p: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(
+        value_noise(p),
+        value_noise(p + vec3<f32>(31.4, 17.1, 5.9)),
+        value_noise(p + vec3<f32>(-11.7, 43.3, 23.6)),
+    ) * 2.0 - 1.0;
+}
+
 @vertex
 fn vertex(vertex: Vertex) -> VertexOutput {
     // Per-instance phase lives in the colour's alpha channel.
     let phase = vertex.i_color.a * 6.2831853;
     let t = globals.time * vertex.i_playback.x + vertex.i_playback.y;
     let spin = (t * 0.8 + phase) * vertex.i_shape_scale.w;
-    let scaled = vertex.position * vertex.i_shape_scale.xyz * vertex.i_pos_scale.w;
+    // Noise effector: a flowing field moves and scales each clone.
+    var center = vertex.i_pos_scale.xyz;
+    var size = vertex.i_pos_scale.w;
+    let effector = vertex.i_effector;
+    if (effector.x > 0.0 || effector.w > 0.0) {
+        let field = noise_vector(center * effector.y + vec3<f32>(t * effector.z));
+        center += field * effector.x;
+        size *= max(0.0, 1.0 + field.x * effector.w);
+    }
+    let scaled = vertex.position * vertex.i_shape_scale.xyz * size;
     let local = rotate_quat(rotate_y(scaled, spin), vertex.i_orientation);
     let bob = sin(t * 1.3 + phase) * 0.25 * vertex.i_shape_scale.w;
-    let position = local + vertex.i_pos_scale.xyz
+    let position = local + center
         + rotate_quat(vec3<f32>(0.0, bob, 0.0), vertex.i_orientation);
 
     var out: VertexOutput;

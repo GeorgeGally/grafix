@@ -1,0 +1,2941 @@
+[
+  {
+    "category": "Models",
+    "description": "The bundled BoomBox glTF model.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "scene_object",
+        "name": "object"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.35,
+        "group": "General",
+        "kind": "number",
+        "max": 3.0,
+        "min": -3.0,
+        "name": "spin_speed"
+      },
+      {
+        "default": true,
+        "group": "Object",
+        "kind": "bool",
+        "name": "visible"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_x",
+        "unit": "m"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_y",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_z",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_x",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_y",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_z",
+        "unit": "°"
+      },
+      {
+        "default": 100.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_x"
+      },
+      {
+        "default": 100.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_y"
+      },
+      {
+        "default": 100.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_z"
+      }
+    ],
+    "title": "GLB Model",
+    "type_id": "asset.boombox"
+  },
+  {
+    "category": "Models",
+    "description": "A binary glTF file imported into this browser.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "scene_object",
+        "name": "object"
+      }
+    ],
+    "params": [
+      {
+        "default": "",
+        "group": "Resource",
+        "kind": "asset_ref",
+        "name": "asset_ref"
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 3.0,
+        "min": -3.0,
+        "name": "spin_speed"
+      },
+      {
+        "default": true,
+        "group": "Object",
+        "kind": "bool",
+        "name": "visible"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_x",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_y",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_z",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_x",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_y",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_z",
+        "unit": "°"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_x"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_y"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_z"
+      }
+    ],
+    "title": "Imported GLB",
+    "type_id": "asset.glb"
+  },
+  {
+    "category": "Geometry",
+    "description": "A cube, sphere, cylinder, cone, plane, torus or extruded text.",
+    "inputs": [
+      {
+        "data_type": "material",
+        "name": "material"
+      }
+    ],
+    "outputs": [
+      {
+        "data_type": "geometry",
+        "name": "geometry"
+      }
+    ],
+    "params": [
+      {
+        "default": "cube",
+        "group": "General",
+        "kind": "enum",
+        "name": "shape",
+        "options": [
+          "cube",
+          "sphere",
+          "cylinder",
+          "cone",
+          "plane",
+          "torus",
+          "text"
+        ]
+      },
+      {
+        "default": true,
+        "group": "Object",
+        "kind": "bool",
+        "name": "visible"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100.0,
+        "min": 0.01,
+        "name": "width",
+        "shown_for": [
+          "cube",
+          "plane"
+        ]
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100.0,
+        "min": 0.01,
+        "name": "height",
+        "shown_for": [
+          "cube",
+          "cylinder",
+          "cone"
+        ]
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100.0,
+        "min": 0.01,
+        "name": "depth",
+        "shown_for": [
+          "cube",
+          "plane",
+          "text"
+        ]
+      },
+      {
+        "default": 0.5,
+        "group": "General",
+        "kind": "number",
+        "max": 30.0,
+        "min": 0.01,
+        "name": "radius",
+        "shown_for": [
+          "sphere",
+          "cylinder",
+          "cone"
+        ]
+      },
+      {
+        "default": 32.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 128.0,
+        "min": 3.0,
+        "name": "segments",
+        "shown_for": [
+          "sphere"
+        ]
+      },
+      {
+        "default": 20.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 128.0,
+        "min": 2.0,
+        "name": "rings",
+        "shown_for": [
+          "sphere"
+        ]
+      },
+      {
+        "default": 0.35,
+        "group": "General",
+        "kind": "number",
+        "max": 30.0,
+        "min": 0.01,
+        "name": "inner_radius",
+        "shown_for": [
+          "torus"
+        ]
+      },
+      {
+        "default": 0.65,
+        "group": "General",
+        "kind": "number",
+        "max": 40.0,
+        "min": 0.02,
+        "name": "outer_radius",
+        "shown_for": [
+          "torus"
+        ]
+      },
+      {
+        "default": "GRAFIX",
+        "group": "General",
+        "kind": "text",
+        "name": "text",
+        "shown_for": [
+          "text"
+        ]
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 20.0,
+        "min": 0.05,
+        "name": "size",
+        "shown_for": [
+          "text"
+        ]
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 4.0,
+        "min": 0.0,
+        "name": "letter_spacing",
+        "shown_for": [
+          "text"
+        ]
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 4.0,
+        "min": 0.5,
+        "name": "line_spacing",
+        "shown_for": [
+          "text"
+        ]
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 0.8,
+        "min": 0.0,
+        "name": "pixel_gap",
+        "shown_for": [
+          "text"
+        ]
+      },
+      {
+        "default": "center",
+        "group": "General",
+        "kind": "enum",
+        "name": "align",
+        "options": [
+          "left",
+          "center",
+          "right"
+        ],
+        "shown_for": [
+          "text"
+        ]
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_x",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_y",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_z",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_x",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_y",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_z",
+        "unit": "°"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_x"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_y"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_z"
+      }
+    ],
+    "title": "Geometry",
+    "type_id": "geometry.shape",
+    "variant": "shape"
+  },
+  {
+    "category": "Deformers",
+    "description": "Twist a mesh around one of its axes.",
+    "inputs": [
+      {
+        "data_type": "geometry",
+        "name": "source"
+      }
+    ],
+    "outputs": [
+      {
+        "data_type": "geometry",
+        "name": "geometry"
+      }
+    ],
+    "params": [
+      {
+        "default": 90.0,
+        "group": "General",
+        "kind": "number",
+        "max": 720.0,
+        "min": -720.0,
+        "name": "angle",
+        "unit": "°"
+      },
+      {
+        "default": "y",
+        "group": "General",
+        "kind": "enum",
+        "name": "axis",
+        "options": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 4.0,
+        "min": 0.1,
+        "name": "falloff"
+      }
+    ],
+    "title": "Twist",
+    "type_id": "deform.twist"
+  },
+  {
+    "category": "Deformers",
+    "description": "Push a mesh's surface along its normals with flowing 3D noise.",
+    "inputs": [
+      {
+        "data_type": "geometry",
+        "name": "source"
+      }
+    ],
+    "outputs": [
+      {
+        "data_type": "geometry",
+        "name": "geometry"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.2,
+        "group": "General",
+        "kind": "number",
+        "max": 10.0,
+        "min": 0.0,
+        "name": "amplitude"
+      },
+      {
+        "default": 2.0,
+        "group": "General",
+        "kind": "number",
+        "max": 50.0,
+        "min": 0.01,
+        "name": "scale"
+      },
+      {
+        "default": 0.5,
+        "group": "General",
+        "kind": "number",
+        "max": 20.0,
+        "min": 0.0,
+        "name": "speed"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 10000.0,
+        "min": 0.0,
+        "name": "seed"
+      }
+    ],
+    "title": "Noise Deform",
+    "type_id": "deform.noise"
+  },
+  {
+    "category": "Materials",
+    "description": "Physically based surface with optional textures.",
+    "inputs": [
+      {
+        "data_type": "texture2_d",
+        "name": "base_texture"
+      },
+      {
+        "data_type": "texture2_d",
+        "name": "emissive_texture"
+      }
+    ],
+    "outputs": [
+      {
+        "data_type": "material",
+        "name": "material"
+      }
+    ],
+    "params": [
+      {
+        "default": [
+          0.66,
+          0.82,
+          0.96
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "base_color"
+      },
+      {
+        "default": 0.35,
+        "group": "Appearance",
+        "kind": "number",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "metallic"
+      },
+      {
+        "default": 0.42,
+        "group": "Appearance",
+        "kind": "number",
+        "max": 1.0,
+        "min": 0.02,
+        "name": "roughness"
+      },
+      {
+        "default": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "emissive_color"
+      },
+      {
+        "default": 0.0,
+        "group": "Appearance",
+        "kind": "number",
+        "max": 50.0,
+        "min": 0.0,
+        "name": "emissive_strength"
+      },
+      {
+        "default": 1.0,
+        "group": "Appearance",
+        "kind": "number",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "opacity"
+      },
+      {
+        "default": 0.0,
+        "group": "Appearance",
+        "kind": "number",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "clearcoat"
+      },
+      {
+        "default": 1.0,
+        "group": "Textures",
+        "kind": "number",
+        "max": 100.0,
+        "min": 0.01,
+        "name": "texture_scale"
+      },
+      {
+        "default": false,
+        "group": "Appearance",
+        "kind": "bool",
+        "name": "unlit"
+      },
+      {
+        "default": false,
+        "group": "Appearance",
+        "kind": "bool",
+        "name": "double_sided"
+      }
+    ],
+    "title": "PBR Material",
+    "type_id": "material.pbr"
+  },
+  {
+    "category": "Textures",
+    "description": "Animated GPU compute texture. Show it in the Scene or use it on a material.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "texture2_d",
+        "name": "texture"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.6,
+        "group": "General",
+        "kind": "number",
+        "max": 3.0,
+        "min": 0.0,
+        "name": "speed"
+      },
+      {
+        "default": 4.0,
+        "group": "General",
+        "kind": "number",
+        "max": 12.0,
+        "min": 1.0,
+        "name": "scale"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_x",
+        "unit": "m"
+      },
+      {
+        "default": 2.4,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_y",
+        "unit": "m"
+      },
+      {
+        "default": -4.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_z",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_x",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_y",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_z",
+        "unit": "°"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_x"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_y"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_z"
+      }
+    ],
+    "title": "Compute Field",
+    "type_id": "field.compute2d"
+  },
+  {
+    "category": "Textures",
+    "description": "Procedural checker, stripes, dots, gradient or noise.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "texture2_d",
+        "name": "texture"
+      }
+    ],
+    "params": [
+      {
+        "default": "checker",
+        "group": "General",
+        "kind": "enum",
+        "name": "pattern",
+        "options": [
+          "checker",
+          "stripes",
+          "dots",
+          "gradient",
+          "noise"
+        ]
+      },
+      {
+        "default": [
+          0.95,
+          0.95,
+          0.95
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "color_a"
+      },
+      {
+        "default": [
+          0.08,
+          0.09,
+          0.11
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "color_b"
+      },
+      {
+        "default": 8.0,
+        "group": "General",
+        "kind": "number",
+        "max": 64.0,
+        "min": 1.0,
+        "name": "repeat"
+      }
+    ],
+    "title": "Pattern",
+    "type_id": "texture.pattern"
+  },
+  {
+    "category": "Textures",
+    "description": "A PNG or JPEG imported into this browser.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "texture2_d",
+        "name": "texture"
+      }
+    ],
+    "params": [
+      {
+        "default": "",
+        "group": "Resource",
+        "kind": "asset_ref",
+        "name": "asset_ref"
+      }
+    ],
+    "title": "Image",
+    "type_id": "texture.image"
+  },
+  {
+    "category": "Textures",
+    "description": "A looping video file imported into this browser.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "texture2_d",
+        "name": "texture"
+      }
+    ],
+    "params": [
+      {
+        "default": "",
+        "group": "Resource",
+        "kind": "asset_ref",
+        "name": "asset_ref"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 4.0,
+        "min": 0.1,
+        "name": "speed"
+      }
+    ],
+    "title": "Video",
+    "type_id": "texture.video"
+  },
+  {
+    "category": "Textures",
+    "description": "Live video from this computer's camera.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "texture2_d",
+        "name": "texture"
+      }
+    ],
+    "params": [
+      {
+        "default": true,
+        "group": "General",
+        "kind": "bool",
+        "name": "mirror"
+      }
+    ],
+    "title": "Camera Feed",
+    "type_id": "texture.webcam"
+  },
+  {
+    "category": "Cloners",
+    "description": "Copies a shape over a sphere, a grid, a ring or a spiral.",
+    "inputs": [
+      {
+        "data_type": "geometry",
+        "name": "source"
+      },
+      {
+        "data_type": "effector",
+        "multiple": true,
+        "name": "effector"
+      }
+    ],
+    "outputs": [
+      {
+        "data_type": "instance_set",
+        "name": "instances"
+      }
+    ],
+    "params": [
+      {
+        "default": "sphere",
+        "group": "General",
+        "kind": "enum",
+        "name": "layout",
+        "options": [
+          "sphere",
+          "grid",
+          "ring",
+          "spiral"
+        ]
+      },
+      {
+        "default": 500.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 100000.0,
+        "min": 0.0,
+        "name": "count"
+      },
+      {
+        "default": 3.4,
+        "group": "General",
+        "kind": "number",
+        "max": 30.0,
+        "min": 0.1,
+        "name": "radius",
+        "shown_for": [
+          "sphere",
+          "ring",
+          "spiral"
+        ]
+      },
+      {
+        "default": 0.7,
+        "group": "General",
+        "kind": "number",
+        "max": 10.0,
+        "min": 0.05,
+        "name": "spacing",
+        "shown_for": [
+          "grid"
+        ]
+      },
+      {
+        "default": 4.0,
+        "group": "General",
+        "kind": "number",
+        "max": 60.0,
+        "min": 0.0,
+        "name": "height",
+        "shown_for": [
+          "spiral"
+        ]
+      },
+      {
+        "default": 4.0,
+        "group": "General",
+        "kind": "number",
+        "max": 64.0,
+        "min": 0.1,
+        "name": "turns",
+        "shown_for": [
+          "spiral"
+        ]
+      },
+      {
+        "default": false,
+        "group": "General",
+        "kind": "bool",
+        "name": "auto_size"
+      },
+      {
+        "default": "custom",
+        "group": "Rendering",
+        "kind": "enum",
+        "name": "mode",
+        "options": [
+          "custom",
+          "builtin",
+          "unbatched"
+        ]
+      },
+      {
+        "default": "off",
+        "group": "Rendering",
+        "kind": "enum",
+        "name": "animate",
+        "options": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_x",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_y",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_z",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_x",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_y",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_z",
+        "unit": "°"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_x"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_y"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_z"
+      }
+    ],
+    "title": "Cloner",
+    "type_id": "clone.cloner",
+    "variant": "layout"
+  },
+  {
+    "category": "Effectors",
+    "description": "Seeded jitter and size variation per clone.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "effector",
+        "name": "effector"
+      }
+    ],
+    "params": [
+      {
+        "default": 1.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 1000000.0,
+        "min": 0.0,
+        "name": "seed"
+      },
+      {
+        "default": 0.4,
+        "group": "General",
+        "kind": "number",
+        "max": 10.0,
+        "min": 0.0,
+        "name": "jitter"
+      },
+      {
+        "default": 0.2,
+        "group": "General",
+        "kind": "number",
+        "max": 0.95,
+        "min": 0.0,
+        "name": "scale_variation"
+      }
+    ],
+    "title": "Random Effector",
+    "type_id": "effector.random"
+  },
+  {
+    "category": "Effectors",
+    "description": "Flowing noise field that moves and scales clones on the GPU.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "effector",
+        "name": "effector"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.6,
+        "group": "General",
+        "kind": "number",
+        "max": 10.0,
+        "min": 0.0,
+        "name": "amplitude"
+      },
+      {
+        "default": 0.6,
+        "group": "General",
+        "kind": "number",
+        "max": 20.0,
+        "min": 0.01,
+        "name": "scale"
+      },
+      {
+        "default": 0.5,
+        "group": "General",
+        "kind": "number",
+        "max": 10.0,
+        "min": 0.0,
+        "name": "speed"
+      },
+      {
+        "default": 0.5,
+        "group": "General",
+        "kind": "number",
+        "max": 2.0,
+        "min": 0.0,
+        "name": "scale_amount"
+      }
+    ],
+    "title": "Noise Effector",
+    "type_id": "effector.noise"
+  },
+  {
+    "category": "Particles",
+    "description": "GPU particles with gravity, drag, turbulence and colour over life. Seekable on the timeline.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "particles",
+        "name": "particles"
+      }
+    ],
+    "params": [
+      {
+        "default": 2000.0,
+        "group": "Emission",
+        "kind": "number",
+        "max": 50000.0,
+        "min": 1.0,
+        "name": "rate"
+      },
+      {
+        "default": 3.0,
+        "group": "Emission",
+        "kind": "number",
+        "max": 30.0,
+        "min": 0.1,
+        "name": "lifetime",
+        "unit": "s"
+      },
+      {
+        "default": "point",
+        "group": "Emission",
+        "kind": "enum",
+        "name": "shape",
+        "options": [
+          "point",
+          "sphere",
+          "ring",
+          "box",
+          "disc"
+        ]
+      },
+      {
+        "default": 0.5,
+        "group": "Emission",
+        "kind": "number",
+        "max": 50.0,
+        "min": 0.0,
+        "name": "emitter_size"
+      },
+      {
+        "default": 2.5,
+        "group": "Motion",
+        "kind": "number",
+        "max": 50.0,
+        "min": 0.0,
+        "name": "speed"
+      },
+      {
+        "default": 25.0,
+        "group": "Motion",
+        "kind": "number",
+        "max": 180.0,
+        "min": 0.0,
+        "name": "spread",
+        "unit": "°"
+      },
+      {
+        "default": -1.5,
+        "group": "Motion",
+        "kind": "number",
+        "max": 50.0,
+        "min": -50.0,
+        "name": "gravity"
+      },
+      {
+        "default": 0.4,
+        "group": "Motion",
+        "kind": "number",
+        "max": 10.0,
+        "min": 0.0,
+        "name": "drag"
+      },
+      {
+        "default": 1.0,
+        "group": "Motion",
+        "kind": "number",
+        "max": 20.0,
+        "min": 0.0,
+        "name": "turbulence"
+      },
+      {
+        "default": 0.8,
+        "group": "Motion",
+        "kind": "number",
+        "max": 20.0,
+        "min": 0.01,
+        "name": "turbulence_scale"
+      },
+      {
+        "default": 0.06,
+        "group": "Appearance",
+        "kind": "number",
+        "max": 5.0,
+        "min": 0.001,
+        "name": "size"
+      },
+      {
+        "default": 0.0,
+        "group": "Appearance",
+        "kind": "number",
+        "max": 5.0,
+        "min": 0.0,
+        "name": "size_end"
+      },
+      {
+        "default": [
+          1.0,
+          0.62,
+          0.25
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "color"
+      },
+      {
+        "default": [
+          0.35,
+          0.2,
+          1.0
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "color_end"
+      },
+      {
+        "default": 4.0,
+        "group": "Appearance",
+        "kind": "number",
+        "max": 100.0,
+        "min": 0.0,
+        "name": "brightness"
+      },
+      {
+        "default": "additive",
+        "group": "Appearance",
+        "kind": "enum",
+        "name": "blend",
+        "options": [
+          "additive",
+          "alpha"
+        ]
+      },
+      {
+        "default": 1.0,
+        "group": "Emission",
+        "integer": true,
+        "kind": "number",
+        "max": 10000.0,
+        "min": 0.0,
+        "name": "seed"
+      },
+      {
+        "default": true,
+        "group": "Object",
+        "kind": "bool",
+        "name": "visible"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_x",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_y",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_z",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_x",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_y",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_z",
+        "unit": "°"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_x"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_y"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_z"
+      }
+    ],
+    "title": "Particle Emitter",
+    "type_id": "particles.emitter"
+  },
+  {
+    "category": "Lights",
+    "description": "Parallel light with cascaded shadows.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "light",
+        "name": "light"
+      }
+    ],
+    "params": [
+      {
+        "default": 8000.0,
+        "group": "General",
+        "kind": "number",
+        "max": 120000.0,
+        "min": 0.0,
+        "name": "intensity"
+      },
+      {
+        "default": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "color"
+      },
+      {
+        "default": true,
+        "group": "General",
+        "kind": "bool",
+        "name": "shadows"
+      },
+      {
+        "default": true,
+        "group": "Object",
+        "kind": "bool",
+        "name": "enabled"
+      },
+      {
+        "default": 4.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_x",
+        "unit": "m"
+      },
+      {
+        "default": 7.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_y",
+        "unit": "m"
+      },
+      {
+        "default": 3.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_z",
+        "unit": "m"
+      },
+      {
+        "default": -54.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_x",
+        "unit": "°"
+      },
+      {
+        "default": 53.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_y",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_z",
+        "unit": "°"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_x"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_y"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_z"
+      }
+    ],
+    "title": "Sun Light",
+    "type_id": "lighting.directional"
+  },
+  {
+    "category": "Lights",
+    "description": "Omni light with range falloff and optional shadows.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "light",
+        "name": "light"
+      }
+    ],
+    "params": [
+      {
+        "default": 400000.0,
+        "group": "General",
+        "kind": "number",
+        "max": 50000000.0,
+        "min": 0.0,
+        "name": "intensity"
+      },
+      {
+        "default": [
+          1.0,
+          0.85,
+          0.7
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "color"
+      },
+      {
+        "default": 12.0,
+        "group": "General",
+        "kind": "number",
+        "max": 500.0,
+        "min": 0.1,
+        "name": "range"
+      },
+      {
+        "default": 0.05,
+        "group": "General",
+        "kind": "number",
+        "max": 10.0,
+        "min": 0.0,
+        "name": "radius"
+      },
+      {
+        "default": false,
+        "group": "General",
+        "kind": "bool",
+        "name": "shadows"
+      },
+      {
+        "default": true,
+        "group": "Object",
+        "kind": "bool",
+        "name": "enabled"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_x",
+        "unit": "m"
+      },
+      {
+        "default": 3.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_y",
+        "unit": "m"
+      },
+      {
+        "default": 2.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_z",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_x",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_y",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_z",
+        "unit": "°"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_x"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_y"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_z"
+      }
+    ],
+    "title": "Point Light",
+    "type_id": "lighting.point"
+  },
+  {
+    "category": "Lights",
+    "description": "Cone light aimed along its rotation.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "light",
+        "name": "light"
+      }
+    ],
+    "params": [
+      {
+        "default": 1500000.0,
+        "group": "General",
+        "kind": "number",
+        "max": 50000000.0,
+        "min": 0.0,
+        "name": "intensity"
+      },
+      {
+        "default": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "color"
+      },
+      {
+        "default": 20.0,
+        "group": "General",
+        "kind": "number",
+        "max": 500.0,
+        "min": 0.1,
+        "name": "range"
+      },
+      {
+        "default": 18.0,
+        "group": "General",
+        "kind": "number",
+        "max": 89.0,
+        "min": 0.0,
+        "name": "inner_angle",
+        "unit": "°"
+      },
+      {
+        "default": 30.0,
+        "group": "General",
+        "kind": "number",
+        "max": 89.9,
+        "min": 0.5,
+        "name": "outer_angle",
+        "unit": "°"
+      },
+      {
+        "default": true,
+        "group": "General",
+        "kind": "bool",
+        "name": "shadows"
+      },
+      {
+        "default": true,
+        "group": "Object",
+        "kind": "bool",
+        "name": "enabled"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_x",
+        "unit": "m"
+      },
+      {
+        "default": 6.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_y",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "position_z",
+        "unit": "m"
+      },
+      {
+        "default": -90.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_x",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_y",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation_z",
+        "unit": "°"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_x"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_y"
+      },
+      {
+        "default": 1.0,
+        "group": "Transform",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.001,
+        "name": "scale_z"
+      }
+    ],
+    "title": "Spot Light",
+    "type_id": "lighting.spot"
+  },
+  {
+    "category": "Environment",
+    "description": "Fog, sky gradient and sun glow around the whole scene.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "environment",
+        "name": "environment"
+      }
+    ],
+    "params": [
+      {
+        "default": "exponential",
+        "group": "Fog",
+        "kind": "enum",
+        "name": "fog",
+        "options": [
+          "off",
+          "linear",
+          "exponential",
+          "exponential_squared"
+        ]
+      },
+      {
+        "default": [
+          0.07,
+          0.08,
+          0.11
+        ],
+        "group": "Fog",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "fog_color"
+      },
+      {
+        "default": 0.06,
+        "group": "Fog",
+        "kind": "number",
+        "max": 2.0,
+        "min": 0.0,
+        "name": "fog_density"
+      },
+      {
+        "default": 5.0,
+        "group": "Fog",
+        "kind": "number",
+        "max": 500.0,
+        "min": 0.0,
+        "name": "fog_start"
+      },
+      {
+        "default": 40.0,
+        "group": "Fog",
+        "kind": "number",
+        "max": 1000.0,
+        "min": 0.1,
+        "name": "fog_end"
+      },
+      {
+        "default": 0.4,
+        "group": "Fog",
+        "kind": "number",
+        "max": 4.0,
+        "min": 0.0,
+        "name": "sun_glow"
+      },
+      {
+        "default": true,
+        "group": "Sky",
+        "kind": "bool",
+        "name": "sky"
+      },
+      {
+        "default": [
+          0.02,
+          0.03,
+          0.07
+        ],
+        "group": "Sky",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "sky_top"
+      },
+      {
+        "default": [
+          0.16,
+          0.12,
+          0.2
+        ],
+        "group": "Sky",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "sky_horizon"
+      },
+      {
+        "default": [
+          0.01,
+          0.01,
+          0.015
+        ],
+        "group": "Sky",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "sky_bottom"
+      }
+    ],
+    "title": "Atmosphere",
+    "type_id": "environment.atmosphere"
+  },
+  {
+    "category": "Camera",
+    "description": "Orbiting perspective camera with lens, auto-orbit and handheld shake.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "camera",
+        "name": "camera"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "target_x",
+        "unit": "m"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "target_y",
+        "unit": "m"
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "target_z",
+        "unit": "m"
+      },
+      {
+        "default": 12.0,
+        "group": "General",
+        "kind": "number",
+        "max": 200.0,
+        "min": 0.5,
+        "name": "distance",
+        "unit": "m"
+      },
+      {
+        "default": 34.377,
+        "group": "General",
+        "kind": "number",
+        "max": 180.0,
+        "min": -180.0,
+        "name": "yaw",
+        "unit": "°"
+      },
+      {
+        "default": 16.043,
+        "group": "General",
+        "kind": "number",
+        "max": 85.0,
+        "min": -85.0,
+        "name": "pitch",
+        "unit": "°"
+      },
+      {
+        "default": 45.0,
+        "group": "Lens",
+        "kind": "number",
+        "max": 150.0,
+        "min": 5.0,
+        "name": "fov",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "Motion",
+        "kind": "number",
+        "max": 180.0,
+        "min": -180.0,
+        "name": "auto_orbit",
+        "unit": "°/s"
+      },
+      {
+        "default": 0.0,
+        "group": "Motion",
+        "kind": "number",
+        "max": 2.0,
+        "min": 0.0,
+        "name": "shake"
+      },
+      {
+        "default": 1.0,
+        "group": "Motion",
+        "kind": "number",
+        "max": 20.0,
+        "min": 0.0,
+        "name": "shake_speed"
+      }
+    ],
+    "title": "Orbit Camera",
+    "type_id": "camera.orbit"
+  },
+  {
+    "category": "Post FX",
+    "description": "HDR glow around bright pixels.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "effect",
+        "name": "effect"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.18,
+        "group": "General",
+        "kind": "number",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "amount"
+      }
+    ],
+    "title": "Bloom",
+    "type_id": "fx.bloom"
+  },
+  {
+    "category": "Post FX",
+    "description": "Splits colour channels towards the frame edge.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "effect",
+        "name": "effect"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.006,
+        "group": "General",
+        "kind": "number",
+        "max": 0.05,
+        "min": 0.0,
+        "name": "amount"
+      }
+    ],
+    "title": "Chromatic Aberration",
+    "type_id": "fx.aberration"
+  },
+  {
+    "category": "Post FX",
+    "description": "Darkens the frame edge.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "effect",
+        "name": "effect"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.35,
+        "group": "General",
+        "kind": "number",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "amount"
+      }
+    ],
+    "title": "Vignette",
+    "type_id": "fx.vignette"
+  },
+  {
+    "category": "Post FX",
+    "description": "Exposure, contrast, saturation, hue and tint.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "effect",
+        "name": "effect"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 5.0,
+        "min": -5.0,
+        "name": "exposure"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 3.0,
+        "min": 0.0,
+        "name": "contrast"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 3.0,
+        "min": 0.0,
+        "name": "saturation"
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 180.0,
+        "min": -180.0,
+        "name": "hue_shift",
+        "unit": "°"
+      },
+      {
+        "default": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "tint"
+      }
+    ],
+    "title": "Colour Grade",
+    "type_id": "fx.grade"
+  },
+  {
+    "category": "Post FX",
+    "description": "Animated luminance grain.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "effect",
+        "name": "effect"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.08,
+        "group": "General",
+        "kind": "number",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "amount"
+      },
+      {
+        "default": 1.5,
+        "group": "General",
+        "kind": "number",
+        "max": 8.0,
+        "min": 0.5,
+        "name": "size"
+      }
+    ],
+    "title": "Film Grain",
+    "type_id": "fx.grain"
+  },
+  {
+    "category": "Post FX",
+    "description": "Mirror the frame into rotating segments.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "effect",
+        "name": "effect"
+      }
+    ],
+    "params": [
+      {
+        "default": 6.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 32.0,
+        "min": 2.0,
+        "name": "segments"
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 360.0,
+        "min": -360.0,
+        "name": "rotation",
+        "unit": "°"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 8.0,
+        "min": 0.1,
+        "name": "zoom"
+      }
+    ],
+    "title": "Kaleidoscope",
+    "type_id": "fx.kaleido"
+  },
+  {
+    "category": "Post FX",
+    "description": "Snap the frame to a coarse pixel grid.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "effect",
+        "name": "effect"
+      }
+    ],
+    "params": [
+      {
+        "default": 8.0,
+        "group": "General",
+        "kind": "number",
+        "max": 128.0,
+        "min": 1.0,
+        "name": "cell_size",
+        "unit": "px"
+      }
+    ],
+    "title": "Pixelate",
+    "type_id": "fx.pixelate"
+  },
+  {
+    "category": "Post FX",
+    "description": "Trails: each frame keeps a zoomed, rotated echo of the last one.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "effect",
+        "name": "effect"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.85,
+        "group": "General",
+        "kind": "number",
+        "max": 0.99,
+        "min": 0.0,
+        "name": "amount"
+      },
+      {
+        "default": 1.01,
+        "group": "General",
+        "kind": "number",
+        "max": 1.2,
+        "min": 0.8,
+        "name": "zoom"
+      },
+      {
+        "default": 0.3,
+        "group": "General",
+        "kind": "number",
+        "max": 20.0,
+        "min": -20.0,
+        "name": "rotation",
+        "unit": "°"
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 30.0,
+        "min": -30.0,
+        "name": "hue_drift",
+        "unit": "°"
+      }
+    ],
+    "title": "Feedback",
+    "type_id": "fx.feedback"
+  },
+  {
+    "category": "Modifiers",
+    "description": "Repeating wave between a minimum and a maximum.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "float",
+        "name": "value"
+      }
+    ],
+    "params": [
+      {
+        "default": "sine",
+        "group": "General",
+        "kind": "enum",
+        "name": "shape",
+        "options": [
+          "sine",
+          "triangle",
+          "saw",
+          "square",
+          "random"
+        ]
+      },
+      {
+        "default": 0.25,
+        "group": "General",
+        "kind": "number",
+        "max": 50.0,
+        "min": 0.0,
+        "name": "frequency",
+        "unit": "Hz"
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "phase"
+      },
+      {
+        "default": 0.0,
+        "group": "Output",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "minimum"
+      },
+      {
+        "default": 1.0,
+        "group": "Output",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "maximum"
+      }
+    ],
+    "title": "LFO",
+    "type_id": "animation.lfo"
+  },
+  {
+    "category": "Modifiers",
+    "description": "Smooth wandering value.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "float",
+        "name": "value"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.5,
+        "group": "General",
+        "kind": "number",
+        "max": 50.0,
+        "min": 0.0,
+        "name": "speed"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 10000.0,
+        "min": 0.0,
+        "name": "seed"
+      },
+      {
+        "default": 0.0,
+        "group": "Output",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "minimum"
+      },
+      {
+        "default": 1.0,
+        "group": "Output",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "maximum"
+      }
+    ],
+    "title": "Noise",
+    "type_id": "signal.noise"
+  },
+  {
+    "category": "Modifiers",
+    "description": "Combine two values.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "float",
+        "name": "value"
+      }
+    ],
+    "params": [
+      {
+        "default": "add",
+        "group": "General",
+        "kind": "enum",
+        "name": "operation",
+        "options": [
+          "add",
+          "subtract",
+          "multiply",
+          "divide",
+          "min",
+          "max",
+          "power",
+          "modulo"
+        ]
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "a"
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "b"
+      }
+    ],
+    "title": "Math",
+    "type_id": "signal.math"
+  },
+  {
+    "category": "Modifiers",
+    "description": "Map a value from one range to another.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "float",
+        "name": "value"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "value"
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "in_min"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "in_max"
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "out_min"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "out_max"
+      },
+      {
+        "default": true,
+        "group": "General",
+        "kind": "bool",
+        "name": "clamp"
+      }
+    ],
+    "title": "Remap",
+    "type_id": "signal.remap"
+  },
+  {
+    "category": "Modifiers",
+    "description": "Ease a value towards its input with separate rise and fall times.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "float",
+        "name": "value"
+      }
+    ],
+    "params": [
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "value"
+      },
+      {
+        "default": 0.05,
+        "group": "General",
+        "kind": "number",
+        "max": 10.0,
+        "min": 0.0,
+        "name": "rise",
+        "unit": "s"
+      },
+      {
+        "default": 0.4,
+        "group": "General",
+        "kind": "number",
+        "max": 10.0,
+        "min": 0.0,
+        "name": "fall",
+        "unit": "s"
+      }
+    ],
+    "title": "Smooth",
+    "type_id": "signal.smooth"
+  },
+  {
+    "category": "Modifiers",
+    "description": "Timeline seconds, scaled and offset.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "float",
+        "name": "value"
+      }
+    ],
+    "params": [
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100.0,
+        "min": -100.0,
+        "name": "speed"
+      },
+      {
+        "default": 0.0,
+        "group": "General",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "offset"
+      }
+    ],
+    "title": "Time",
+    "type_id": "signal.time"
+  },
+  {
+    "category": "Inputs",
+    "description": "Level, bass, mids, treble or beat from the live audio source.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "float",
+        "name": "value"
+      }
+    ],
+    "params": [
+      {
+        "default": "bass",
+        "group": "General",
+        "kind": "enum",
+        "name": "band",
+        "options": [
+          "level",
+          "bass",
+          "mid",
+          "treble",
+          "beat"
+        ]
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "kind": "number",
+        "max": 20.0,
+        "min": 0.0,
+        "name": "gain"
+      },
+      {
+        "default": 0.0,
+        "group": "Output",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "minimum"
+      },
+      {
+        "default": 1.0,
+        "group": "Output",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "maximum"
+      }
+    ],
+    "title": "Audio",
+    "type_id": "input.audio"
+  },
+  {
+    "category": "Inputs",
+    "description": "Pointer position over the viewport.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "float",
+        "name": "value"
+      }
+    ],
+    "params": [
+      {
+        "default": "x",
+        "group": "General",
+        "kind": "enum",
+        "name": "axis",
+        "options": [
+          "x",
+          "y"
+        ]
+      },
+      {
+        "default": -1.0,
+        "group": "Output",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "minimum"
+      },
+      {
+        "default": 1.0,
+        "group": "Output",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "maximum"
+      }
+    ],
+    "title": "Pointer",
+    "type_id": "input.pointer"
+  },
+  {
+    "category": "Inputs",
+    "description": "A MIDI controller knob or fader.",
+    "inputs": [],
+    "outputs": [
+      {
+        "data_type": "float",
+        "name": "value"
+      }
+    ],
+    "params": [
+      {
+        "default": 1.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 16.0,
+        "min": 1.0,
+        "name": "channel"
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 127.0,
+        "min": 0.0,
+        "name": "controller"
+      },
+      {
+        "default": 0.0,
+        "group": "Output",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "minimum"
+      },
+      {
+        "default": 1.0,
+        "group": "Output",
+        "kind": "number",
+        "max": 100000.0,
+        "min": -100000.0,
+        "name": "maximum"
+      }
+    ],
+    "title": "MIDI CC",
+    "type_id": "input.midi"
+  },
+  {
+    "category": "Output",
+    "description": "Collects objects, clones, particles, lights and atmosphere.",
+    "inputs": [
+      {
+        "data_type": "scene_object",
+        "multiple": true,
+        "name": "model"
+      },
+      {
+        "data_type": "geometry",
+        "multiple": true,
+        "name": "geometry"
+      },
+      {
+        "data_type": "instance_set",
+        "multiple": true,
+        "name": "clones"
+      },
+      {
+        "data_type": "particles",
+        "multiple": true,
+        "name": "particles"
+      },
+      {
+        "data_type": "light",
+        "multiple": true,
+        "name": "light"
+      },
+      {
+        "data_type": "texture2_d",
+        "name": "field"
+      },
+      {
+        "data_type": "environment",
+        "name": "environment"
+      }
+    ],
+    "outputs": [
+      {
+        "data_type": "scene",
+        "name": "scene"
+      }
+    ],
+    "params": [
+      {
+        "default": false,
+        "group": "General",
+        "kind": "bool",
+        "name": "show_grid"
+      },
+      {
+        "default": [
+          0.75,
+          0.82,
+          1.0
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "ambient_color"
+      },
+      {
+        "default": 120.0,
+        "group": "Appearance",
+        "kind": "number",
+        "max": 5000.0,
+        "min": 0.0,
+        "name": "ambient_brightness"
+      },
+      {
+        "default": [
+          0.015,
+          0.017,
+          0.022
+        ],
+        "group": "Appearance",
+        "kind": "color",
+        "max": 1.0,
+        "min": 0.0,
+        "name": "background"
+      }
+    ],
+    "title": "Scene",
+    "type_id": "scene.compose"
+  },
+  {
+    "category": "Output",
+    "description": "Presents the scene through the camera and the effect stack.",
+    "inputs": [
+      {
+        "data_type": "scene",
+        "name": "scene"
+      },
+      {
+        "data_type": "camera",
+        "name": "camera"
+      },
+      {
+        "data_type": "effect",
+        "multiple": true,
+        "name": "effects"
+      }
+    ],
+    "outputs": [],
+    "params": [],
+    "title": "Output",
+    "type_id": "render.output"
+  }
+]

@@ -5,6 +5,9 @@ import init, * as wasm from '../wasm-pkg/bridge_wasm.js';
 
 import type { GraphDocument, NodeSpec, NodeExecutionStatus } from './graph-types';
 
+export interface Example { slug: string; title: string; document: GraphDocument }
+export interface AudioBands { level: number; bass: number; mid: number; treble: number; beat: number }
+
 export type InstancingMode = 'off' | 'builtin' | 'unbatched' | 'custom';
 
 export interface ParamSpec {
@@ -35,6 +38,12 @@ export interface Telemetry {
   clone_entities: number;
   instances: number;
   instancing: { mode: InstancingMode; count: number; animate: boolean } | null;
+  clone_sets?: { id: string; count: number; mode: InstancingMode }[];
+  particles?: number;
+  /** Modifier outputs by node ID. */
+  signals?: Record<string, number>;
+  /** Values modifiers drove this frame, keyed "node.param". */
+  driven?: Record<string, number>;
   indirect_drawing: boolean;
   compute_dispatches: number;
   instance_uploads: number;
@@ -70,5 +79,16 @@ export const engine = {
   graphDownstream: (nodeId: string): string[] => JSON.parse(wasm.graph_downstream(nodeId)),
   defaultGraph: (): GraphDocument => JSON.parse(wasm.default_graph()),
   loadGraph: (document: string) => wasm.load_graph(document),
+  /** A saved project in the format this build writes. */
+  upgradeGraph: (document: GraphDocument): GraphDocument =>
+    JSON.parse(wasm.upgrade_graph(JSON.stringify(document))),
+  exampleGraphs: (): Example[] => JSON.parse(wasm.example_graphs()),
+  setAudio: (bands: AudioBands) =>
+    wasm.set_audio(bands.level, bands.bass, bands.mid, bands.treble, bands.beat),
+  setPointer: (x: number, y: number) => wasm.set_pointer(x, y),
+  setMidi: (channel: number, controller: number, value: number) =>
+    wasm.set_midi(channel, controller, value),
+  uploadTexture: (nodeId: string, width: number, height: number, rgba: Uint8Array) =>
+    wasm.upload_texture(nodeId, width, height, rgba),
   setNodeParam: (nodeId: string, name: string, value: number) => wasm.set_node_param(nodeId, name, value),
 };
