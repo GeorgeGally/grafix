@@ -391,3 +391,83 @@ test('asset library allows reusing a stored GLB in the graph', async ({page}) =>
   expect((await page.evaluate(() => (window as any).__grafixGraph))
     .nodes.filter((node:any) => node.type === 'asset.glb')).toHaveLength(2);
 });
+
+test('export packs the player, the project and its GLBs into one servable folder', async ({ page }, testInfo) => {
+  const glb = 'f'.repeat(64);
+  const base64 = await page.evaluate(async (glbId) => {
+    const { exportPlayer } = await import('/src/lib/export.ts');
+    const enc = new TextEncoder();
+    const build: Record<string, Uint8Array<ArrayBuffer>> = {
+      'player-files.json': enc.encode(JSON.stringify(['assets/engine.js', 'assets/engine.wasm', 'player.html'])),
+      'player.html': enc.encode('<!doctype html><title>player</title>'),
+      'assets/engine.js': enc.encode('export const engine = 1;'),
+      'assets/engine.wasm': new Uint8Array(4096).fill(7),
+      'assets/demo/BoomBox.glb': enc.encode('glTF demo'),
+      'assets/demo/LICENSE.md': enc.encode('license'),
+    };
+    const project = {
+      format_version: 1, name: 'Night Drive!', edges: [],
+      nodes: [
+        { id: 'm', type: 'asset.boombox', version: 1, params: {}, ui: { x: 0, y: 0 } },
+        { id: 'g', type: 'asset.glb', version: 1, params: { asset_ref: glbId }, ui: { x: 0, y: 0 } },
+      ],
+      timeline: { duration: 8 },
+    };
+    const { blob, folder } = await exportPlayer(project as never, {
+      fetchFile: async (path) => {
+        if (!build[path]) throw new Error('unexpected fetch ' + path);
+        return build[path];
+      },
+      readGlb: async (id) => (id === glbId ? enc.encode('glTF imported') : null),
+    });
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return folder + ':' + btoa(binary);
+  }, glb);
+  const [folder, data] = base64.split(':');
+  expect(folder).toBe('night-drive');
+  const { writeFileSync } = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  const zip = testInfo.outputPath('export.zip');
+  writeFileSync(zip, Buffer.from(data, 'base64'));
+  // The system unzip is the independent judge of the archive format.
+  execFileSync('unzip', ['-tq', zip]);
+  const listed = execFileSync('unzip', ['-Z1', zip]).toString().trim().split('\n').sort();
+  expect(listed).toEqual([
+    'night-drive/README.txt',
+    'night-drive/assets/demo/BoomBox.glb',
+    'night-drive/assets/demo/LICENSE.md',
+    'night-drive/assets/engine.js',
+    'night-drive/assets/engine.wasm',
+    `night-drive/assets/uploads/${glb}.glb`,
+    'night-drive/index.html',
+    'night-drive/project.grafix.json',
+  ]);
+  const read = (path: string) => execFileSync('unzip', ['-p', zip, 'night-drive/' + path]).toString();
+  expect(read('index.html')).toContain('<title>player</title>');
+  expect(read(`assets/uploads/${glb}.glb`)).toBe('glTF imported');
+  expect(JSON.parse(read('project.grafix.json')).timeline.duration).toBe(8);
+  expect(read('README.txt')).toContain('WebGPU');
+});
+
+test('export refuses a project whose imported GLB is missing from this browser', async ({ page }) => {
+  const message = await page.evaluate(async () => {
+    const { exportPlayer } = await import('/src/lib/export.ts');
+    const enc = new TextEncoder();
+    try {
+      await exportPlayer({
+        format_version: 1, name: 'x', edges: [],
+        nodes: [{ id: 'g', type: 'asset.glb', version: 1, params: { asset_ref: 'a'.repeat(64) }, ui: { x: 0, y: 0 } }],
+      } as never, {
+        fetchFile: async (path) => enc.encode(path === 'player-files.json' ? '["player.html"]' : 'x'),
+        readGlb: async () => null,
+      });
+      return 'exported';
+    } catch (cause) {
+      return String(cause);
+    }
+  });
+  expect(message).toContain('is not in this browser');
+});
+

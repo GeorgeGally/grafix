@@ -34,6 +34,31 @@
     engine.setPlayback(playback.seconds, playback.playing, playback.rate, playback.duration);
   }
   let activeDocument = $state<GraphDocument | null>(null);
+  // Play: the scene alone, full screen, still live and interactive.
+  let playing = $state(false);
+  let playIdle = $state(false);
+  let playIdleTimer: ReturnType<typeof setTimeout> | undefined;
+  function wakePlay() {
+    playIdle = false;
+    clearTimeout(playIdleTimer);
+    playIdleTimer = setTimeout(() => (playIdle = true), 2500);
+  }
+  function enterPlay() {
+    if (playing) return;
+    playing = true;
+    wakePlay();
+    void document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  function exitPlay() {
+    if (!playing) return;
+    playing = false;
+    clearTimeout(playIdleTimer);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  }
+  function onFullscreenChange() {
+    // Leaving full screen (Esc) also leaves Play.
+    if (!document.fullscreenElement) exitPlay();
+  }
   let showDiagnostics = $state(false);
   let stageElement: HTMLDivElement;
   let viewportShare = $state(54);
@@ -98,6 +123,10 @@
   }
 
   function viewportShortcuts(event: KeyboardEvent) {
+    if (playing) {
+      if (event.key === 'Escape') { event.preventDefault(); exitPlay(); }
+      return;
+    }
     if (!selectedSpatial?.active || event.metaKey || event.ctrlKey || event.altKey ||
       event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement ||
       event.target instanceof HTMLSelectElement) return;
@@ -253,13 +282,19 @@
   });
 </script>
 
-<svelte:window onkeydown={viewportShortcuts}/>
-<main class="shell" class:show-diagnostics={showDiagnostics}>
+<svelte:window onkeydown={viewportShortcuts} onpointermove={() => playing && wakePlay()}/>
+<svelte:document onfullscreenchange={onFullscreenChange}/>
+<main class="shell" class:show-diagnostics={showDiagnostics && !playing} class:playing class:play-idle={playing && playIdle}>
   <div class="stage" bind:this={stageElement} style:--viewport-share={viewportShare + '%'}>
   <section class="viewport">
     <canvas id="grafix-canvas" tabindex="-1"></canvas>
     {#if !telemetry && !engineFailed}
       <p class="starting" role="status">Starting engine…</p>
+    {/if}
+    {#if playing}
+      <button class="exit-play" onclick={exitPlay} aria-label="Exit play" title="Exit play (Esc)">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
     {/if}
     <button class="diagnostics-toggle" aria-pressed={showDiagnostics}
       onclick={() => (showDiagnostics = !showDiagnostics)}>
@@ -364,13 +399,14 @@
   </button>
 
   <SvelteFlowProvider>
-    <GraphEditor ready={!!telemetry} {telemetry}
+    <GraphEditor ready={!!telemetry} {telemetry} suspended={playing}
       onSpatialSelection={(value) => (selectedSpatial = value)}
-      onGraphChange={(value) => (activeDocument = value)}/>
+      onGraphChange={(value) => (activeDocument = value)}
+      onPlay={enterPlay}/>
   </SvelteFlowProvider>
   </div>
 
-  {#if showDiagnostics}
+  {#if showDiagnostics && !playing}
   <aside class="panel" aria-label="Debug diagnostics">
     <section>
       <h2>Diagnostics</h2>
@@ -442,6 +478,17 @@
     height: 100%;
   }
   .shell.show-diagnostics { grid-template-columns: minmax(0, 1fr) 300px; }
+  .shell.playing .stage { grid-template-rows: 100% 0 0; }
+  .shell.playing .stage > :global(:not(.viewport)),
+  .shell.playing .viewport > :global(:not(canvas):not(.exit-play):not(.errors):not(.overlay)) { display: none; }
+  .shell.play-idle { cursor: none; }
+  .exit-play {
+    position:absolute; z-index:5; top:16px; right:16px; display:grid; place-items:center;
+    width:36px; height:36px; padding:0; background:rgb(16 19 25 / .7);
+    border:1px solid #2d3440; border-radius:8px; color:var(--text); transition:opacity .4s;
+  }
+  .exit-play svg { fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; }
+  .play-idle .exit-play { opacity:0; pointer-events:none; }
   .starting {
     position:absolute; inset:0; display:grid; place-items:center; margin:0;
     color:var(--muted); pointer-events:none;

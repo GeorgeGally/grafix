@@ -9,6 +9,7 @@
   import {checkGlb, glbHash, readGlb, storeGlb, listStoredGlb,
     type StoredGlb} from './asset-store';
   import { engine, type Telemetry } from './engine';
+  import { exportPlayer, fetchBuildFile } from './export';
   import {
     PROJECT_STORAGE_KEY,
     type GraphDocument, type GraphNode as GraphRecord,
@@ -16,11 +17,14 @@
     type NodeExecutionStatus, type AnimationTrack, PORT_COLORS,
   } from './graph-types';
 
-  let { ready = false, telemetry = null, onSpatialSelection, onGraphChange }: {
+  let { ready = false, telemetry = null, suspended = false, onSpatialSelection, onGraphChange, onPlay }: {
     ready?: boolean;
+    /** Hidden behind Play: ignore keyboard shortcuts. */
+    suspended?: boolean;
     telemetry?: Telemetry | null;
     onSpatialSelection?: (value: SpatialSelection | null) => void;
     onGraphChange?: (value: GraphDocument) => void;
+    onPlay?: () => void;
   } = $props();
   const { screenToFlowPosition, setCenter, getZoom, fitView } = useSvelteFlow();
   let flowElement: HTMLDivElement | undefined;
@@ -766,6 +770,26 @@
     a.href = url; a.download = 'composition.grafix.json'; a.click();
     URL.revokeObjectURL(url);
   }
+  let exporting = $state(false);
+  async function exportProject() {
+    if (!doc || exporting) return;
+    syncPositions();
+    exporting = true;
+    try {
+      const project = { ...clone(doc), timeline: { duration: telemetry?.playback?.duration ?? 12 } };
+      const { blob, folder } = await exportPlayer(project, { fetchFile: fetchBuildFile, readGlb });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = folder + '.zip'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      notice = 'Exported ' + folder + '.zip. Serve the folder from any web host.';
+      error = null;
+    } catch (cause) {
+      error = String(cause);
+    } finally {
+      exporting = false;
+    }
+  }
   async function upload(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -847,6 +871,7 @@
     }
   }
   function keydown(event: KeyboardEvent) {
+    if (suspended) return;
     if (event.key === 'Escape' && commandOpen) {
       event.preventDefault(); commandOpen = false; return;
     }
@@ -866,6 +891,8 @@
     } else if (!modifier && event.key.toLowerCase() === 'f' && selected && selectedActive) {
       event.preventDefault();
       engine.frameNode(selected.id);
+    } else if (!modifier && !event.altKey && event.key.toLowerCase() === 'p' && doc) {
+      event.preventDefault(); onPlay?.();
     } else if (modifier && event.key.toLowerCase() === 'd') {
       event.preventDefault(); duplicate();
     } else if (modifier && event.key.toLowerCase() === 'c' && selected) {
@@ -914,7 +941,13 @@
     <label class="import">Open<input type="file" accept=".json,application/json" onchange={upload}/></label>
     <label class="import">Import GLB<input type="file" accept=".glb,model/gltf-binary"
       aria-label="Import GLB asset" onchange={importGlb}/></label>
-    <button class="primary" onclick={download} disabled={!doc}>Save</button>
+    <button onclick={download} disabled={!doc}>Save</button>
+    <button onclick={exportProject} disabled={!doc || exporting}
+      title="Download a web player of this project">{exporting ? 'Exporting…' : 'Export'}</button>
+    <button class="primary play" onclick={() => onPlay?.()} disabled={!doc} title="Play full screen (P)">
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 2.6v10.8a.6.6 0 0 0 .9.5l8.6-5.4a.6.6 0 0 0 0-1L4.9 2.1a.6.6 0 0 0-.9.5z"/></svg>
+      Play
+    </button>
   </header>
   <div class="body" bind:this={bodyElement}
     style:--palette-width={paletteWidth + 'px'}
@@ -1261,6 +1294,8 @@
 .bar button:not(.icon) { height:30px; padding:0 10px; white-space:nowrap; }
 .bar .primary { background:#1f3a4f; border-color:#2f5876; }
 .bar .primary:hover:not(:disabled) { background:#25465f; }
+.bar .play { display:inline-flex; align-items:center; gap:6px; }
+.bar .play svg { fill:currentColor; }
 
 .body { display:grid; grid-template-columns: var(--palette-width) 5px minmax(0,1fr) 5px var(--inspector-width); min-height:0; }
 .pane-divider { padding:0; border:0; border-radius:0; background:var(--line); cursor:col-resize; touch-action:none; }

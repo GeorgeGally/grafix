@@ -55,6 +55,7 @@ mod web {
             canvas: Some(canvas_selector),
             asset_root,
             window_size: None,
+            demo_scene: false,
         });
         HANDLES.with(|h| {
             *h.borrow_mut() = Some(Handles {

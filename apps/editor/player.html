@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Grafix</title>
+  </head>
+  <body>
+    <main class="player">
+      <canvas id="grafix-canvas" tabindex="-1"></canvas>
+      <div class="message" id="message" role="status">Loading…</div>
+      <button class="fullscreen" id="fullscreen" type="button" aria-label="Full screen" title="Full screen (F)">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
+      </button>
+    </main>
+    <script type="module" src="/src/player/main.ts"></script>
+  </body>
+</html>
