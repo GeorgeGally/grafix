@@ -9,13 +9,17 @@ canvas { display: block; width: 100%; height: 100%; outline: none; }
 }
 .message[hidden] { display: none; }
 .message small { max-width: 420px; color: #8b919c; font-size: 13px; }
-.fullscreen {
-  position: absolute; right: 16px; bottom: 16px; display: grid; place-items: center;
+.control {
+  position: absolute; bottom: 16px; display: grid; place-items: center;
   width: 36px; height: 36px; padding: 0; color: #e6e8ec; cursor: pointer;
   background: rgb(16 19 25 / 0.7); border: 1px solid #2d3440; border-radius: 8px;
   transition: opacity 0.4s;
 }
-.fullscreen svg { fill: none; stroke: currentColor; stroke-width: 1.5; }
-.fullscreen:focus-visible { outline: 2px solid #6cc4ff; outline-offset: 2px; }
+.control[hidden] { display: none; }
+.fullscreen { right: 16px; }
+.audio { right: 60px; }
+.audio[aria-pressed="true"] { color: #6cc4ff; border-color: #2f5876; }
+.control svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.control:focus-visible { outline: 2px solid #6cc4ff; outline-offset: 2px; }
 .idle { cursor: none; }
-.idle .fullscreen { opacity: 0; pointer-events: none; }
+.idle .control { opacity: 0; pointer-events: none; }

@@ -323,5 +323,32 @@ export function upload_glb(id, bytes) { globalThis.__grafixUploaded = {id, lengt
 export function set_playback(seconds, playing, rate, duration) {
   globalThis.__grafixPlayback = {seconds, playing, rate, duration};
 }
-export function telemetry() { return '{}'; }
+export function telemetry() {
+  return JSON.stringify(globalThis.__grafixTelemetry ?? {});
+}
+export function upgrade_graph(data) {
+  const project = JSON.parse(data);
+  if (!Number.isInteger(project.format_version)) throw new Error('not a grafix document: format_version is missing');
+  return JSON.stringify({ ...project, format_version: 2 });
+}
+export function example_graphs() {
+  return JSON.stringify([
+    { slug: 'first-composition', title: 'First Composition', document: initial },
+    { slug: 'pulse', title: 'Pulse', document: {
+      ...initial, name: 'Pulse', timeline: { duration: 20 },
+      nodes: [...initial.nodes, node('lfo', 'animation.lfo', 100, 430, { frequency: 0.5 })],
+      edges: [...initial.edges, edge('lfo', 'value', 'clones', 'count')],
+    } },
+  ]);
+}
+export function set_audio(level, bass, mid, treble, beat) {
+  globalThis.__grafixAudio = { level, bass, mid, treble, beat };
+}
+export function set_pointer(x, y) { globalThis.__grafixPointer = [x, y]; }
+export function set_midi(channel, controller, value) {
+  globalThis.__grafixMidi = { channel, controller, value };
+}
+export function upload_texture(id, width, height, rgba) {
+  (globalThis.__grafixTextures ??= {})[id] = { width, height, length: rgba.length };
+}
 export function param_schema() { return '[]'; }

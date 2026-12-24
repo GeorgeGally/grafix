@@ -181,6 +181,12 @@ mod web {
         })
     }
 
+    /// The shipped example projects as `[{slug, title, document}]`.
+    #[wasm_bindgen]
+    pub fn example_graphs() -> String {
+        serde_json::to_string(&graph_core::examples()).unwrap_or_else(|_| "[]".into())
+    }
+
     /// The default composition reproduces the Gate A scene, but as a graph.
     #[wasm_bindgen]
     pub fn default_graph() -> String {

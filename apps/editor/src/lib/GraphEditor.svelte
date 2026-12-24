@@ -2,29 +2,34 @@
   import { untrack } from 'svelte';
   import {
     SvelteFlow, Controls, MiniMap, Background, BackgroundVariant, useSvelteFlow,
-    type Node as FlowNode, type Edge as FlowEdge, type Connection,
+    type Node as FlowNode, type Edge as FlowEdge, type Connection, type OnConnectEnd,
   } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
   import GraphNode from './GraphNode.svelte';
   import {checkGlb, glbHash, readGlb, storeGlb, listStoredGlb,
     type StoredGlb} from './asset-store';
-  import { engine, type Telemetry } from './engine';
+  import { engine, type Example, type Telemetry } from './engine';
   import { exportPlayer, fetchBuildFile } from './export';
+  import { readMedia, storeMedia } from './media';
   import {
     PROJECT_STORAGE_KEY,
     type GraphDocument, type GraphNode as GraphRecord,
     type GraphCardData, type GraphEdge, type NodeSpec, type SpatialSelection, type GraphParamValue,
-    type NodeExecutionStatus, type AnimationTrack, PORT_COLORS,
+    type NodeExecutionStatus, type AnimationTrack, type PortSpec, PORT_COLORS,
   } from './graph-types';
 
-  let { ready = false, telemetry = null, suspended = false, onSpatialSelection, onGraphChange, onPlay }: {
+  let { ready = false, telemetry = null, suspended = false, lastMidi = null, onSpatialSelection, onGraphChange, onPlay, onExample }: {
     ready?: boolean;
     /** Hidden behind Play: ignore keyboard shortcuts. */
     suspended?: boolean;
     telemetry?: Telemetry | null;
+    /** The last MIDI control change received, for MIDI learn. */
+    lastMidi?: { channel: number; controller: number } | null;
     onSpatialSelection?: (value: SpatialSelection | null) => void;
     onGraphChange?: (value: GraphDocument) => void;
     onPlay?: () => void;
+    /** An example loaded: the host restarts the timeline at its length. */
+    onExample?: (document: GraphDocument) => void;
   } = $props();
   const { screenToFlowPosition, setCenter, getZoom, fitView } = useSvelteFlow();
   let flowElement: HTMLDivElement | undefined;
@@ -33,6 +38,10 @@
   let initialized = $state(false);
   let doc = $state<GraphDocument | null>(null);
   let catalog = $state<NodeSpec[]>([]);
+  let examples = $state<Example[]>([]);
+  /** Parameter list opened by dropping a modifier's cable on a node. */
+  let picker = $state<{ x: number; y: number; source: string; port: string;
+    target: string; query: string } | null>(null);
   let nodes = $state.raw<FlowNode<GraphCardData>[]>([]);
   let edges = $state.raw<FlowEdge[]>([]);
   let execution = $state<NodeExecutionStatus[]>([]);
@@ -59,6 +68,17 @@
   const selectedSpec = $derived(catalog.find((s) => s.type_id === selected?.type) ?? null);
   const hasTransform = $derived(!!selectedSpec?.params.some((p) => p.name === 'position_x'));
   const selectedTracks = $derived((doc?.tracks ?? []).filter((track) => track.node === selectedId));
+  /** Selected node's number parameters driven by a modifier -> that modifier. */
+  const drivers = $derived.by(() => {
+    const map = new Map<string, GraphRecord>();
+    if (!doc || !selected || !selectedSpec) return map;
+    for (const edge of doc.edges) {
+      if (edge.to.node !== selected.id || selectedSpec.inputs.some((p) => p.name === edge.to.port)) continue;
+      const source = doc.nodes.find((n) => n.id === edge.from.node);
+      if (source) map.set(edge.to.port, source);
+    }
+    return map;
+  });
   // The engine owns execution semantics, including known approximations;
   // cable reachability alone is not a reliable "live" status.
   const selectedExecution = $derived(execution.find((n) => n.id === selectedId) ?? null);
@@ -195,6 +215,24 @@
   function getSpec(type: string): NodeSpec | undefined {
     return catalog.find((s) => s.type_id === type);
   }
+  /** A declared input, or a number parameter (which takes a float cable). */
+  function inputPort(spec: NodeSpec | undefined, name: string): PortSpec | undefined {
+    const declared = spec?.inputs.find((p) => p.name === name);
+    if (declared) return declared;
+    return spec?.params.some((p) => p.name === name && p.kind === 'number')
+      ? { name, data_type: 'float' } : undefined;
+  }
+  function drivenParams(document: GraphDocument, node: GraphRecord, spec: NodeSpec | undefined): string[] {
+    return document.edges
+      .filter((e) => e.to.node === node.id && !spec?.inputs.some((p) => p.name === e.to.port))
+      .map((e) => e.to.port);
+  }
+  function nodeName(node: GraphRecord): string {
+    return node.label ?? getSpec(node.type)?.title ?? node.type;
+  }
+  function upgrade(document: GraphDocument): GraphDocument {
+    return engine.upgradeGraph(document);
+  }
   function edgeId(edge: GraphEdge): string {
     return `${edge.from.node}:${edge.from.port}->${edge.to.node}:${edge.to.port}`;
   }
@@ -216,6 +254,7 @@
         spec: getSpec(n.type) ?? missingSpec(document, n),
         label: n.label,
         execution: execution.find((status) => status.id === n.id),
+        driven: getSpec(n.type) ? drivenParams(document, n, getSpec(n.type)) : [],
       },
     }));
     edges = document.edges.map((e) => ({
@@ -260,12 +299,13 @@
     if (!ready || initialized) return;
     initialized = true;
     catalog = engine.graphSchema();
+    try { examples = engine.exampleGraphs(); } catch { examples = []; }
     void (async () => {
       try { assetLibrary = await listStoredGlb(); } catch (cause) { error = String(cause); }
       try {
         const saved = localStorage.getItem(PROJECT_STORAGE_KEY);
         if (saved) {
-          const savedDoc = JSON.parse(saved) as GraphDocument;
+          const savedDoc = upgrade(JSON.parse(saved) as GraphDocument);
           await hydrateAssets(savedDoc);
           if (open(savedDoc, false)) return;
         }
@@ -443,12 +483,10 @@
     const scene = doc.nodes.find((n) => n.type === 'scene.compose');
     const cube = doc.nodes.find((n) => n.type.startsWith('geometry.'));
     if (!scene || !cube) {
-      error = 'A Scene and Cube node are needed before this cloner can render.';
+      error = 'Add a Scene and a geometry node first.';
       return;
     }
     const next = clone(doc);
-    next.edges = next.edges.filter((e) =>
-      !(e.to.node === scene.id && e.to.port === 'clones'));
     if (!next.edges.some((e) => e.to.node === selected.id && e.to.port === 'source')) {
       next.edges.push({
         from: { node: cube.id, port: 'geometry' },
@@ -459,45 +497,28 @@
       from: { node: selected.id, port: 'instances' },
       to: { node: scene.id, port: 'clones' },
     });
-    if (open(next)) notice = 'Fibonacci Cloner is now driving the scene.';
+    if (open(next)) notice = nodeName(selected) + ' is in the scene.';
   }
-  // A palette node starts as a reusable scratch node. Connecting it to the
-  // appropriate live input should require one obvious action, not manual
-  // navigation across a large patch.
-  const quickConnections: Record<string, {
-    target: string;
-    input: string;
-    output: string;
-    label: string;
-  }> = {
-    'asset.boombox': { target: 'scene.compose', input: 'model', output: 'object',
-      label: 'Use this model in scene' },
-    'geometry.cube': { target: 'scene.compose', input: 'geometry', output: 'geometry',
-      label: 'Show cube as a scene object' },
-    'geometry.sphere': { target: 'scene.compose', input: 'geometry', output: 'geometry',
-      label: 'Show sphere as a scene object' },
-    'geometry.cylinder': { target: 'scene.compose', input: 'geometry', output: 'geometry',
-      label: 'Show cylinder as a scene object' },
-    'geometry.plane': { target: 'scene.compose', input: 'geometry', output: 'geometry',
-      label: 'Show plane as a scene object' },
-    'deform.twist': { target: 'scene.compose', input: 'geometry', output: 'geometry',
-      label: 'Show twisted mesh in scene' },
-    'geometry.torus': { target: 'scene.compose', input: 'geometry', output: 'geometry',
-      label: 'Show torus as a scene object' },
-    'lighting.directional': { target: 'scene.compose', input: 'light', output: 'light',
-      label: 'Use this light in scene' },
-    'field.compute2d': { target: 'scene.compose', input: 'field', output: 'texture',
-      label: 'Show this field in scene' },
-    'camera.orbit': { target: 'render.output', input: 'camera', output: 'camera',
-      label: 'Use this camera' },
-    'fx.bloom': { target: 'render.output', input: 'bloom', output: 'effect',
-      label: 'Use this bloom effect' },
-    'fx.aberration': { target: 'render.output', input: 'aberration', output: 'effect',
-      label: 'Use this aberration effect' },
-    'fx.vignette': { target: 'render.output', input: 'vignette', output: 'effect',
-      label: 'Use this vignette effect' },
-  };
-  const quickLink = $derived(selected ? quickConnections[selected.type] : undefined);
+  // A palette node starts as a reusable scratch node. One obvious action
+  // makes it live: its first output into the Scene or Output input of the
+  // same type.
+  const quickLink = $derived.by(() => {
+    if (!selected || !selectedSpec) return undefined;
+    for (const target of ['scene.compose', 'render.output']) {
+      const targetSpec = getSpec(target);
+      if (!targetSpec || selected.type === target) continue;
+      for (const output of selectedSpec.outputs) {
+        // The Scene's texture input shows the compute field only.
+        if (output.data_type === 'texture2_d' && selected.type !== 'field.compute2d') continue;
+        const input = targetSpec.inputs.find((p) => p.data_type === output.data_type);
+        if (input) {
+          return { target, input: input.name, output: output.name,
+            label: 'Connect to ' + targetSpec.title };
+        }
+      }
+    }
+    return undefined;
+  });
   const quickLinkActive = $derived.by(() => {
     if (!doc || !selected || !quickLink) return false;
     const destinations = new Set(doc.nodes.filter((node) => node.type === quickLink.target)
@@ -515,8 +536,7 @@
       return;
     }
     const next = clone(doc);
-    const multi = destination.type === 'scene.compose' &&
-      ['model', 'geometry', 'light'].includes(quickLink.input);
+    const multi = inputPort(getSpec(destination.type), quickLink.input)?.multiple;
     if (!multi) {
       next.edges = next.edges.filter((edge) =>
         !(edge.to.node === destination.id && edge.to.port === quickLink.input));
@@ -528,20 +548,57 @@
     if (open(next)) notice = selectedSpec?.title + ' is now connected to the output.';
   }
 
+  // MIDI learn: the next control change received sets the selected node.
+  let learning = $state<string | null>(null);
+  let learnedFrom: typeof lastMidi = null;
+  function learnMidi() {
+    if (!selected) return;
+    learning = selected.id;
+    learnedFrom = lastMidi;
+  }
+  $effect(() => {
+    const message = lastMidi;
+    if (!learning || !message || message === learnedFrom) return;
+    const id = learning;
+    learning = null;
+    untrack(() => {
+      if (!doc) return;
+      const next = clone(doc);
+      const node = next.nodes.find((n) => n.id === id);
+      if (!node) return;
+      node.params.channel = message.channel;
+      node.params.controller = message.controller;
+      if (open(next)) notice = 'MIDI ' + message.channel + ' / CC ' + message.controller;
+    });
+  });
+
+  async function importMedia(event: Event, kind: 'image' | 'video') {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      paramValue('asset_ref', await storeMedia(file, kind));
+      notice = file.name;
+    } catch (cause) { error = String(cause instanceof Error ? cause.message : cause); }
+  }
+  function formatValue(value: number): string {
+    return Math.abs(value) >= 1000 ? value.toFixed(0) : Math.abs(value) >= 10 ? value.toFixed(1) : value.toFixed(3);
+  }
+
   let effectorTarget = $state('');
   function attachEffector() {
-    if (!doc || !selected || selected.type !== 'effector.random') return;
+    if (!doc || !selected || !selected.type.startsWith('effector.')) return;
     const target = doc.nodes.find((node) => node.id === effectorTarget &&
       node.type.startsWith('clone.'));
     if (!target) return;
+    if (doc.edges.some((edge) => edge.from.node === selected.id && edge.to.node === target.id)) return;
     const next = clone(doc);
-    next.edges = next.edges.filter((edge) =>
-      !(edge.to.node === target.id && edge.to.port === 'effector'));
     next.edges.push({
       from: {node: selected.id, port: 'effector'},
       to: {node: target.id, port: 'effector'},
     });
-    if (open(next)) notice = 'Random Effector connected to ' + (target.label ?? target.id);
+    if (open(next)) notice = nodeName(selected) + ' acts on ' + nodeName(target);
   }
 
   let materialTarget = $state('');
@@ -557,7 +614,7 @@
       from: { node: selected.id, port: 'material' },
       to: { node: cube.id, port: 'material' },
     });
-    if (open(next)) notice = 'Material applied to ' + cube.id;
+    if (open(next)) notice = 'Material applied to ' + nodeName(cube);
   }
 
   function resetTransform() {
@@ -598,7 +655,7 @@
     const to = doc.nodes.find((n) => n.id === c.target);
     if (!from || !to) return 'Node missing';
     const out = getSpec(from.type)?.outputs.find((p) => p.name === c.sourceHandle);
-    const input = getSpec(to.type)?.inputs.find((p) => p.name === c.targetHandle);
+    const input = inputPort(getSpec(to.type), c.targetHandle);
     if (!out || !input) return 'Unknown socket';
     if (out.data_type !== input.data_type) {
       return 'Incompatible sockets: ' + out.data_type + ' → ' + input.data_type;
@@ -627,8 +684,8 @@
     const problem = connectionProblem(c);
     if (problem) { error = problem; return; }
     const next = clone(doc);
-    const multi = doc.nodes.some((n) => n.id === c.target && n.type === 'scene.compose') &&
-      ['model', 'geometry', 'light'].includes(c.targetHandle);
+    const target = doc.nodes.find((n) => n.id === c.target);
+    const multi = target && inputPort(getSpec(target.type), c.targetHandle)?.multiple;
     if (!multi) {
       next.edges = next.edges.filter((e) => !(e.to.node === c.target && e.to.port === c.targetHandle));
     }
@@ -658,12 +715,49 @@
     }
   }
   function keyframable(name: string): boolean {
-    if (!selected) return false;
-    return (selected.type.startsWith('geometry.') &&
-      /^(position|rotation|scale)_[xyz]$/.test(name)) ||
-      (selected.type === 'material.pbr' &&
-        ['metallic', 'roughness', 'emissive_strength'].includes(name));
+    if (!selectedSpec) return false;
+    return selectedSpec.params.some((p) => p.name === name && p.kind === 'number') &&
+      !drivers.has(name);
   }
+  /** Connect a modifier's output to a number parameter, replacing any driver. */
+  function drive(source: string, port: string, target: string, param: string) {
+    if (!doc) return;
+    const next = clone(doc);
+    next.edges = next.edges.filter((e) => !(e.to.node === target && e.to.port === param));
+    next.edges.push({ from: { node: source, port }, to: { node: target, port: param } });
+    picker = null;
+    const from = doc.nodes.find((n) => n.id === source);
+    if (open(next) && from) notice = humanize(param) + ' follows ' + nodeName(from);
+  }
+  function unlink(param: string) {
+    if (!doc || !selected) return;
+    const next = clone(doc);
+    next.edges = next.edges.filter((e) => !(e.to.node === selected.id && e.to.port === param));
+    open(next);
+  }
+  // Dropping a modifier's cable anywhere on a card offers that node's
+  // number parameters, so modulating needs no socket per parameter.
+  const connectEnd: OnConnectEnd = (event, state) => {
+    if (!doc || state.isValid || !state.fromNode || !state.fromHandle?.id) return;
+    const from = doc.nodes.find((n) => n.id === state.fromNode!.id);
+    const out = from && getSpec(from.type)?.outputs.find((p) => p.name === state.fromHandle!.id);
+    if (!from || out?.data_type !== 'float') return;
+    const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+    const card = document.elementFromPoint(point.clientX, point.clientY)
+      ?.closest('.svelte-flow__node');
+    const target = card?.getAttribute('data-id');
+    if (!target || target === from.id) return;
+    picker = { x: point.clientX, y: point.clientY, source: from.id, port: out.name, target, query: '' };
+  };
+  const pickerOptions = $derived.by(() => {
+    if (!doc || !picker) return [];
+    const target = doc.nodes.find((n) => n.id === picker!.target);
+    const spec = target && getSpec(target.type);
+    if (!spec) return [];
+    const query = picker.query.trim().toLowerCase();
+    return spec.params.filter((p) => p.kind === 'number' &&
+      (!query || (p.name + ' ' + (p.group ?? '')).toLowerCase().includes(query)));
+  });
   function keyframe(name: string) {
     if (!doc || !selected || !selectedSpec || !keyframable(name)) return;
     const descriptor = selectedSpec.params.find((param) => param.name === name);
@@ -701,7 +795,7 @@
     next.tracks = (next.tracks ?? []).filter((item) => item.keys.length > 0);
     open(next);
   }
-  function changeInterpolation(name: string, interpolation: 'linear' | 'step') {
+  function changeInterpolation(name: string, interpolation: AnimationTrack['interpolation']) {
     if (!doc || !selected) return;
     const next = clone(doc);
     const track = (next.tracks ?? []).find((item) =>
@@ -777,7 +871,7 @@
     exporting = true;
     try {
       const project = { ...clone(doc), timeline: { duration: telemetry?.playback?.duration ?? 12 } };
-      const { blob, folder } = await exportPlayer(project, { fetchFile: fetchBuildFile, readGlb });
+      const { blob, folder } = await exportPlayer(project, { fetchFile: fetchBuildFile, readGlb, readMedia });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = folder + '.zip'; a.click();
@@ -795,7 +889,7 @@
     const file = input.files?.[0];
     if (!file) return;
     try {
-      const imported = JSON.parse(await file.text()) as GraphDocument;
+      const imported = upgrade(JSON.parse(await file.text()) as GraphDocument);
       await hydrateAssets(imported);
       if (open(imported)) frameGraph();
     } catch (cause) { error = String(cause); }
@@ -860,6 +954,15 @@
       }
     } catch (cause) {
       error = String(cause);
+    }
+  }
+  function loadExample(slug: string) {
+    const example = examples.find((entry) => entry.slug === slug);
+    if (example && open(clone(example.document))) {
+      selectedId = null;
+      frameGraph();
+      notice = example.title;
+      onExample?.(example.document);
     }
   }
   function reset() {
@@ -931,12 +1034,14 @@
       onchange={(event) => {
         const choice = event.currentTarget.value;
         event.currentTarget.value = '';
-        if (choice === 'default') reset();
-        else if (choice === 'two') void loadTwoObjects();
+        if (choice === 'two') void loadTwoObjects();
+        else loadExample(choice);
       }}>
       <option value="" disabled>Examples</option>
-      <option value="default">Default scene</option>
-      <option value="two">Two materials</option>
+      {#each examples as example (example.slug)}
+        <option value={example.slug}>{example.title}</option>
+      {/each}
+      <option value="two">Two Materials</option>
     </select>
     <label class="import">Open<input type="file" accept=".json,application/json" onchange={upload}/></label>
     <label class="import">Import GLB<input type="file" accept=".glb,model/gltf-binary"
@@ -995,6 +1100,7 @@
           fitView fitViewOptions={{ padding: 0.08, maxZoom: 1 }} minZoom={0.2}
           isValidConnection={validConnection}
           onconnect={connect}
+          onconnectend={connectEnd}
           ondelete={onDeleted}
           onnodeclick={({ node }) => (selectedId = node.id)}
           onpaneclick={() => (selectedId = null)}
@@ -1030,10 +1136,13 @@
           {#if selectedExecution?.state === 'partial'}
             <p class="partial-note" role="status">{selectedExecution.message}. Native/built-in cloning uses full Bevy PBR.</p>
           {/if}
-          {#if selected.type.startsWith('clone.') && telemetry?.instancing}
-            <p class="runtime-value" data-testid="live-clone-count">
-              GPU / {telemetry.instancing.count.toLocaleString()} instances · {telemetry.instancing.mode}
-            </p>
+          {#if selected.type.startsWith('clone.')}
+            {@const set = telemetry?.clone_sets?.find((entry) => entry.id === selected.id)}
+            {#if set}
+              <p class="runtime-value" data-testid="live-clone-count">
+                {set.count.toLocaleString()} instances · {set.mode}
+              </p>
+            {/if}
           {/if}
         {:else}
           <div class="inactive-note">
@@ -1044,7 +1153,18 @@
             {/if}
             {#if selected.type.startsWith('clone.')}
               <button onclick={activateCloner}>Use this cloner in the scene</button>
-              <small>Replaces the current cloner connection.</small>
+            {/if}
+          </div>
+        {/if}
+        {#if selectedSpec.outputs.some((p) => p.data_type === 'float')}
+          {@const value = telemetry?.signals?.[selected.id]}
+          <div class="signal-readout">
+            <span>Output</span>
+            <output aria-label="Live output">{value === undefined ? '—' : formatValue(value)}</output>
+            {#if selected.type === 'input.midi'}
+              <button onclick={learnMidi} aria-pressed={learning === selected.id}>
+                {learning === selected.id ? 'Move a control…' : 'Learn'}
+              </button>
             {/if}
           </div>
         {/if}
@@ -1058,13 +1178,13 @@
             <small>The original GLB is stored in this browser's local asset library. Keep a backup of the source file.</small>
           </div>
         {/if}
-        {#if selected.type === 'effector.random' && doc}
+        {#if selected.type.startsWith('effector.') && doc}
           <div class="material-target">
             <label for="effector-target">Assign effector to</label>
             <select id="effector-target" bind:value={effectorTarget}>
               <option value="">Choose cloner…</option>
               {#each doc.nodes.filter((n) => n.type.startsWith('clone.')) as cloner (cloner.id)}
-                <option value={cloner.id}>{cloner.label ?? cloner.id}</option>
+                <option value={cloner.id}>{nodeName(cloner)}</option>
               {/each}
             </select>
             <button onclick={attachEffector} disabled={!effectorTarget}>Apply effector</button>
@@ -1074,9 +1194,9 @@
           <div class="material-target">
             <label for="material-target">Assign material to</label>
             <select id="material-target" bind:value={materialTarget}>
-              <option value="">Choose cube…</option>
+              <option value="">Choose geometry…</option>
               {#each doc.nodes.filter((n) => n.type.startsWith('geometry.')) as cube (cube.id)}
-                <option value={cube.id}>{cube.id}</option>
+                <option value={cube.id}>{nodeName(cube)}</option>
               {/each}
             </select>
             <button onclick={attachMaterial} disabled={!materialTarget}>Apply material</button>
@@ -1144,7 +1264,20 @@
                   {humanize(param.name)}
                   {#if param.unit}<span class="parameter-unit">{param.unit}</span>{/if}
                 </label>
-                {#if param.kind === 'number'}
+                {#if param.kind === 'number' && drivers.has(param.name)}
+                  {@const source = drivers.get(param.name)!}
+                  {@const live = telemetry?.driven?.[selected.id + '.' + param.name]}
+                  <output class="driven-value" aria-label={'Driven ' + param.name}>
+                    {live === undefined ? '—' : formatValue(live)}
+                  </output>
+                  <button class="reset-property" aria-label={'Unlink ' + param.name}
+                    title="Unlink" onclick={() => unlink(param.name)}>×</button>
+                  <span></span>
+                  <button class="driver" onclick={() => (selectedId = source.id)}
+                    aria-label={'Select ' + nodeName(source)}>
+                    <i aria-hidden="true"></i>{nodeName(source)}
+                  </button>
+                {:else if param.kind === 'number'}
                   <label class="exact-label" for={selected.id + '-' + param.name + '-exact'}>
                     <input id={selected.id + '-' + param.name + '-exact'} type="number"
                       aria-label={'Exact ' + param.name}
@@ -1171,7 +1304,7 @@
                   {/if}
                   <input id={selected.id + '-' + param.name} type="range"
                     min={param.min} max={param.max}
-                    step={param.name === 'count' ? 1 : param.name === 'intensity' ? 100 : 0.01}
+                    step={param.integer ? 1 : param.name === 'intensity' ? 100 : 'any'}
                     value={Number(selected.params[param.name] ?? param.default)}
                     onpointerdown={beginParamEdit}
                     onfocus={beginParamEdit}
@@ -1185,8 +1318,19 @@
                     type="checkbox" class="property-check"
                     checked={Boolean(selected.params[param.name] ?? param.default)}
                     onchange={(event) => paramValue(param.name, event.currentTarget.checked)}/>
+                {:else if param.kind === 'asset_ref' && (selected.type === 'texture.image' || selected.type === 'texture.video')}
+                  {@const kind = selected.type === 'texture.image' ? 'image' : 'video'}
+                  <label class="import-media">
+                    {selected.params[param.name] ? 'Replace ' + kind + '…' : 'Import ' + kind + '…'}
+                    <input type="file" accept={kind + '/*'} aria-label={'Import ' + kind}
+                      onchange={(event) => void importMedia(event, kind)}/>
+                  </label>
                 {:else if param.kind === 'asset_ref'}
                   <code class="asset-ref">{String(selected.params[param.name] || 'No GLB selected').slice(0, 24)}</code>
+                {:else if param.kind === 'text'}
+                  <textarea id={selected.id + '-' + param.name} class="property-text" rows="2"
+                    maxlength="500" value={String(selected.params[param.name] ?? param.default)}
+                    onchange={(event) => paramValue(param.name, event.currentTarget.value)}></textarea>
                 {:else if param.kind === 'color'}
                   <button class="reset-property" aria-label={'Reset ' + param.name}
                     onclick={() => resetParam(param.name)}>↺</button>
@@ -1220,8 +1364,9 @@
                 <select aria-label={'Interpolation ' + track.parameter}
                   value={track.interpolation || 'linear'}
                   onchange={(event) => changeInterpolation(track.parameter,
-                    event.currentTarget.value as 'linear' | 'step')}>
-                  <option value="linear">Linear</option><option value="step">Step</option>
+                    event.currentTarget.value as AnimationTrack['interpolation'])}>
+                  <option value="linear">Linear</option><option value="smooth">Smooth</option>
+                  <option value="step">Step</option>
                 </select>
                 <button aria-label={'Remove track ' + track.parameter}
                   onclick={() => deleteTrack(track.parameter)}>×</button>
@@ -1249,6 +1394,35 @@
     </aside>
   </div>
 </section>
+{#if picker}
+  <div class="picker-backdrop" role="presentation" onclick={() => (picker = null)}
+    onkeydown={(event) => { if (event.key === 'Escape') picker = null; }}>
+    <div class="param-picker" role="dialog" aria-label="Drive a parameter" tabindex="-1"
+      style:left={Math.min(picker.x, innerWidth - 240) + 'px'}
+      style:top={Math.min(picker.y, innerHeight - 320) + 'px'}
+      onclick={(event) => event.stopPropagation()}
+      onkeydown={(event) => event.stopPropagation()}>
+      <!-- svelte-ignore a11y_autofocus -->
+      <input aria-label="Find a parameter" placeholder="Find a parameter…" autofocus
+        bind:value={picker.query}
+        onkeydown={(event) => {
+          if (event.key === 'Escape') picker = null;
+          else if (event.key === 'Enter' && picker && pickerOptions.length) {
+            drive(picker.source, picker.port, picker.target, pickerOptions[0].name);
+          }
+        }}/>
+      <div class="picker-options">
+        {#each pickerOptions as param (param.name)}
+          <button onclick={() => picker && drive(picker.source, picker.port, picker.target, param.name)}>
+            <span>{humanize(param.name)}</span>{#if param.group}<small>{param.group}</small>{/if}
+          </button>
+        {:else}
+          <p class="empty">No number parameters.</p>
+        {/each}
+      </div>
+    </div>
+  </div>
+{/if}
 {#if commandOpen}
   <div class="command-backdrop">
     <dialog open class="command-dialog" aria-label="Quick add node">
@@ -1339,7 +1513,6 @@
 .partial-note { margin:8px 0 0; padding:8px 10px; color:#e4c18f; background:#2a241c; border-radius:var(--radius); line-height:1.45; }
 .inactive-note { padding:10px; background:#25211b; border-radius:var(--radius); color:#efcca0; line-height:1.45; }
 .inactive-note button { display:block; width:100%; margin:10px 0 4px; white-space:normal; }
-.inactive-note small { display:block; color:#baa88c; }
 .make-visible { width:100%; margin:12px 0 0; padding:8px; white-space:normal; }
 .material-target { display:grid; gap:8px; margin-top:12px; padding:10px; background:#161a20; border-radius:var(--radius); }
 .material-target select { width:100%; padding:6px; background:#1c222c; color:var(--text); border:1px solid var(--line); border-radius:4px; }
@@ -1375,6 +1548,25 @@ h4 { font-size:13px; }
 .property-check { justify-self:end; accent-color:var(--accent); cursor:pointer; }
 .property-color { height:28px; padding:2px; background:#161a20; border:1px solid var(--line); border-radius:4px; cursor:pointer; }
 .asset-ref { grid-column:1/-1; font:11px var(--mono); color:var(--muted); }
+.driven-value { font:12px var(--mono); font-variant-numeric:tabular-nums; color:#cfd8e0; text-align:right; min-width:56px; }
+.driver { grid-column:1/-1; display:flex; align-items:center; gap:8px; width:100%; padding:5px 8px; text-align:left; background:#161a20; border:1px solid var(--line); border-radius:4px; color:var(--text); }
+.driver i { width:8px; height:8px; border-radius:50%; background:#b6c3ce; }
+.driver:hover { border-color:#3a4352; }
+.property-text { grid-column:1/-1; width:100%; padding:6px 8px; resize:vertical; background:#161a20; color:var(--text); border:1px solid var(--line); border-radius:4px; font:13px var(--sans); }
+.import-media { grid-column:1/-1; display:block; padding:6px 8px; text-align:center; background:#161a20; border:1px solid var(--line); border-radius:4px; cursor:pointer; }
+.import-media:hover { border-color:#3a4352; }
+.import-media input { display:none; }
+.signal-readout { display:flex; align-items:center; gap:8px; margin-top:12px; padding:8px 10px; background:#161a20; border-radius:var(--radius); }
+.signal-readout span { color:var(--muted); }
+.signal-readout output { flex:1; font:13px var(--mono); font-variant-numeric:tabular-nums; text-align:right; }
+.signal-readout button { padding:3px 10px; }
+.picker-backdrop { position:fixed; inset:0; z-index:40; }
+.param-picker { position:fixed; width:228px; max-height:300px; display:grid; grid-template-rows:auto minmax(0,1fr); background:#181c24; border:1px solid #353d4a; border-radius:8px; box-shadow:0 12px 32px rgb(0 0 0 / 0.45); overflow:hidden; }
+.param-picker input { margin:8px; padding:6px 8px; background:#11151b; color:var(--text); border:1px solid var(--line); border-radius:4px; }
+.picker-options { overflow:auto; padding:0 4px 6px; }
+.picker-options button { display:flex; justify-content:space-between; gap:8px; width:100%; padding:6px 8px; text-align:left; background:transparent; border-color:transparent; }
+.picker-options button:hover, .picker-options button:focus-visible { background:#222833; }
+.picker-options small { color:var(--muted); }
 .animation-tracks h4 { color:#eac48b; }
 .animation-track { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0; }
 .animation-track strong { font-weight:500; }

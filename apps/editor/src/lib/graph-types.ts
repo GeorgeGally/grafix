@@ -1,9 +1,12 @@
-export type PortType = 'geometry' | 'effector' | 'material' | 'scene_object' | 'instance_set' | 'texture2_d' | 'light' | 'scene' | 'camera' | 'effect' | 'float';
-export interface PortSpec { name: string; data_type: PortType }
+export type PortType = 'geometry' | 'effector' | 'material' | 'scene_object' | 'instance_set' | 'texture2_d' | 'light' | 'scene' | 'camera' | 'effect' | 'float' | 'particles' | 'environment';
+/** `multiple`: the input accepts any number of cables. */
+export interface PortSpec { name: string; data_type: PortType; multiple?: boolean }
 export type GraphParamValue = number | string | boolean | number[];
 export interface ParamSpec {
   name: string;
-  kind: 'number' | 'enum' | 'bool' | 'color' | 'asset_ref';
+  kind: 'number' | 'enum' | 'bool' | 'color' | 'asset_ref' | 'text';
+  /** Whole numbers only. */
+  integer?: boolean;
   default: GraphParamValue;
   min?: number;
   max?: number;
@@ -18,7 +21,7 @@ export interface AnimationKey { time: number; value: number }
 export interface AnimationTrack {
   node: string;
   parameter: string;
-  interpolation: 'linear' | 'step';
+  interpolation: 'linear' | 'step' | 'smooth';
   keys: AnimationKey[];
 }
 export interface GraphDocument {
@@ -27,6 +30,7 @@ export interface GraphDocument {
   nodes: GraphNode[];
   edges: GraphEdge[];
   tracks?: AnimationTrack[];
+  timeline?: { duration: number };
 }
 export interface NodeExecutionStatus {
   id: string;
@@ -37,6 +41,8 @@ export interface GraphCardData {
   spec: NodeSpec;
   label?: string;
   execution?: NodeExecutionStatus;
+  /** Number parameters a modifier drives: shown as sockets on the card. */
+  driven?: string[];
   [key: string]: unknown;
 }
 export const PROJECT_STORAGE_KEY = 'grafix:graph:v1';
@@ -53,5 +59,6 @@ export interface SpatialSelection {
 export const PORT_COLORS: Record<PortType, string> = {
   effector: '#b4c89f', material: '#c6a7d5', geometry: '#dcb482', scene_object: '#dcb482',
   instance_set: '#e8b27d', texture2_d: '#96b4ea', light: '#f1df9d', scene: '#ced7eb',
-  camera: '#c6b7fa', effect: '#a5cfba', float: '#b6c3ce',
+  camera: '#c6b7fa', effect: '#a5cfba', float: '#b6c3ce', particles: '#f0a8c0',
+  environment: '#9fd4dc',
 };
