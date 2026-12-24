@@ -54,7 +54,7 @@ export function graph_status() {
       n.type.startsWith('clone.') && !doc.edges.some((e) =>
         e.to.node === n.id && e.to.port === 'source') ? 'incomplete' : 'active',
     message: !reachable.has(n.id) ? 'Not connected to output' :
-      approximate.has(n.id) ? 'Fast GPU clone mode approximates PBR lighting' :
+      approximate.has(n.id) ? 'A Fast cloner draws this with simplified lighting' :
       'Connected to render output',
   })));
 }

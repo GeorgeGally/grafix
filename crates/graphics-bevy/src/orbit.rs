@@ -7,6 +7,7 @@ use bevy::{
     input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseScrollUnit},
     prelude::*,
 };
+use serde::Serialize;
 
 use crate::{
     commands::{FrameNodeRequest, GraphCamera, PlaybackClock, ResetCameraRequest},
@@ -40,7 +41,28 @@ impl Default for OrbitCamera {
     }
 }
 
+/// The orbit in the camera node's units (metres and degrees), so the editor
+/// can write the view it shows back into the graph's camera node.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+pub struct OrbitView {
+    pub target: [f32; 3],
+    pub distance: f32,
+    pub yaw: f32,
+    pub pitch: f32,
+}
+
 impl OrbitCamera {
+    /// The current view, yaw wrapped into the camera node's -180..180°.
+    pub fn view(&self) -> OrbitView {
+        let yaw = (self.yaw.to_degrees() + 180.0).rem_euclid(360.0) - 180.0;
+        OrbitView {
+            target: self.focus.to_array(),
+            distance: self.radius,
+            yaw,
+            pitch: self.pitch.to_degrees(),
+        }
+    }
+
     pub fn transform(&self) -> Transform {
         let rotation = Quat::from_euler(EulerRot::YXZ, self.yaw, -self.pitch, 0.0);
         let position = self.focus + rotation * Vec3::new(0.0, 0.0, self.radius);
@@ -161,6 +183,44 @@ fn orbit_camera(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn view_reads_back_as_the_same_shot() {
+        // The camera node's default settings, as orbit_camera applies them.
+        let settings = graph_core::OrbitSettings::default();
+        let orbit = OrbitCamera {
+            focus: Vec3::from_array(settings.target),
+            radius: settings.distance,
+            yaw: settings.yaw.to_radians(),
+            pitch: settings.pitch.to_radians(),
+            ..OrbitCamera::default()
+        };
+        let view = orbit.view();
+        assert_eq!(view.target, settings.target);
+        assert_eq!(view.distance, settings.distance);
+        assert!((view.yaw - settings.yaw).abs() < 1e-3);
+        assert!((view.pitch - settings.pitch).abs() < 1e-3);
+
+        // Dragged past a half turn, yaw wraps into range and still frames the
+        // same shot when written back.
+        let spun = OrbitCamera {
+            yaw: 200_f32.to_radians(),
+            ..orbit
+        };
+        let wrapped = spun.view();
+        assert!((wrapped.yaw - -160.0).abs() < 1e-3);
+        let rebuilt = OrbitCamera {
+            yaw: wrapped.yaw.to_radians(),
+            ..spun
+        };
+        assert!(
+            rebuilt
+                .transform()
+                .translation
+                .distance(spun.transform().translation)
+                < 1e-4
+        );
+    }
 
     #[test]
     fn shake_is_seeded_small_and_off_by_default() {

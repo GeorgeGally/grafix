@@ -30,6 +30,7 @@ use serde::Serialize;
 use crate::{
     commands::{EngineParams, GraphClones, GraphEvaluation, GraphParticles, PlaybackClock},
     instancing::{self, CloneEntity, InstancingRequest},
+    orbit::{OrbitCamera, OrbitView},
     particles,
     scene::ModelHandle,
 };
@@ -92,6 +93,8 @@ pub struct TelemetrySnapshot {
     pub renderer_inits: u32,
     pub params: Option<EngineParams>,
     pub playback: PlaybackClock,
+    /// What the editor's viewport camera shows now, after any orbiting.
+    pub editor_view: Option<OrbitView>,
     pub window: WindowInfo,
     pub render: Option<RenderCapabilities>,
 }
@@ -245,6 +248,7 @@ fn write_snapshot(
     entities: Query<()>,
     clones: Query<(), With<CloneEntity>>,
     cameras: Query<Has<NoIndirectDrawing>, With<Camera3d>>,
+    orbits: Query<&OrbitCamera>,
     windows: Query<&Window, With<PrimaryWindow>>,
     model: Option<Res<ModelHandle>>,
     asset_server: Res<AssetServer>,
@@ -302,6 +306,7 @@ fn write_snapshot(
         snap.model = model_state;
         snap.params = Some(*params);
         snap.playback = *playback;
+        snap.editor_view = orbits.iter().next().map(OrbitCamera::view);
         snap.errors = errors;
         if let Ok(window) = windows.single() {
             snap.window = WindowInfo {

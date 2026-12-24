@@ -54,6 +54,8 @@ export interface Telemetry {
   renderer_inits: number;
   params: Record<string, number> | null;
   playback: { seconds: number; playing: boolean; rate: number; duration: number };
+  /** What the editor's viewport camera shows now, in camera-node units. */
+  editor_view?: { target: [number, number, number]; distance: number; yaw: number; pitch: number } | null;
   window: { physical_width: number; physical_height: number; scale_factor: number };
   render: RenderCapabilities | null;
 }

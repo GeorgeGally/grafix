@@ -16,6 +16,8 @@
   import { autoWire, besidePosition, cardHeight, CARD_WIDTH, fitsCable, freeSpot, joinCable,
     type Box, type LooseCable } from './wiring';
   import { searchNodes } from './node-search';
+  import { perPixel, scrub, softRange, type ScrubOptions } from './number-scrub';
+  import { isToggle, optionLabel, paramLabel } from './labels';
   import { cableDrag } from './connection-drag.svelte';
   import {
     PROJECT_STORAGE_KEY,
@@ -41,6 +43,9 @@
   } = $props();
   const { screenToFlowPosition, setCenter, getZoom, fitView } = useSvelteFlow();
   let flowElement: HTMLDivElement | undefined;
+  let flowHeight = $state(0);
+  // A short graph pane keeps its room for cards, not the minimap.
+  const MINIMAP_ROOM = 360;
   const nodeTypes = { grafix: GraphNode };
 
   let initialized = $state(false);
@@ -569,25 +574,52 @@
       notice = 'Pasted a disconnected copy of the node.';
     }
   }
+  // Slider ranges are fixed while a node stays selected, so dragging the
+  // slider never moves its own end; they widen when a value is set past them.
+  let softRanges = new Map<string, [number, number]>();
+  $effect(() => { void selectedId; softRanges = new Map(); });
+  function soft(param: NodeSpec['params'][number]): [number, number] {
+    const value = Number(selected?.params[param.name] ?? param.default);
+    let range = softRanges.get(param.name);
+    if (!range || value < range[0] || value > range[1]) {
+      range = softRange(param, value);
+      softRanges.set(param.name, range);
+    }
+    return range;
+  }
+  /** Drag a setting's name or number sideways to change it. */
+  function scrubbing(param: NodeSpec['params'][number], step?: number): ScrubOptions {
+    return {
+      value: () => Number(selected?.params[param.name] ?? param.default),
+      perPixel: () => step ?? perPixel(soft(param), param.integer),
+      min: param.min, max: param.max, integer: param.integer,
+      onbegin: beginParamEdit,
+      onchange: (value) => paramValue(param.name, value),
+      onend: finishParamEdit,
+    };
+  }
   function resetParam(name: string) {
     if (!selectedSpec) return;
     const p = selectedSpec.params.find((candidate) => candidate.name === name);
     if (p) paramValue(name, clone(p.default));
   }
+  // Frames the whole patch, but never so far out that card text can't be read.
   function frameGraph() {
-    requestAnimationFrame(() => void fitView({ padding: 0.08, maxZoom: 1, duration: 200 }));
+    requestAnimationFrame(() => void fitView({ padding: 0.08, minZoom: 0.5, maxZoom: 1, duration: 200 }));
   }
-  // Lays cards out in dependency columns, each stacked by its real card
-  // height (declared inputs plus driven settings, see GraphNode) and ordered
-  // by where its inputs come from, so cables cross as little as possible.
+  // Lays cards out backwards from where cables end (the Output): each node's
+  // column is its longest cable path to the end, so a node sits just left of
+  // what it feeds. Columns stack by real card height (declared inputs plus
+  // driven settings, see GraphNode) and follow the order of what they feed,
+  // so cables cross as little as possible.
   function arrange(project: GraphDocument) {
     const depth = new Map(project.nodes.map((n) => [n.id, 0]));
     for (let step = 0; step < project.nodes.length; step++) {
       let changed = false;
       for (const e of project.edges) {
-        const d = Math.min(project.nodes.length - 1, (depth.get(e.from.node) ?? 0) + 1);
-        if (d > (depth.get(e.to.node) ?? 0)) {
-          depth.set(e.to.node, d);
+        const d = Math.min(project.nodes.length - 1, (depth.get(e.to.node) ?? 0) + 1);
+        if (d > (depth.get(e.from.node) ?? 0)) {
+          depth.set(e.from.node, d);
           changed = true;
         }
       }
@@ -598,13 +630,14 @@
       const column = depth.get(node.id) ?? 0;
       columns.set(column, [...(columns.get(column) ?? []), node]);
     }
+    const last = Math.max(0, ...columns.keys());
     const middle = new Map<string, number>();
     for (const column of [...columns.keys()].sort((a, b) => a - b)) {
       const nodes = columns.get(column)!;
       const order = new Map(nodes.map((node, index) => {
-        const sources = project.edges.filter((e) => e.to.node === node.id && middle.has(e.from.node))
-          .map((e) => middle.get(e.from.node)!);
-        return [node.id, sources.length ? sources.reduce((a, b) => a + b, 0) / sources.length : index * 1e-3];
+        const targets = project.edges.filter((e) => e.from.node === node.id && middle.has(e.to.node))
+          .map((e) => middle.get(e.to.node)!);
+        return [node.id, targets.length ? targets.reduce((a, b) => a + b, 0) / targets.length : 1e9 + index];
       }));
       nodes.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
       let top = 0;
@@ -612,7 +645,7 @@
         const spec = getSpec(node.type);
         const inputs = (spec?.inputs.length ?? 0) + drivenParams(project, node, spec).length;
         const height = 36 + Math.max(inputs, spec?.outputs.length ?? 0, 1) * 24 + 12;
-        node.ui = { x: column * 230, y: top };
+        node.ui = { x: (last - column) * 230, y: top };
         middle.set(node.id, top + height / 2);
         top += height + 24;
       }
@@ -832,6 +865,26 @@
       to: { node: cube.id, port: 'material' },
     });
     if (open(next)) notice = 'Material applied to ' + nodeName(cube);
+  }
+
+  // The viewport orbits its own camera; this writes that view into the
+  // Orbit Camera node, so the shot survives a reload, Play and export.
+  function useCurrentView() {
+    const view = telemetry?.editor_view;
+    if (!doc || !selected || !selectedSpec || selected.type !== 'camera.orbit' || !view) return;
+    const next = clone(doc);
+    const node = next.nodes.find((entry) => entry.id === selected.id);
+    if (!node) return;
+    const values: Record<string, number> = {
+      target_x: view.target[0], target_y: view.target[1], target_z: view.target[2],
+      distance: view.distance, yaw: view.yaw, pitch: view.pitch,
+    };
+    for (const [name, value] of Object.entries(values)) {
+      const param = selectedSpec.params.find((p) => p.name === name);
+      if (!param || drivers.has(name)) continue;
+      node.params[name] = Math.round(Math.max(param.min ?? -Infinity, Math.min(param.max ?? Infinity, value)) * 1000) / 1000;
+    }
+    if (open(next)) notice = 'Camera set to the current view.';
   }
 
   function resetTransform() {
@@ -1179,6 +1232,33 @@
     }
   }
 
+  /** Points the selected Imported GLB node at a model from the library. */
+  async function assignGlb(id: string) {
+    if (!selected || selected.type !== 'asset.glb' || !id) return;
+    try {
+      const bytes = await readGlb(id);
+      if (!bytes) throw new Error('This model is no longer stored in this browser. Import it again.');
+      engine.uploadGlb(id, bytes);
+      paramValue('asset_ref', id);
+      const name = assetLibrary.find((item) => item.id === id)?.name;
+      if (name && !selected.label) renameNode(name.replace(/\.glb$/i, ''));
+    } catch (cause) { error = String(cause instanceof Error ? cause.message : cause); }
+  }
+  /** Imports a .glb file straight into the selected Imported GLB node. */
+  async function importGlbInto(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      checkGlb(bytes);
+      const id = await glbHash(bytes);
+      await storeGlb(id, bytes, file.name);
+      assetLibrary = await listStoredGlb();
+      await assignGlb(id);
+    } catch (cause) { error = String(cause instanceof Error ? cause.message : cause); }
+  }
   async function importGlb(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -1369,6 +1449,7 @@
       onpointerdown={(event) => dragPane(event, 'palette')} onpointermove={movePane}
       onpointerup={endPane} onpointercancel={endPane}></button>
     <div class="flow" role="application" aria-label="Node graph canvas" bind:this={flowElement}
+      bind:clientHeight={flowHeight}
       class:cable-drag={!!cableDrag.current}
       style:--drag-color={cableDrag.current ? PORT_COLORS[cableDrag.current.type] : undefined}
       ondragover={dragOver} ondrop={drop}
@@ -1386,8 +1467,8 @@
           onnodedragstop={syncPositions}>
           <Background variant={BackgroundVariant.Dots} gap={22} size={1}/>
           <Controls/>
-          <MiniMap pannable zoomable width={148} height={96} bgColor="#12161c"
-            maskColor="rgb(8 10 13 / 0.6)" nodeColor="#3a4352" nodeBorderRadius={4}/>
+          {#if flowHeight >= MINIMAP_ROOM}<MiniMap pannable zoomable width={148} height={96} bgColor="#12161c"
+            maskColor="rgb(8 10 13 / 0.6)" nodeColor="#3a4352" nodeBorderRadius={4}/>{/if}
         </SvelteFlow>
       {:else}
         <p class="loading">Starting engine…</p>
@@ -1406,6 +1487,10 @@
         <p class="description">{selectedSpec.description}</p>
         <div class="node-actions">
           <button onclick={duplicate} title="Duplicate (⌘D)">Duplicate</button>
+          {#if selected.type === 'camera.orbit'}
+            <button onclick={useCurrentView} disabled={!telemetry?.editor_view}
+              title="Save the view the viewport shows into this camera">Use current view</button>
+          {/if}
           {#if selectedActive && hasTransform}
             <button onclick={() => engine.frameNode(selected.id)} title="Frame in viewport (F)">Frame in viewport</button>
           {/if}
@@ -1413,13 +1498,13 @@
         {#if selectedActive}
           <p class="active-note">Connected to render output</p>
           {#if selectedExecution?.state === 'partial'}
-            <p class="partial-note" role="status">{selectedExecution.message}. Native/built-in cloning uses full Bevy PBR.</p>
+            <p class="partial-note" role="status">{selectedExecution.message}. Set the cloner's Drawing to Full lighting for exact lighting.</p>
           {/if}
           {#if selected.type.startsWith('clone.')}
             {@const set = telemetry?.clone_sets?.find((entry) => entry.id === selected.id)}
             {#if set}
               <p class="runtime-value" data-testid="live-clone-count">
-                {set.count.toLocaleString()} instances · {set.mode}
+                {set.count.toLocaleString()} copies · {optionLabel('clone.cloner', 'mode', set.mode)}
               </p>
             {/if}
           {/if}
@@ -1451,12 +1536,12 @@
           {@const variant = selectedSpec.params.find((p) => p.name === selectedSpec.variant)}
           {#if variant}
             <div class="variant-picker">
-              <label for={selected.id + '-' + variant.name}>{humanize(variant.name)}</label>
+              <label for={selected.id + '-' + variant.name}>{paramLabel(selected.type, variant.name)}</label>
               <select id={selected.id + '-' + variant.name}
                 value={String(selected.params[variant.name] ?? variant.default)}
                 onchange={(event) => paramValue(variant.name, event.currentTarget.value)}>
                 {#each variant.options ?? [] as option}
-                  <option value={option}>{humanize(option)}</option>
+                  <option value={option}>{optionLabel(selected.type, variant.name, option)}</option>
                 {/each}
               </select>
             </div>
@@ -1471,8 +1556,11 @@
             <h4>{group.name}</h4>
             {#each group.params as param (param.name)}
               <div class="parameter">
-                <label for={selected.id + '-' + param.name}>
-                  {humanize(param.name)}
+                <label for={selected.id + '-' + param.name}
+                  class:scrubbable={param.kind === 'number' && !drivers.has(param.name)}
+                  use:scrub={param.kind === 'number' && !drivers.has(param.name) ? scrubbing(param)
+                    : { value: () => 0, perPixel: () => 0, onchange: () => {} }}>
+                  {paramLabel(selected.type, param.name)}
                   {#if param.unit}<span class="parameter-unit">{param.unit}</span>{/if}
                 </label>
                 {#if param.kind === 'number' && drivers.has(param.name)}
@@ -1491,7 +1579,7 @@
                 {:else if param.kind === 'number'}
                   <label class="exact-label" for={selected.id + '-' + param.name + '-exact'}>
                     <input id={selected.id + '-' + param.name + '-exact'} type="number"
-                      aria-label={'Exact ' + param.name}
+                      aria-label={'Exact ' + param.name} use:scrub={scrubbing(param)}
                       min={param.min} max={param.max} step="any"
                       value={Number(selected.params[param.name] ?? param.default)}
                       onfocus={beginParamEdit}
@@ -1514,7 +1602,7 @@
                     </button>
                   {/if}
                   <input id={selected.id + '-' + param.name} type="range"
-                    min={param.min} max={param.max}
+                    min={soft(param)[0]} max={soft(param)[1]}
                     step={param.integer ? 1 : param.name === 'intensity' ? 100 : 'any'}
                     value={Number(selected.params[param.name] ?? param.default)}
                     onpointerdown={beginParamEdit}
@@ -1537,7 +1625,7 @@
                       onchange={(event) => void importMedia(event, kind)}/>
                   </label>
                 {:else if param.kind === 'asset_ref'}
-                  <code class="asset-ref">{String(selected.params[param.name] || 'No GLB selected').slice(0, 24)}</code>
+                  <span></span>
                 {:else if param.kind === 'text'}
                   <textarea id={selected.id + '-' + param.name} class="property-text" rows="2"
                     maxlength="500" value={String(selected.params[param.name] ?? param.default)}
@@ -1551,6 +1639,13 @@
                     oninput={(event) => paramValue(param.name, colorValue(event.currentTarget.value))}
                     onchange={finishParamEdit}
                     onblur={finishParamEdit}/>
+                {:else if isToggle(param)}
+                  <button class="reset-property" aria-label={'Reset ' + param.name}
+                    onclick={() => resetParam(param.name)}>↺</button>
+                  <input id={selected.id + '-' + param.name}
+                    type="checkbox" class="property-check"
+                    checked={String(selected.params[param.name] ?? param.default) === 'on'}
+                    onchange={(event) => paramValue(param.name, event.currentTarget.checked ? 'on' : 'off')}/>
                 {:else}
                   <button class="reset-property" aria-label={'Reset ' + param.name}
                     onclick={() => resetParam(param.name)}>↺</button>
@@ -1558,7 +1653,7 @@
                     value={String(selected.params[param.name] ?? param.default)}
                     onchange={(event) => paramValue(param.name, event.currentTarget.value)}>
                     {#each param.options ?? [] as option}
-                      <option value={option}>{humanize(option)}</option>
+                      <option value={option}>{optionLabel(selected.type, param.name, option)}</option>
                     {/each}
                   </select>
                 {/if}
@@ -1567,10 +1662,22 @@
           </section>
         {/each}
         {#if selected.type === 'asset.glb'}
+          {@const current = String(selected.params.asset_ref || '')}
           <div class="material-target">
-            <strong>Imported model</strong>
-            <code>{String(selected.params.asset_ref || '').slice(0, 20) || 'No asset'}</code>
-            <small>The original GLB is stored in this browser's local asset library. Keep a backup of the source file.</small>
+            <label for="glb-model">Model</label>
+            <select id="glb-model" value={current}
+              onchange={(event) => void assignGlb(event.currentTarget.value)}>
+              <option value="" disabled>{assetLibrary.length ? 'Choose a model…' : 'No models imported yet'}</option>
+              {#each assetLibrary as item (item.id)}
+                <option value={item.id}>{item.name}</option>
+              {/each}
+            </select>
+            <label class="import-media">
+              Import GLB…
+              <input type="file" accept=".glb,model/gltf-binary" aria-label="Import a GLB into this node"
+                onchange={(event) => void importGlbInto(event)}/>
+            </label>
+            <small>Models are kept in this browser. Keep the original files.</small>
           </div>
         {/if}
         {#if selected.type.startsWith('effector.') && doc}
@@ -1626,6 +1733,7 @@
                       <label class="axis-control" for={selected.id + '-' + key}>
                         <span class:axis-x={axis === 'x'} class:axis-y={axis === 'y'} class:axis-z={axis === 'z'}>{axis.toUpperCase()}</span>
                         <input
+                          use:scrub={scrubbing(param, group === 'rotation' ? 0.5 : group === 'scale' ? 0.005 : 0.01)}
                           id={selected.id + '-' + key}
                           type="number"
                           min={param.min}
@@ -1839,7 +1947,6 @@
 .variant-picker label { color:#cad2df; }
 .variant-picker select { width:100%; padding:7px 8px; background:#161a20; color:var(--text); border:1px solid var(--line); border-radius:4px; font:inherit; }
 .material-target select { width:100%; padding:6px; background:#1c222c; color:var(--text); border:1px solid var(--line); border-radius:4px; }
-.material-target code { font:11px var(--mono); color:var(--muted); }
 .material-target small { color:var(--muted); }
 
 h4 { font-size:13px; }
@@ -1866,6 +1973,10 @@ h4 { font-size:13px; }
 .parameter-group h4 { margin:0 0 2px; }
 .parameter { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; align-items:center; column-gap:4px; row-gap:4px; margin-top:12px; }
 .parameter > label:first-child { color:#cad2df; }
+.parameter > label.scrubbable, .exact-label input, .axis-control input { cursor:ew-resize; }
+.parameter > label.scrubbable { user-select:none; touch-action:none; }
+.parameter > label.scrubbable:hover, :global(.scrubbing) { color:var(--accent); }
+.exact-label input:focus, .axis-control input:focus { cursor:text; }
 .parameter-unit { margin-left:4px; color:var(--muted); font-size:11px; }
 .exact-label input { width:72px; padding:3px 6px; background:#161a20; border:1px solid var(--line); border-radius:4px; color:var(--text); font:12px var(--mono); text-align:right; }
 .reset-property { padding:1px 6px; background:transparent; border-color:transparent; color:var(--muted); font-size:13px; }
@@ -1875,7 +1986,6 @@ h4 { font-size:13px; }
 .parameter select { padding:5px 6px; background:#161a20; color:var(--text); border:1px solid var(--line); border-radius:4px; }
 .property-check { justify-self:end; accent-color:var(--accent); cursor:pointer; }
 .property-color { height:28px; padding:2px; background:#161a20; border:1px solid var(--line); border-radius:4px; cursor:pointer; }
-.asset-ref { grid-column:1/-1; font:11px var(--mono); color:var(--muted); }
 .driven-value { font:12px var(--mono); font-variant-numeric:tabular-nums; color:#cfd8e0; text-align:right; min-width:56px; }
 .driver { grid-column:1/-1; display:flex; align-items:center; gap:8px; width:100%; padding:5px 8px; text-align:left; background:#161a20; border:1px solid var(--line); border-radius:4px; color:var(--text); }
 .driver i { width:8px; height:8px; border-radius:50%; background:#b6c3ce; }
