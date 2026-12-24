@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { slide } from 'svelte/transition';
   import {
     SvelteFlow, Controls, MiniMap, Background, BackgroundVariant, useSvelteFlow,
     type Node as FlowNode, type Edge as FlowEdge, type Connection,
@@ -92,6 +93,27 @@
     }
     return [...groups].map(([name, specs]) => ({ name, specs }));
   });
+  // Palette categories fold like an accordion. The first two start open;
+  // every choice is remembered. A search shows all matches, folded or not.
+  const FOLD_STORAGE_KEY = 'grafix:palette:open:v1';
+  let openGroups = $state<Record<string, boolean>>(readFolds());
+  function readFolds(): Record<string, boolean> {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FOLD_STORAGE_KEY) ?? '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch { return {}; }
+  }
+  const categories = $derived([...new Set(catalog.map((spec) => spec.category))]);
+  function groupOpen(name: string): boolean {
+    return openGroups[name] ?? categories.indexOf(name) < 2;
+  }
+  function toggleGroup(name: string) {
+    openGroups = { ...openGroups, [name]: !groupOpen(name) };
+    localStorage.setItem(FOLD_STORAGE_KEY, JSON.stringify(openGroups));
+  }
+  const searching = $derived(search.trim() !== '');
+  const foldMotion = typeof matchMedia === 'function' &&
+    matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 140;
   function humanize(name: string): string {
     const words = name.replaceAll('_', ' ');
     return words.charAt(0).toUpperCase() + words.slice(1);
@@ -956,18 +978,33 @@
       <input id="grafix-node-search" aria-label="Search nodes" placeholder="Search nodes"
         bind:value={search} disabled={!doc}/>
       {#each paletteGroups as group (group.name)}
+        {@const open = searching || groupOpen(group.name)}
+        {@const listId = 'palette-' + group.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}
         <section class="palette-group" aria-label={group.name}>
-          <h4>{group.name}</h4>
-          {#each group.specs as spec (spec.type_id)}
-            <button title={spec.description}
-              aria-label={'Add ' + spec.title}
-              draggable={!!doc}
-              ondragstart={(event) => dragStart(event, spec)}
-              onclick={() => add(spec)}
-              disabled={!doc}>
-              <i style:background={PORT_COLORS[spec.outputs[0]?.data_type] ?? '#6b7480'}></i>{spec.title}
-            </button>
-          {/each}
+          {#if searching}
+            <h4>{group.name}</h4>
+          {:else}
+            <h4>
+              <button class="group-toggle" aria-expanded={open} aria-controls={listId}
+                onclick={() => toggleGroup(group.name)}>
+                <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3.5 2 7 5 3.5 8"/></svg>{group.name}
+              </button>
+            </h4>
+          {/if}
+          {#if open}
+            <div class="group-nodes" id={listId} transition:slide={{ duration: foldMotion }}>
+              {#each group.specs as spec (spec.type_id)}
+                <button title={spec.description}
+                  aria-label={'Add ' + spec.title}
+                  draggable={!!doc}
+                  ondragstart={(event) => dragStart(event, spec)}
+                  onclick={() => add(spec)}
+                  disabled={!doc}>
+                  <i style:background={PORT_COLORS[spec.outputs[0]?.data_type] ?? '#6b7480'}></i>{spec.title}
+                </button>
+              {/each}
+            </div>
+          {/if}
         </section>
       {:else}
         <p class="empty">No nodes match.</p>
@@ -1303,10 +1340,17 @@
 
 .palette, .inspector { min-height:0; overflow-y:auto; padding:12px; }
 .palette > input { display:block; width:100%; margin-bottom:8px; padding:7px 9px; background:#161a20; border:1px solid var(--line); color:inherit; border-radius:var(--radius); }
-.palette-group { display:grid; gap:1px; margin-top:12px; }
-.palette-group h4, .asset-library h4 { margin:0 0 4px; padding:0 8px; font-size:12px; font-weight:600; color:var(--muted); }
-.palette-group button { display:flex; align-items:center; gap:8px; text-align:left; background:transparent; border:none; padding:5px 8px; cursor:grab; }
-.palette-group button:hover { background:#1d222b; }
+.palette-group { margin-top:4px; }
+.palette-group h4, .asset-library h4 { margin:0; padding:0 8px; font-size:12px; font-weight:600; color:var(--muted); }
+.palette-group h4:not(:has(button)) { padding:6px 8px 4px; }
+.palette-group .group-toggle { display:flex; align-items:center; gap:6px; width:calc(100% + 16px); margin:0 -8px; padding:6px 8px; font:inherit; color:inherit; background:transparent; border:none; cursor:pointer; border-radius:var(--radius); }
+.palette-group .group-toggle:hover { background:#1a1e25; color:var(--text); }
+.group-toggle svg { flex:none; width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; transition:transform 140ms ease; }
+.group-toggle[aria-expanded="true"] svg { transform:rotate(90deg); }
+.group-nodes { display:grid; gap:1px; padding-bottom:6px; }
+.palette-group .group-nodes button { display:flex; align-items:center; gap:8px; text-align:left; background:transparent; border:none; padding:5px 8px; cursor:grab; }
+.palette-group .group-nodes button:hover { background:#1d222b; }
+@media (prefers-reduced-motion: reduce) { .group-toggle svg { transition:none; } }
 .palette-group i { flex:none; width:8px; height:8px; border-radius:50%; }
 .empty { margin:8px; color:var(--muted); }
 .asset-library { margin-top:16px; padding-top:12px; border-top:1px solid var(--line); display:grid; gap:2px; }
