@@ -5,3 +5,4 @@ node_modules/
 /apps/editor/src/wasm-pkg/
 /apps/editor/public/assets/
 .DS_Store
+/apps/editor/test-results/

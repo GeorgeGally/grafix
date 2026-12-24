@@ -82,9 +82,9 @@ test('dragging a cloner into the graph exposes inactive status and activation', 
   })));
   await expect(page.locator('.svelte-flow__node')).toHaveCount(6);
   await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Sphere cloner');
-  await expect(page.getByText("Not connected to Output. Changes here won't affect the viewport.")).toBeVisible();
-  await page.getByRole('button', { name: 'Connect to Scene' }).click();
+  // A new cloner plugs straight into the Scene and copies the existing shape.
   await expect(page.getByText('Connected to render output')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect to Scene' })).toHaveCount(0);
   // The scene takes any number of cloners: the new one joins the first.
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
   const cloners = graph.edges.filter((e: any) => e.to.node === 'scene' && e.to.port === 'clones')
@@ -321,12 +321,12 @@ test('searching a layout adds a Cloner set to it, live through the scene', async
     await page.getByRole('textbox', { name: 'Search nodes' }).fill(query);
     await page.getByRole('button', { name: 'Add ' + title }).click();
     await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue(title);
-    await page.getByRole('button', { name: 'Connect to Scene' }).click();
     const graph = await page.evaluate(() => (window as any).__grafixGraph);
     const cloner = graph.nodes.findLast((n: any) => n.type === 'clone.cloner');
     expect(cloner.params.layout).toBe(layout);
     expect(graph.edges.some((e: any) => e.from.node === cloner.id &&
       e.to.node === 'scene' && e.to.port === 'clones')).toBe(true);
+    expect(graph.edges.some((e: any) => e.to.node === cloner.id && e.to.port === 'source')).toBe(true);
   }
 });
 
@@ -822,4 +822,134 @@ test('cables take the colour of their data and refused drops say why', async ({ 
   await expect(page.locator('.drop-tip')).toHaveText('Incompatible sockets: material → geometry');
   await expect(page.locator('.svelte-flow__handle.accepts')).toHaveCount(0);
   expect((await graphOf(page)).edges).toEqual(edgesBefore);
+});
+
+/** Drags a cable out of a socket and lets go over empty canvas. */
+async function dropLooseCable(page: Page, node: string, handle: string, to: { x: number; y: number }) {
+  const from = (await page.locator(`.svelte-flow__handle[data-nodeid="${node}"][data-handleid="${handle}"]`).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  await page.mouse.up();
+}
+
+test('a cable let go on empty canvas offers only nodes it fits and connects the one chosen', async ({ page }) => {
+  const flow = (await page.getByRole('application', { name: 'Node graph canvas' }).boundingBox())!;
+  const at = { x: flow.x + flow.width - 260, y: flow.y + flow.height - 60 };
+  await dropLooseCable(page, 'cube', 'geometry', at);
+  await expect(page.getByRole('dialog', { name: 'Quick add node' })).toBeVisible();
+  // Everything offered takes geometry in; a light (no geometry input) is not.
+  const offered = await page.locator('.command-options button span').allTextContents();
+  expect(offered.length).toBeGreaterThan(0);
+  await page.getByRole('textbox', { name: 'Quick add search' }).fill('light');
+  await expect(page.locator('.command-options button').first()).toBeVisible();
+  for (const title of await page.locator('.command-options button span').allTextContents()) {
+    expect(title).not.toMatch(/light/i);
+  }
+  await page.getByRole('textbox', { name: 'Quick add search' }).fill('twist');
+  await page.keyboard.press('Enter');
+  const graph = await graphOf(page);
+  const twist = graph.nodes.find((n: any) => n.type === 'deform.twist');
+  expect(graph.edges).toContainEqual({ from: { node: 'cube', port: 'geometry' },
+    to: { node: twist.id, port: 'source' } });
+  // The card's input side sits at the cable's end.
+  const box = (await cardBox(page, twist.id))!;
+  expect(Math.abs(box.x - at.x)).toBeLessThan(60);
+
+  // From an input: only nodes with a matching output, wired into that input.
+  await dropLooseCable(page, 'scene', 'light', { x: flow.x + 40, y: flow.y + flow.height - 40 });
+  await expect(page.getByRole('dialog', { name: 'Quick add node' })).toBeVisible();
+  for (const title of await page.locator('.command-options button span').allTextContents()) {
+    expect(title).toMatch(/light/i);
+  }
+  await expect(page.getByRole('textbox', { name: 'Quick add search' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const lit = await graphOf(page);
+  const light = lit.nodes.find((n: any) => n.type.startsWith('lighting.'));
+  expect(lit.edges).toContainEqual({ from: { node: light.id, port: 'light' },
+    to: { node: 'scene', port: 'light' } });
+});
+
+test('Escape closes the loose-cable menu without adding anything', async ({ page }) => {
+  const flow = (await page.getByRole('application', { name: 'Node graph canvas' }).boundingBox())!;
+  const before = (await graphOf(page)).nodes.length;
+  await dropLooseCable(page, 'cube', 'geometry', { x: flow.x + flow.width - 260, y: flow.y + flow.height - 60 });
+  await expect(page.getByRole('dialog', { name: 'Quick add node' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Quick add node' })).toHaveCount(0);
+  expect((await graphOf(page)).nodes.length).toBe(before);
+  // The next ordinary quick add is not filtered by the old cable.
+  await page.getByRole('button', { name: 'Add node' }).click();
+  await page.getByRole('textbox', { name: 'Quick add search' }).fill('light');
+  await expect(page.locator('.command-options button').first()).toContainText(/light/i);
+});
+
+test('the selected node\'s keys show as diamonds on the timeline: click seeks, drag retimes, Delete removes', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="cube"]').click();
+  await openTransform(page);
+  await page.getByRole('button', { name: 'Keyframe position_x' }).click();
+  await page.getByRole('button', { name: 'Keyframe position_y' }).click();
+  // Two parameters keyed at the same moment share one diamond.
+  const keys = page.getByRole('group', { name: 'Keys of the selected node' }).getByRole('button');
+  await expect(keys).toHaveCount(1);
+  await expect(keys.first()).toHaveAccessibleName('Key at 0.00 seconds');
+
+  // Drag a quarter of the way along a 12 s timeline: both keys move to ~3 s.
+  const strip = (await page.getByRole('group', { name: 'Keys of the selected node' }).boundingBox())!;
+  const diamond = (await keys.first().boundingBox())!;
+  await page.mouse.move(diamond.x + diamond.width / 2, diamond.y + diamond.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(strip.x + 8 + (strip.width - 16) * 0.25, diamond.y + diamond.height / 2, { steps: 8 });
+  await page.mouse.up();
+  let graph = await graphOf(page);
+  expect(graph.tracks).toHaveLength(2);
+  for (const track of graph.tracks) {
+    expect(track.keys).toHaveLength(1);
+    expect(track.keys[0].time).toBeGreaterThan(2.8);
+    expect(track.keys[0].time).toBeLessThan(3.2);
+  }
+  const time = graph.tracks[0].keys[0].time;
+
+  // Clicking a diamond moves the paused playhead to it.
+  await keys.first().click();
+  expect(await page.evaluate(() => (window as any).__grafixPlayback)).toMatchObject({ seconds: time, playing: false });
+
+  // The inspector's key chips jump there too, and remove with their own button.
+  await page.getByRole('button', { name: `Go to key position_x at ${time} seconds` }).click();
+  expect(await page.evaluate(() => (window as any).__grafixPlayback.seconds)).toBe(time);
+
+  // Delete removes every key at that moment, as one undoable step.
+  await keys.first().focus();
+  await page.keyboard.press('Delete');
+  graph = await graphOf(page);
+  expect(graph.tracks ?? []).toHaveLength(0);
+  await expect(keys).toHaveCount(0);
+  await page.getByTitle('Undo').click();
+  expect((await graphOf(page)).tracks).toHaveLength(2);
+  // Another node's keys are not shown.
+  await page.locator('.svelte-flow__node[data-id="camera"]').click();
+  await expect(keys).toHaveCount(0);
+});
+
+test('Backspace on a focused key removes the key but keeps the selected node', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="cube"]').click();
+  await openTransform(page);
+  await page.getByRole('button', { name: 'Keyframe position_x' }).click();
+  const before = await graphOf(page);
+  const keys = page.getByRole('group', { name: 'Keys of the selected node' }).getByRole('button');
+  await keys.first().focus();
+  await page.keyboard.press('Backspace');
+  const after = await graphOf(page);
+  expect(after.tracks ?? []).toHaveLength(0);
+  expect(after.nodes.map((n: any) => n.id)).toEqual(before.nodes.map((n: any) => n.id));
+  expect(after.edges ?? after.connections ?? []).toEqual(before.edges ?? before.connections ?? []);
+});
+
+test('a material\'s own settings come before the ways to attach it', async ({ page }) => {
+  await page.getByRole('button', { name: 'Add PBR Material' }).click();
+  const order = await page.locator('.inspector').evaluate((el) =>
+    [...el.querySelectorAll('.parameter-group, .material-target')]
+      .map((section) => section.classList.contains('material-target') ? 'attach' : 'settings'));
+  expect(order[0]).toBe('settings');
+  expect(order.at(-1)).toBe('attach');
 });

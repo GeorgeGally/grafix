@@ -13,7 +13,8 @@
   import { engine, type Example, type Telemetry } from './engine';
   import { exportPlayer, fetchBuildFile } from './export';
   import { readMedia, storeMedia } from './media';
-  import { autoWire, besidePosition, cardHeight, CARD_WIDTH, freeSpot, type Box } from './wiring';
+  import { autoWire, besidePosition, cardHeight, CARD_WIDTH, fitsCable, freeSpot, joinCable,
+    type Box, type LooseCable } from './wiring';
   import { searchNodes } from './node-search';
   import { cableDrag } from './connection-drag.svelte';
   import {
@@ -23,7 +24,7 @@
     type NodeExecutionStatus, type AnimationTrack, type PortSpec, PORT_COLORS,
   } from './graph-types';
 
-  let { ready = false, telemetry = null, suspended = false, lastMidi = null, onSpatialSelection, onGraphChange, onPlay, onExample }: {
+  let { ready = false, telemetry = null, suspended = false, lastMidi = null, onSpatialSelection, onSelect, onGraphChange, onPlay, onExample }: {
     ready?: boolean;
     /** Hidden behind Play: ignore keyboard shortcuts. */
     suspended?: boolean;
@@ -31,6 +32,8 @@
     /** The last MIDI control change received, for MIDI learn. */
     lastMidi?: { channel: number; controller: number } | null;
     onSpatialSelection?: (value: SpatialSelection | null) => void;
+    /** The selected node, so the timeline can show its keys. */
+    onSelect?: (id: string | null) => void;
     onGraphChange?: (value: GraphDocument) => void;
     onPlay?: () => void;
     /** An example loaded: the host restarts the timeline at its length. */
@@ -65,6 +68,8 @@
   // Where the pointer last was over the graph, so Tab adds under it.
   let graphPointer: { x: number; y: number } | null = null;
   let commandAt: { x: number; y: number } | undefined;
+  /** A cable let go over empty canvas: quick add offers only nodes it fits. */
+  let commandCable = $state<LooseCable | null>(null);
   let inspectorElement = $state<HTMLElement | undefined>(undefined);
   const TRANSFORM_OPEN_KEY = 'grafix:inspector:transform-open';
   let transformOpen = $state(localStorage.getItem(TRANSFORM_OPEN_KEY) === '1');
@@ -175,10 +180,12 @@
   }
 
   const commandResults = $derived.by((): Entry[] => {
-    const found = searchNodes(catalog, commandSearch)
+    const cable = commandCable;
+    const fits = (spec: NodeSpec) => !cable || fitsCable(spec, cable);
+    const found = searchNodes(catalog, commandSearch, Infinity).filter(fits)
       .map((spec) => ({ key: spec.type_id, spec, title: spec.title }));
     const query = commandSearch.trim().toLowerCase();
-    const variants = entries(commandSearch).filter((entry) => entry.preset);
+    const variants = entries(commandSearch).filter((entry) => entry.preset && fits(entry.spec));
     const exact = variants.filter((entry) => entry.title.toLowerCase() === query);
     return [...exact, ...found, ...variants.filter((entry) => !exact.includes(entry))].slice(0, 12);
   });
@@ -226,9 +233,47 @@
   // A newly selected node's inspector starts at its top, not wherever the
   // previous node's inspector was scrolled to.
   $effect(() => {
-    void selectedId;
-    untrack(() => { if (inspectorElement) inspectorElement.scrollTop = 0; });
+    const id = selectedId;
+    untrack(() => {
+      if (inspectorElement) inspectorElement.scrollTop = 0;
+      onSelect?.(id);
+    });
   });
+
+  // The timeline's key diamonds retime (`to`) or delete (`to: null`) every
+  // key the node has at `from`, as one undo step.
+  $effect(() => {
+    function onKeyEdit(event: Event) {
+      const detail = (event as CustomEvent<{ node: string; from: number; to: number | null }>).detail;
+      if (!doc || !detail) return;
+      const next = clone(doc);
+      const to = detail.to === null ? null : Math.round(Math.min(120, Math.max(0, detail.to)) * 100) / 100;
+      let changed = false;
+      for (const track of next.tracks ?? []) {
+        if (track.node !== detail.node) continue;
+        const moving = track.keys.filter((key) => Math.abs(key.time - detail.from) < 0.005);
+        if (!moving.length) continue;
+        changed = true;
+        track.keys = track.keys.filter((key) => !moving.includes(key) &&
+          (to === null || Math.abs(key.time - to) >= 0.005));
+        if (to !== null) track.keys.push({ ...moving[0], time: to });
+        track.keys.sort((a, b) => a.time - b.time);
+      }
+      if (!changed) return;
+      next.tracks = (next.tracks ?? []).filter((track) => track.keys.length > 0);
+      if (open(next)) {
+        notice = to === null ? 'Removed key at ' + detail.from.toFixed(2) + 's'
+          : 'Moved key to ' + to.toFixed(2) + 's';
+      }
+    }
+    window.addEventListener('grafix:key-edit', onKeyEdit);
+    return () => window.removeEventListener('grafix:key-edit', onKeyEdit);
+  });
+  /** Moves the playhead, paused, so the viewport shows that moment. */
+  function seek(time: number) {
+    const playback = telemetry?.playback;
+    engine.setPlayback(time, false, playback?.rate ?? 1, playback?.duration ?? 12);
+  }
 
   // Status notices are transient; errors stay until dismissed or replaced.
   $effect(() => {
@@ -423,14 +468,15 @@
   // placed beside what it connects to (or under the pointer), and never on
   // top of another card.
   function add(spec: NodeSpec, client?: { x: number; y: number },
-    preset: Record<string, GraphParamValue> = {}, title = spec.title) {
+    preset: Record<string, GraphParamValue> = {}, title = spec.title, cable: LooseCable | null = null) {
     if (!doc || !flowElement) return;
     const rect = flowElement.getBoundingClientRect();
     const point = client ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     const position = screenToFlowPosition(point);
     // Center the node under the pointer, rather than adding it offscreen
-    // at an arbitrary graph coordinate.
-    position.x -= CARD_WIDTH / 2;
+    // at an arbitrary graph coordinate. At the end of a loose cable, the
+    // card's socket side meets the cable instead.
+    position.x -= !cable ? CARD_WIDTH / 2 : cable.side === 'source' ? -12 : CARD_WIDTH + 12;
     position.y -= cardHeight(spec) / 2;
     const node: GraphRecord = {
       id: spec.type_id.replaceAll('.', '-') + '-' + crypto.randomUUID().slice(0, 8),
@@ -441,7 +487,9 @@
     const next = clone(doc);
     const boxes = cardBoxes(next);
     next.nodes.push(node);
-    const wire = autoWire(next, getSpec, node, selected ? clone(selected) : null);
+    const joined = cable ? joinCable(next, getSpec, node, cable) : null;
+    const wire = joined ? { ...joined, anchor: null }
+      : autoWire(next, getSpec, node, selected ? clone(selected) : null);
     if (!client && wire.anchor) {
       const box = boxes[doc.nodes.findIndex((n) => n.id === wire.anchor!.node.id)];
       if (box) node.ui = besidePosition(box, wire.anchor.side);
@@ -449,6 +497,7 @@
     node.ui = freeSpot(node.ui, { width: CARD_WIDTH, height: cardHeight(spec) }, boxes);
     const removed = new Set(wire.remove.map(edgeId));
     next.edges = [...next.edges.filter((e) => !removed.has(edgeId(e))), ...wire.add];
+    if (wire.add.some((e) => e.from.node === node.id)) giveClonerShape(next, node.id);
     if (open(next)) {
       selectedId = node.id;
       search = '';
@@ -456,8 +505,12 @@
         wire.add.find((e) => e.to.node === node.id)?.from.node;
       const partner = target && next.nodes.find((n) => n.id === target);
       notice = partner
-        ? 'Added ' + title + ', connected to ' + (partner.label ?? getSpec(partner.type)?.title ?? partner.type) + '.'
+        ? 'Added ' + title + ', connected to ' + nodeName(partner) + '.'
         : 'Added ' + title + ' — connect it to Output to make it live.';
+      // A float cable on a node without a float socket drives a setting.
+      if (joined?.drive && cable && client) {
+        picker = { x: client.x, y: client.y, source: cable.node, port: cable.port, target: node.id, query: '' };
+      }
       // Keep click-created nodes in view; native drop retains its location.
       if (!client) requestAnimationFrame(() => {
         void setCenter(node.ui.x + CARD_WIDTH / 2, node.ui.y + cardHeight(spec) / 2,
@@ -575,17 +628,24 @@
     }
   }
   /** Opens quick add; from the keyboard it adds under the graph pointer. */
-  function showCommand(fromKeyboard = false) {
+  function showCommand(fromKeyboard = false, cable: LooseCable | null = null,
+    at?: { x: number; y: number }) {
     if (!doc) return;
     commandSearch = '';
     commandIndex = 0;
-    commandAt = fromKeyboard && graphPointer ? graphPointer : undefined;
+    commandCable = cable;
+    commandAt = at ?? (fromKeyboard && graphPointer ? graphPointer : undefined);
     commandOpen = true;
     requestAnimationFrame(() => commandInput?.focus());
   }
-  function addFromCommand(entry: Entry) {
+  function closeCommand() {
     commandOpen = false;
-    add(entry.spec, commandAt, entry.preset, entry.title);
+    commandCable = null;
+  }
+  function addFromCommand(entry: Entry) {
+    const cable = commandCable;
+    closeCommand();
+    add(entry.spec, commandAt, entry.preset, entry.title, cable);
   }
   function commandKeydown(event: KeyboardEvent) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -672,6 +732,18 @@
       destinations.has(edge.to.node));
   });
 
+  /** A cloner with nothing to copy would draw nothing: give it a shape. */
+  function giveClonerShape(project: GraphDocument, id: string) {
+    const cloner = project.nodes.find((node) => node.id === id);
+    const geometry = project.nodes.find((node) => node.type.startsWith('geometry.'));
+    if (cloner?.type.startsWith('clone.') && geometry &&
+      !project.edges.some((edge) => edge.to.node === id && edge.to.port === 'source')) {
+      project.edges.push({
+        from: { node: geometry.id, port: 'geometry' },
+        to: { node: id, port: 'source' },
+      });
+    }
+  }
   function connectToOutput() {
     if (!doc || !selected || !quickLink) return;
     const destination = doc.nodes.find((node) => node.type === quickLink.target);
@@ -689,15 +761,7 @@
       from: { node: selected.id, port: quickLink.output },
       to: { node: destination.id, port: quickLink.input },
     });
-    // A cloner with nothing to copy would draw nothing: give it a shape.
-    const geometry = doc.nodes.find((node) => node.type.startsWith('geometry.'));
-    if (selected.type.startsWith('clone.') && geometry &&
-      !next.edges.some((edge) => edge.to.node === selected.id && edge.to.port === 'source')) {
-      next.edges.push({
-        from: { node: geometry.id, port: 'geometry' },
-        to: { node: selected.id, port: 'source' },
-      });
-    }
+    giveClonerShape(next, selected.id);
     if (open(next)) notice = nodeName(selected) + ' is connected to the ' + getSpec(quickLink.target)?.title + '.';
   }
 
@@ -915,16 +979,24 @@
   }
   // Dropping a modifier's cable anywhere on a card offers that node's
   // number parameters, so modulating needs no socket per parameter.
+  // A cable let go over empty canvas opens quick add, offering only nodes
+  // with a socket it fits; the chosen node lands there, already connected.
   const connectEnd: OnConnectEnd = (event, state) => {
+    const drag = cableDrag.current;
     cableDrag.current = null;
     explainRefusal(event, state);
     if (!doc || state.isValid || !state.fromNode || !state.fromHandle?.id) return;
-    const from = doc.nodes.find((n) => n.id === state.fromNode!.id);
-    const out = from && getSpec(from.type)?.outputs.find((p) => p.name === state.fromHandle!.id);
-    if (!from || out?.data_type !== 'float') return;
     const point = 'changedTouches' in event ? event.changedTouches[0] : event;
     const card = document.elementFromPoint(point.clientX, point.clientY)
       ?.closest('.svelte-flow__node');
+    if (!card && !state.toHandle && drag) {
+      showCommand(false, { node: drag.node, port: state.fromHandle.id, side: drag.side, type: drag.type },
+        { x: point.clientX, y: point.clientY });
+      return;
+    }
+    const from = doc.nodes.find((n) => n.id === state.fromNode!.id);
+    const out = from && getSpec(from.type)?.outputs.find((p) => p.name === state.fromHandle!.id);
+    if (!from || out?.data_type !== 'float') return;
     const target = card?.getAttribute('data-id');
     if (!target || target === from.id) return;
     picker = { x: point.clientX, y: point.clientY, source: from.id, port: out.name, target, query: '' };
@@ -956,7 +1028,12 @@
     track.keys = track.keys.filter((key) => Math.abs(key.time - time) >= 0.005);
     track.keys.push({ time, value });
     track.keys.sort((a, b) => a.time - b.time);
-    if (open(next)) notice = 'Keyframed ' + name + ' at ' + time.toFixed(2) + 's';
+    if (open(next)) {
+      notice = 'Keyframed ' + name + ' at ' + time.toFixed(2) + 's';
+      // Setting a key holds the playhead there, so the next edit lands on
+      // the same moment instead of wherever playback has moved on to.
+      if (telemetry?.playback?.playing) seek(time);
+    }
   }
   function deleteTrack(name: string) {
     if (!doc || !selected) return;
@@ -1158,7 +1235,7 @@
   function keydown(event: KeyboardEvent) {
     if (suspended) return;
     if (event.key === 'Escape' && commandOpen) {
-      event.preventDefault(); commandOpen = false; return;
+      event.preventDefault(); closeCommand(); return;
     }
     const typing = event.target instanceof HTMLInputElement ||
       event.target instanceof HTMLTextAreaElement ||
@@ -1370,37 +1447,6 @@
         {#if quickLink && !quickLinkActive}
           <button class="make-visible" onclick={connectToOutput}>{quickLink.label}</button>
         {/if}
-        {#if selected.type === 'asset.glb'}
-          <div class="material-target">
-            <strong>Imported model</strong>
-            <code>{String(selected.params.asset_ref || '').slice(0, 20) || 'No asset'}</code>
-            <small>The original GLB is stored in this browser's local asset library. Keep a backup of the source file.</small>
-          </div>
-        {/if}
-        {#if selected.type.startsWith('effector.') && doc}
-          <div class="material-target">
-            <label for="effector-target">Assign effector to</label>
-            <select id="effector-target" bind:value={effectorTarget}>
-              <option value="">Choose cloner…</option>
-              {#each doc.nodes.filter((n) => n.type.startsWith('clone.')) as cloner (cloner.id)}
-                <option value={cloner.id}>{nodeName(cloner)}</option>
-              {/each}
-            </select>
-            <button onclick={attachEffector} disabled={!effectorTarget}>Apply effector</button>
-          </div>
-        {/if}
-        {#if selected.type === 'material.pbr' && doc}
-          <div class="material-target">
-            <label for="material-target">Assign material to</label>
-            <select id="material-target" bind:value={materialTarget}>
-              <option value="">Choose geometry…</option>
-              {#each doc.nodes.filter((n) => n.type.startsWith('geometry.')) as cube (cube.id)}
-                <option value={cube.id}>{nodeName(cube)}</option>
-              {/each}
-            </select>
-            <button onclick={attachMaterial} disabled={!materialTarget}>Apply material</button>
-          </div>
-        {/if}
         {#if selectedSpec.variant}
           {@const variant = selectedSpec.params.find((p) => p.name === selectedSpec.variant)}
           {#if variant}
@@ -1520,6 +1566,37 @@
             {/each}
           </section>
         {/each}
+        {#if selected.type === 'asset.glb'}
+          <div class="material-target">
+            <strong>Imported model</strong>
+            <code>{String(selected.params.asset_ref || '').slice(0, 20) || 'No asset'}</code>
+            <small>The original GLB is stored in this browser's local asset library. Keep a backup of the source file.</small>
+          </div>
+        {/if}
+        {#if selected.type.startsWith('effector.') && doc}
+          <div class="material-target">
+            <label for="effector-target">Assign effector to</label>
+            <select id="effector-target" bind:value={effectorTarget}>
+              <option value="">Choose cloner…</option>
+              {#each doc.nodes.filter((n) => n.type.startsWith('clone.')) as cloner (cloner.id)}
+                <option value={cloner.id}>{nodeName(cloner)}</option>
+              {/each}
+            </select>
+            <button onclick={attachEffector} disabled={!effectorTarget}>Apply effector</button>
+          </div>
+        {/if}
+        {#if selected.type === 'material.pbr' && doc}
+          <div class="material-target">
+            <label for="material-target">Assign material to</label>
+            <select id="material-target" bind:value={materialTarget}>
+              <option value="">Choose geometry…</option>
+              {#each doc.nodes.filter((n) => n.type.startsWith('geometry.')) as cube (cube.id)}
+                <option value={cube.id}>{nodeName(cube)}</option>
+              {/each}
+            </select>
+            <button onclick={attachMaterial} disabled={!materialTarget}>Apply material</button>
+          </div>
+        {/if}
         {#if hasTransform}
           <details class="transform-controls" open={transformOpen}
             ontoggle={(event) => rememberTransformOpen(event.currentTarget.open)}>
@@ -1597,11 +1674,16 @@
                   onclick={() => deleteTrack(track.parameter)}>×</button>
                 <div class="animation-keys">
                   {#each track.keys as key (key.time)}
-                    <button title={'Remove key ' + key.time.toFixed(2) + 's'}
-                      aria-label={'Remove key ' + track.parameter + ' at ' + key.time + ' seconds'}
-                      onclick={() => removeKeyframe(track.parameter, key.time)}>
-                      {key.time.toFixed(2)}s · {key.value.toFixed(2)} ×
-                    </button>
+                    <span class="animation-key">
+                      <button class="key-time" title={'Go to ' + key.time.toFixed(2) + 's'}
+                        aria-label={'Go to key ' + track.parameter + ' at ' + key.time + ' seconds'}
+                        onclick={() => seek(key.time)}>
+                        {key.time.toFixed(2)}s · {key.value.toFixed(2)}
+                      </button>
+                      <button class="key-remove" title="Remove key"
+                        aria-label={'Remove key ' + track.parameter + ' at ' + key.time + ' seconds'}
+                        onclick={() => removeKeyframe(track.parameter, key.time)}>×</button>
+                    </span>
                   {/each}
                 </div>
               </div>
@@ -1818,7 +1900,10 @@ h4 { font-size:13px; }
 .animation-track strong { font-weight:500; }
 .animation-track select { background:#161a20; color:var(--text); border:1px solid var(--line); border-radius:4px; }
 .animation-keys { flex-basis:100%; display:flex; flex-wrap:wrap; gap:4px; }
-.animation-keys button { padding:2px 6px; color:#d6c5a3; background:#2a251f; border:1px solid #4d4234; border-radius:4px; font:11px var(--mono); }
+.animation-key { display:inline-flex; border:1px solid #4d4234; border-radius:4px; background:#2a251f; overflow:hidden; }
+.animation-key button { padding:2px 6px; color:#d6c5a3; background:transparent; border:0; border-radius:0; font:11px var(--mono); }
+.animation-key .key-remove { padding:2px 5px; border-left:1px solid #4d4234; color:#a8977a; }
+.animation-key button:hover { background:#352e25; color:#efe0c2; }
 .actions { margin-top:24px; }
 .danger { color:#ff998d; }
 .graph-error { margin-top:16px; padding:9px; background:#361f22; color:#ffaaa0; border-radius:var(--radius); overflow-wrap:anywhere; }
