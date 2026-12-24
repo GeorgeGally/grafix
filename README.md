@@ -61,6 +61,8 @@ palette/inspector panes. Press **Tab** or **Cmd/Ctrl+K** to quick-add a node;
 use **Cmd/Ctrl+D** to duplicate, **Cmd/Ctrl+C/V** to copy/paste in the graph,
 and **Arrange** to lay out connections. Rename a node in its inspector,
 filter properties, edit precise numeric values and reset individual settings.
+Palette categories fold accordion-style; open state is remembered between
+visits, and search still finds nodes in folded categories.
 
 One **Geometry** node makes every primitive: pick its **Shape** (cube,
 sphere, cylinder, cone, plane, torus or text) in the inspector, which then

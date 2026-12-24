@@ -7,6 +7,41 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (msg) => { if (msg.type() === 'error') console.log('CONSOLE ERROR:', msg.text()); });
   await page.goto('/tests/graph.html');
   await expect(page.locator('.svelte-flow__node')).toHaveCount(5);
+  // Most tests add nodes from any category; open every folded one (remembered).
+  const folded = page.locator('.group-toggle[aria-expanded="false"]');
+  while (await folded.count()) await folded.first().click();
+});
+
+test('palette categories fold like an accordion, remember their state and still search', async ({ page }) => {
+  await page.evaluate(() => localStorage.removeItem('grafix:palette:open:v1'));
+  await page.reload();
+  const toggles = page.locator('.group-toggle');
+  const expanded = await toggles.evaluateAll((all) => all.map((t) => t.getAttribute('aria-expanded')));
+  // The first two categories start open, the rest folded.
+  expect(expanded.slice(0, 2)).toEqual(['true', 'true']);
+  expect(expanded.length).toBeGreaterThan(2);
+  expect(expanded.slice(2).every((value) => value === 'false')).toBe(true);
+  const addMaterial = page.getByRole('button', { name: 'Add PBR Material' });
+  await expect(addMaterial).toHaveCount(0);
+  // Keyboard: Enter opens a category, Space folds it again.
+  const materials = page.getByRole('button', { name: 'Materials', exact: true });
+  await materials.focus();
+  await page.keyboard.press('Enter');
+  await expect(materials).toHaveAttribute('aria-expanded', 'true');
+  await expect(addMaterial).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(materials).toHaveAttribute('aria-expanded', 'false');
+  await expect(addMaterial).toHaveCount(0);
+  // Folding is remembered across reloads.
+  await toggles.first().click();
+  await page.reload();
+  await expect(page.locator('.group-toggle').first()).toHaveAttribute('aria-expanded', 'false');
+  // Search finds nodes inside folded categories, and clearing it folds them again.
+  const search = page.getByRole('textbox', { name: 'Search nodes' });
+  await search.fill('pbr');
+  await expect(addMaterial).toBeVisible();
+  await search.fill('');
+  await expect(addMaterial).toHaveCount(0);
 });
 
 test('clicking a palette node visibly adds and selects it', async ({ page }) => {
