@@ -47,7 +47,9 @@ editor and renderer.
 5. Incremental runner: evaluate only the downstream set of an edit, keep
    stable entities, report errors against the node that caused them.
 6. GPU particle subsystem and particle rendering.
-7. Timeline, audio modulation, export and production presets.
+7. Timeline, audio modulation and production presets.
+
+In-editor Play and standalone web export are delivered; see the README.
 
 ## Acceptance criteria
 - A parameter edit changes the correct live output without engine restart.

@@ -61,7 +61,7 @@ WebGPU visual regression CI.
 - **Import GLB** accepts local self-contained binary glTF files (50 MB maximum),
   stores them in IndexedDB, and assigns a content-addressed resource to the new
   `Imported GLB` node. The **Assets** palette can reuse previously imported models.
-  JSON projects do not bundle their original GLB bytes; keep the source files.
+  Saved JSON projects do not bundle their original GLB bytes (keep the source files); [Export](#play-and-export) does.
 - Click a graph-owned viewport object to select it, then **F** to frame it.
   Overlay **Move / Rotate / Scale** supports axis dragging and snapping (W/E/R).
 - **Twist Deformer** modifies procedural mesh vertices; **Random Effector**
@@ -74,7 +74,7 @@ WebGPU visual regression CI.
 
 **Still pending:** real macOS Chrome/WebGPU visual acceptance, true 3D
 mesh-anchored gizmos, multiple independent cloners, GPU-only group transforms,
-broader general modulation, curved keyframe interpolation and portable asset bundles.
+broader general modulation and curved keyframe interpolation.
 
 ## Play and export
 
