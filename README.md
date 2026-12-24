@@ -76,6 +76,28 @@ WebGPU visual regression CI.
 mesh-anchored gizmos, multiple independent cloners, GPU-only group transforms,
 broader general modulation, curved keyframe interpolation and portable asset bundles.
 
+## Play and export
+
+**Play** (toolbar, or `P`) shows the scene alone, full screen and still live:
+drag to orbit, scroll to zoom. `Esc` returns to the editor.
+
+**Export** downloads `<project>.zip`: a folder holding a standalone web
+player (`index.html`), the engine, `project.grafix.json` and every asset the
+project uses (imported GLBs included). It plays without the editor from any
+static host:
+
+```sh
+unzip my-project.zip && cd my-project && python3 -m http.server 8000
+# open http://localhost:8000/
+```
+
+Browsers load WebAssembly only over http(s), so opening `index.html` from
+disk does not work. The player renders with WebGPU and has no fallback: it
+needs a current desktop Chrome or Edge (113+), or another browser with WebGPU
+enabled, and says so when it is missing. Export uses the production build
+(`scripts/build-web.sh` then `scripts/serve.sh`); the dev server has no player
+bundle to pack.
+
 ## Build and run
 
 ```sh

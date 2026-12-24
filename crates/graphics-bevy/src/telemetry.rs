@@ -231,7 +231,7 @@ fn write_snapshot(
 ) {
     let delta = time.delta_secs();
     let model_state = match model {
-        None => "pending".to_string(),
+        None => "unused".to_string(),
         Some(handle) => match asset_server.load_state(&handle.0) {
             LoadState::Failed(err) => format!("failed: {err}"),
             _ if asset_server.is_loaded_with_dependencies(&handle.0) => "ready".into(),

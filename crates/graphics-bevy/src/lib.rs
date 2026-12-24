@@ -33,6 +33,8 @@ pub struct EngineConfig {
     pub asset_root: String,
     /// Initial window size for native runs.
     pub window_size: Option<(u32, u32)>,
+    /// Start with the fixed demo scene instead of waiting for a graph.
+    pub demo_scene: bool,
 }
 
 /// Builds the app without running it. The caller keeps the command queue and
@@ -62,6 +64,7 @@ pub fn build_app(config: &EngineConfig) -> (App, CommandQueue, EngineTelemetry) 
             })
         }),
     );
+    app.insert_resource(scene::DemoScene(config.demo_scene));
     app.insert_resource(ClearColor(Color::srgb(0.015, 0.017, 0.022)))
         .add_plugins(
             DefaultPlugins

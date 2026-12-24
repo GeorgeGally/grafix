@@ -30,9 +30,16 @@ pub const DEMO_MODEL: &str = "demo/BoomBox.glb";
 #[derive(Component)]
 pub struct ModelRoot;
 
-/// Strong handle to the model scene so telemetry can report its load state.
+/// Strong handle to the bundled model so telemetry can report its load
+/// state. Loaded only when something uses it, so a project without the demo
+/// model never fetches it.
 #[derive(Resource)]
 pub struct ModelHandle(pub Handle<WorldAsset>);
+
+/// Whether the engine starts with the fixed Gate A demo scene (native host)
+/// or empty, waiting for a graph (browser editor and exported players).
+#[derive(Resource, Clone, Copy, Debug, Default)]
+pub struct DemoScene(pub bool);
 
 #[derive(Component)]
 struct KeyLight;
@@ -96,6 +103,7 @@ impl Plugin for ScenePlugin {
 
 fn setup(
     mut commands: Commands,
+    demo: Res<DemoScene>,
     asset_server: Res<AssetServer>,
     params: Res<EngineParams>,
     field: Res<ComputeFieldImage>,
@@ -152,15 +160,17 @@ fn setup(
         ));
     }
 
-    let model = asset_server.load(GltfAssetLabel::Scene(0).from_asset(DEMO_MODEL));
-    commands.insert_resource(ModelHandle(model.clone()));
-    commands.spawn((
-        ModelRoot,
-        Visibility::Visible,
-        WorldAssetRoot(model),
-        // BoomBox is authored ~2 cm across.
-        Transform::from_xyz(0.0, 1.0, 0.0).with_scale(Vec3::splat(100.0)),
-    ));
+    if demo.0 {
+        let model = asset_server.load(GltfAssetLabel::Scene(0).from_asset(DEMO_MODEL));
+        commands.insert_resource(ModelHandle(model.clone()));
+        commands.spawn((
+            ModelRoot,
+            Visibility::Visible,
+            WorldAssetRoot(model),
+            // BoomBox is authored ~2 cm across.
+            Transform::from_xyz(0.0, 1.0, 0.0).with_scale(Vec3::splat(100.0)),
+        ));
+    }
 
     commands.spawn((
         DemoFloor,
@@ -462,7 +472,7 @@ fn twist_point(point: Vec3, twist: TwistDesc, length: f32) -> (Vec3, Quat) {
 fn sync_graph_scene(
     mut commands: Commands,
     desired: Res<GraphSceneState>,
-    model_asset: Res<ModelHandle>,
+    model_asset: Option<Res<ModelHandle>>,
     asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -491,6 +501,7 @@ fn sync_graph_scene(
     if !desired.active {
         return;
     }
+    let mut demo_model = model_asset.map(|handle| handle.0.clone());
     let mut seen_objects = HashSet::new();
     let mut existing_objects = HashMap::new();
     for (entity, object, _, _, material, mesh) in &mut objects {
@@ -593,10 +604,19 @@ fn sync_graph_scene(
                 ));
             }
             SceneKind::Model => {
-                let handle = item.asset_path.as_ref().map_or_else(
-                    || model_asset.0.clone(),
-                    |path| asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned())),
-                );
+                let handle = match &item.asset_path {
+                    Some(path) => {
+                        asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned()))
+                    }
+                    None => demo_model
+                        .get_or_insert_with(|| {
+                            let handle = asset_server
+                                .load(GltfAssetLabel::Scene(0).from_asset(DEMO_MODEL));
+                            commands.insert_resource(ModelHandle(handle.clone()));
+                            handle
+                        })
+                        .clone(),
+                };
                 commands.spawn((identity, WorldAssetRoot(handle), transform, visibility));
             }
         }

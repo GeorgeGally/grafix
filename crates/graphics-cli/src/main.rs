@@ -11,6 +11,7 @@ fn main() {
         canvas: None,
         asset_root,
         window_size: Some((1280, 720)),
+        demo_scene: true,
     });
 
     let args: Vec<String> = std::env::args().skip(1).collect();
