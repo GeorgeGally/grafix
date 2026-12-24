@@ -62,8 +62,8 @@ palette/inspector panes. Press **Tab** or **Cmd/Ctrl+K** to quick-add a node
 and Tab adds the node under the pointer); use **Cmd/Ctrl+D** to duplicate,
 **Cmd/Ctrl+C/V** to copy/paste in the graph, and **Arrange** to lay the graph
 out backwards from the Output, each node just left of what it feeds, at a zoom
-where card text stays readable (the minimap hides when the graph pane is short). A new node is wired in where it fits without replacing any
-cable: into a free input of the selected node, after the selected node, or
+where card text stays readable (the minimap hides when the graph pane is short). A new node is wired in where it fits without
+replacing any cable: into a free input of the selected node, after the selected node, or
 into the Scene or Output, and it is placed beside that node, clear of other
 cards. Cables are coloured by the data they carry; while one is dragged, the
 sockets that accept it light up, and a refused drop says why. Let a cable go
@@ -76,8 +76,8 @@ range (a Cloner's count slider, for one, stops near a few thousand); typing or
 dragging still reaches the full limits. On/off settings are checkboxes, and
 the Cloner's **Drawing** setting reads Fast, Full lighting or One by one.
 **Use current view** on an **Orbit Camera** saves the shot framed in the
-viewport into the camera, as one undo step. The inspector opens at the top of the selected node with
-its own settings first; ways to attach it to other nodes and Transform come
+viewport into the camera, as one undo step. The inspector opens at the top of the selected node
+with its own settings first; ways to attach it to other nodes and Transform come
 after, and Transform folds away.
 Palette categories fold accordion-style; open state is remembered between
 visits, and search still finds nodes in folded categories.
