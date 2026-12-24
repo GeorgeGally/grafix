@@ -610,8 +610,8 @@ fn sync_graph_scene(
                     }
                     None => demo_model
                         .get_or_insert_with(|| {
-                            let handle = asset_server
-                                .load(GltfAssetLabel::Scene(0).from_asset(DEMO_MODEL));
+                            let handle =
+                                asset_server.load(GltfAssetLabel::Scene(0).from_asset(DEMO_MODEL));
                             commands.insert_resource(ModelHandle(handle.clone()));
                             handle
                         })
