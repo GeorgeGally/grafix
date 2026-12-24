@@ -90,6 +90,7 @@
     const grouped = new Map<string, NodeSpec['params']>();
     for (const param of selectedSpec.params) {
       if (/^(position|rotation|scale)_[xyz]$/.test(param.name)) continue;
+      if (param.name === selectedSpec.variant) continue;
       if (selected && !applies(param, selected, selectedSpec)) continue;
       if (propertySearch && !(param.name + ' ' + param.group)
         .toLowerCase().includes(propertySearch.trim().toLowerCase())) continue;
@@ -163,7 +164,7 @@
     })) as { x: number; y: number; z: number };
     onSpatialSelection?.({
       id: selected.id,
-      title: selectedSpec.title,
+      title: nodeName(selected),
       active: selectedActive,
       position,
     });
@@ -1255,6 +1256,21 @@
             <button onclick={attachMaterial} disabled={!materialTarget}>Apply material</button>
           </div>
         {/if}
+        {#if selectedSpec.variant}
+          {@const variant = selectedSpec.params.find((p) => p.name === selectedSpec.variant)}
+          {#if variant}
+            <div class="variant-picker">
+              <label for={selected.id + '-' + variant.name}>{humanize(variant.name)}</label>
+              <select id={selected.id + '-' + variant.name}
+                value={String(selected.params[variant.name] ?? variant.default)}
+                onchange={(event) => paramValue(variant.name, event.currentTarget.value)}>
+                {#each variant.options ?? [] as option}
+                  <option value={option}>{humanize(option)}</option>
+                {/each}
+              </select>
+            </div>
+          {/if}
+        {/if}
         {#if hasTransform}
           <div class="transform-controls">
             <div class="transform-heading">
@@ -1567,6 +1583,9 @@
 .inactive-note { padding:10px; background:#25211b; border-radius:var(--radius); color:#efcca0; line-height:1.45; }
 .make-visible { width:100%; margin:12px 0 0; padding:8px; white-space:normal; }
 .material-target { display:grid; gap:8px; margin-top:12px; padding:10px; background:#161a20; border-radius:var(--radius); }
+.variant-picker { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:12px; margin-top:16px; }
+.variant-picker label { color:#cad2df; }
+.variant-picker select { width:100%; padding:7px 8px; background:#161a20; color:var(--text); border:1px solid var(--line); border-radius:4px; font:inherit; }
 .material-target select { width:100%; padding:6px; background:#1c222c; color:var(--text); border:1px solid var(--line); border-radius:4px; }
 .material-target code { font:11px var(--mono); color:var(--muted); }
 .material-target small { color:var(--muted); }

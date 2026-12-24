@@ -38,7 +38,7 @@ Choose a project from **Examples** in the graph toolbar; each plays from 0 s.
 ## First multi-object composition (Gate C0/C1)
 
 Run the editor, choose **Examples → Two materials** in the graph toolbar, and select the red
-and blue Cube or PBR Material nodes. Changes to transform, base colour,
+and blue Cube (Geometry) or PBR Material nodes. Changes to transform, base colour,
 metallic, roughness and visibility are graph-owned, independent and persistent.
 The bundled [two-material-cubes preset](assets/presets/two-material-cubes.grafix.json)
 is also importable with **Open**. Multiple directional lights can be connected
@@ -46,7 +46,7 @@ to the Scene.light input. Disconnected objects and lights are removed.
 
 **R0 authoring trust:** Creative controls now live in the graph only; open
 **Debug** for read-only telemetry and a benchmark that restores the graph.
-PBR materials connected to the Cube source of Fibonacci Cloner now affect
+PBR materials connected to a cloner's source shape now affect
 clones in native and custom GPU modes (the fast custom shader uses approximate,
 not full, PBR lighting). Per-node evaluation badges explain disconnected or
 partially supported paths. See [R0 implementation and visual checklist](docs/decisions/r0-graph-owns-scene.md).
@@ -62,11 +62,13 @@ use **Cmd/Ctrl+D** to duplicate, **Cmd/Ctrl+C/V** to copy/paste in the graph,
 and **Arrange** to lay out connections. Rename a node in its inspector,
 filter properties, edit precise numeric values and reset individual settings.
 
-Executable geometry nodes include **Cube** (dimensions), **Sphere**
-(radius, segments and rings), **Cylinder** (radius and height),
-**Plane** (width and depth), and **Torus** (inner/outer radius).
-Their materials and transforms remain independent. **Grid** and **Radial
-Cloners** use deterministic distributions and can instance these shapes.
+One **Geometry** node makes every primitive: pick its **Shape** (cube,
+sphere, cylinder, cone, plane, torus or text) in the inspector, which then
+shows that shape's own settings. Changing the shape keeps the node's cables
+and the settings shapes share. One **Cloner** does the same for layouts
+(sphere, grid, ring, spiral). Searching the palette for a shape or layout,
+such as "torus", adds a node already set to it. Projects saved with the
+older separate Cube, Sphere or Grid Cloner nodes open unchanged.
 The **Scene** inspector now owns the demo grid and ambient light controls.
 The **LFO** and the other modifiers can drive any number setting (see
 [Live visuals](#live-visuals)).
