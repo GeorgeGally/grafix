@@ -85,9 +85,6 @@ pub struct NodeSpec {
     pub inputs: Vec<PortSpec>,
     pub outputs: Vec<PortSpec>,
     pub params: Vec<ParamSpec>,
-    /// Still validated for saved projects, but not offered in the palette.
-    #[serde(skip_serializing_if = "is_false")]
-    pub hidden: bool,
 }
 
 impl NodeSpec {
@@ -133,7 +130,6 @@ fn node(
         inputs: vec![],
         outputs: vec![],
         params: vec![],
-        hidden: false,
     }
 }
 
@@ -174,12 +170,16 @@ impl NodeSpec {
             ["scale_x", "scale_y", "scale_z"],
         ];
         let mut params = Vec::new();
-        for (row, (values, (low, high))) in NAMES.iter().zip(
-            [position, rotation, scale]
-                .into_iter()
-                .zip([(-100.0, 100.0), (-360.0, 360.0), (0.001, 1000.0)]),
-        ) {
-            for (name, value) in row.iter().zip(values) {
+        for (row, (values, (low, high))) in
+            NAMES
+                .iter()
+                .zip([position, rotation, scale].into_iter().zip([
+                    (-100.0, 100.0),
+                    (-360.0, 360.0),
+                    (0.001, 1000.0),
+                ]))
+        {
+            for (&name, value) in row.iter().zip(values) {
                 let mut p = num(name, value, low, high).group("Transform");
                 p.unit = match row[0] {
                     "position_x" => Some("m"),
@@ -190,10 +190,6 @@ impl NodeSpec {
             }
         }
         self.with(params)
-    }
-    fn hidden(mut self) -> Self {
-        self.hidden = true;
-        self
     }
 }
 
@@ -316,7 +312,12 @@ fn effect(type_id: &'static str, title: &'static str, description: &'static str)
     node(type_id, title, "Post FX", description).output("effect", DataType::Effect)
 }
 
-fn signal(type_id: &'static str, title: &'static str, category: &'static str, d: &'static str) -> NodeSpec {
+fn signal(
+    type_id: &'static str,
+    title: &'static str,
+    category: &'static str,
+    d: &'static str,
+) -> NodeSpec {
     node(type_id, title, category, d).output("value", DataType::Float)
 }
 
@@ -656,9 +657,5 @@ fn build() -> Vec<NodeSpec> {
             .input("scene", Scene)
             .input("camera", Camera)
             .inputs_many("effects", Effect),
-        // Retired: math.add became Math; kept so old projects still open.
-        signal("math.add", "Add", "Modifiers", "Retired; opened projects use Math.")
-            .with([num("a", 0.0, -100_000.0, 100_000.0), num("b", 0.0, -100_000.0, 100_000.0)])
-            .hidden(),
     ]
 }
