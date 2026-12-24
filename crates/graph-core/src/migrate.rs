@@ -56,7 +56,10 @@ pub(crate) fn v1_to_v2(value: &mut Value) -> Result<(), GraphError> {
     let mut copies = Vec::new();
     let mut repoint = Vec::new();
     for node in nodes.iter_mut() {
-        if node["type"].as_str().is_some_and(|t| t.starts_with("clone.")) {
+        if node["type"]
+            .as_str()
+            .is_some_and(|t| t.starts_with("clone."))
+        {
             node["params"]["auto_size"] = json!(true);
         }
         if node["type"] == "math.add" {

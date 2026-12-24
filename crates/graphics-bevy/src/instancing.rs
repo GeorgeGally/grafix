@@ -18,8 +18,7 @@ use std::{
 
 use bevy::{prelude::*, render::view::NoIndirectDrawing};
 use graph_core::{
-    CloneDistribution, CloneSetDesc, MaterialDesc, NoiseEffectorDesc, RandomEffectorDesc,
-    ShapeDesc,
+    CloneDistribution, CloneSetDesc, MaterialDesc, NoiseEffectorDesc, RandomEffectorDesc, ShapeDesc,
 };
 use graphics_gpu::{InstanceData, InstanceSet};
 use serde::Serialize;
@@ -529,7 +528,10 @@ fn noise_offset(base: Vec3, noise: NoiseEffectorDesc, seconds: f32) -> (Vec3, f3
 
 /// CPU animation for the ECS modes: the same spin + bob and noise the
 /// custom shader computes on the GPU, so both paths do equivalent work.
-fn animate_cpu_clones(playback: Res<PlaybackClock>, mut clones: Query<(&CloneSeed, &mut Transform)>) {
+fn animate_cpu_clones(
+    playback: Res<PlaybackClock>,
+    mut clones: Query<(&CloneSeed, &mut Transform)>,
+) {
     let t = playback.seconds;
     clones.par_iter_mut().for_each(|(seed, mut transform)| {
         if !seed.animate && seed.noise.is_none() {
@@ -623,7 +625,10 @@ mod tests {
                 .flat_map(|set| set.iter())
                 .all(|(p, s, h)| p.is_finite() && s.is_finite() && h.is_finite())
         );
-        assert_eq!(layout(0, CloneDistribution::Grid, 3.4, 1.25, 4.0, 3.0, true).count(), 0);
+        assert_eq!(
+            layout(0, CloneDistribution::Grid, 3.4, 1.25, 4.0, 3.0, true).count(),
+            0
+        );
     }
 
     #[test]

@@ -58,8 +58,7 @@ impl OrbitCamera {
         let eye = noise_vector(t, 11) * amount;
         let aim = noise_vector(t + Vec3::splat(5.3), 12) * amount * 0.5;
         let base = self.transform();
-        Transform::from_translation(base.translation + eye)
-            .looking_at(self.focus + aim, Vec3::Y)
+        Transform::from_translation(base.translation + eye).looking_at(self.focus + aim, Vec3::Y)
     }
 }
 

@@ -951,7 +951,11 @@ fn every_example_opens_validates_and_renders_something() {
     assert!(examples.len() >= 11);
     let mut slugs = std::collections::BTreeSet::new();
     for example in &examples {
-        assert!(slugs.insert(example.slug), "duplicate slug {}", example.slug);
+        assert!(
+            slugs.insert(example.slug),
+            "duplicate slug {}",
+            example.slug
+        );
         // Through the same door a saved project takes.
         let json = serde_json::to_string(&example.document).unwrap();
         let document = Document::from_json(&json)
@@ -967,9 +971,8 @@ fn every_example_opens_validates_and_renders_something() {
             );
         }
         let controls = compile(&document).unwrap();
-        let visible = controls.scene_items.len()
-            + controls.clone_sets.len()
-            + controls.particles.len();
+        let visible =
+            controls.scene_items.len() + controls.clone_sets.len() + controls.particles.len();
         assert!(visible > 0, "{} renders nothing", example.slug);
         assert!(controls.camera.is_some(), "{} has no camera", example.slug);
     }
@@ -1015,4 +1018,34 @@ fn format_one_cloners_keep_shrinking_copies_and_new_cloners_keep_source_size() {
     assert!(compile(&upgraded).unwrap().clone_sets[0].auto_size);
     let fresh = Node::new("c", "clone.grid", 0.0, 0.0);
     assert_eq!(fresh.params["auto_size"], serde_json::json!(false));
+}
+
+/// The editor's browser tests run against the real node registry and the
+/// shipped examples through these generated files, so a registry change
+/// cannot leave the UI tests on a stale copy. Regenerate with
+/// `UPDATE_FIXTURES=1 cargo test -p graph-core editor_fixtures`.
+#[test]
+fn editor_fixtures_match_the_registry_and_examples() {
+    let dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/editor/tests/fixtures");
+    let files = [
+        (
+            "graph-schema.json",
+            serde_json::to_value(registry()).unwrap(),
+        ),
+        ("examples.json", serde_json::to_value(examples()).unwrap()),
+    ];
+    for (name, value) in files {
+        let path = dir.join(name);
+        let expected = serde_json::to_string_pretty(&value).unwrap() + "\n";
+        if std::env::var_os("UPDATE_FIXTURES").is_some() {
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(&path, &expected).unwrap();
+        }
+        let actual = std::fs::read_to_string(&path).unwrap_or_default();
+        assert!(
+            actual == expected,
+            "apps/editor/tests/fixtures/{name} is stale: run UPDATE_FIXTURES=1 cargo test -p graph-core editor_fixtures"
+        );
+    }
 }

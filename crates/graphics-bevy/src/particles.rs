@@ -70,9 +70,7 @@ impl Material for ParticleMaterial {
 }
 
 #[derive(Component)]
-pub(crate) struct ParticleEmitter {
-    pub(crate) capacity: u32,
-}
+pub(crate) struct ParticleEmitter;
 
 struct EmitterState {
     entity: Entity,
@@ -110,9 +108,12 @@ pub(crate) fn quad_mesh(capacity: u32) -> Mesh {
         let base = slot * 4;
         indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
     }
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-        .with_inserted_indices(Indices::U32(indices))
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_indices(Indices::U32(indices))
 }
 
 fn linear(color: [f32; 3]) -> Vec4 {
@@ -190,9 +191,6 @@ fn sync_emitters(
                 if state.capacity != capacity {
                     let _ = meshes.insert(&state.mesh, quad_mesh(capacity));
                     state.capacity = capacity;
-                    commands
-                        .entity(state.entity)
-                        .insert(ParticleEmitter { capacity });
                 }
                 if state.settings != settings
                     && let Some(mut material) = materials.get_mut(&state.material)
@@ -217,7 +215,7 @@ fn sync_emitters(
                 });
                 let entity = commands
                     .spawn((
-                        ParticleEmitter { capacity },
+                        ParticleEmitter,
                         Mesh3d(mesh.clone()),
                         MeshMaterial3d(material.clone()),
                         // Positions are computed in world space on the GPU.

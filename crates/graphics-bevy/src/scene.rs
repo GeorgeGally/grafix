@@ -24,7 +24,9 @@ use graph_core::{
 use graphics_gpu::{ComputeFieldImage, ComputeFieldParams, PostProcessSettings};
 
 use crate::{
-    commands::{CommandQueue, EngineParams, GraphEnvironment, GraphPost, GraphScene, PlaybackClock},
+    commands::{
+        CommandQueue, EngineParams, GraphEnvironment, GraphPost, GraphScene, PlaybackClock,
+    },
     floor::{GridFloor, GridFloorMaterial},
     mesh::shape_mesh,
     orbit::OrbitCamera,
@@ -104,7 +106,7 @@ impl Plugin for ScenePlugin {
                 apply_demo_visibility.run_if(resource_changed::<GraphScene>),
                 sync_environment,
                 sync_graph_scene.run_if(
-                    resource_changed::<GraphScene>.or(resource_changed::<TextureRegistry>),
+                    resource_changed::<GraphScene>.or_eager(resource_changed::<TextureRegistry>),
                 ),
                 spin_graph_models,
                 follow_camera_with_sky,
@@ -544,7 +546,11 @@ fn texture_revisions(material: &MaterialDesc, textures: &TextureRegistry) -> [u6
     ]
 }
 
-fn apply_material(target: &mut StandardMaterial, source: &MaterialDesc, textures: &TextureRegistry) {
+fn apply_material(
+    target: &mut StandardMaterial,
+    source: &MaterialDesc,
+    textures: &TextureRegistry,
+) {
     let opacity = source.opacity.clamp(0.0, 1.0);
     target.base_color = Color::srgba(
         source.base_color[0],
@@ -677,17 +683,31 @@ fn sync_graph_scene(
         return;
     }
     let mut demo_model = model_asset.map(|handle| handle.0.clone());
-    let mut existing: HashMap<String, (Entity, Option<Handle<StandardMaterial>>, Option<Handle<Mesh>>)> =
-        objects
-            .iter()
-            .map(|(entity, object, _, _, material, mesh)| {
+    let mut existing: HashMap<
+        String,
+        (
+            Entity,
+            Option<Handle<StandardMaterial>>,
+            Option<Handle<Mesh>>,
+        ),
+    > = objects
+        .iter()
+        .map(|(entity, object, _, _, material, mesh)| {
+            (
+                object.id.clone(),
                 (
-                    object.id.clone(),
-                    (entity, material.map(|m| m.0.clone()), mesh.map(|m| m.0.clone())),
-                )
-            })
-            .collect();
-    let release = |entry: (Entity, Option<Handle<StandardMaterial>>, Option<Handle<Mesh>>),
+                    entity,
+                    material.map(|m| m.0.clone()),
+                    mesh.map(|m| m.0.clone()),
+                ),
+            )
+        })
+        .collect();
+    let release = |entry: (
+        Entity,
+        Option<Handle<StandardMaterial>>,
+        Option<Handle<Mesh>>,
+    ),
                    commands: &mut Commands,
                    meshes: &mut Assets<Mesh>,
                    materials: &mut Assets<StandardMaterial>| {
@@ -756,16 +776,24 @@ fn sync_graph_scene(
         };
         if model {
             let handle = match &item.asset_path {
-                Some(path) => asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned())),
+                Some(path) => {
+                    asset_server.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned()))
+                }
                 None => demo_model
                     .get_or_insert_with(|| {
-                        let handle = asset_server.load(GltfAssetLabel::Scene(0).from_asset(DEMO_MODEL));
+                        let handle =
+                            asset_server.load(GltfAssetLabel::Scene(0).from_asset(DEMO_MODEL));
                         commands.insert_resource(ModelHandle(handle.clone()));
                         handle
                     })
                     .clone(),
             };
-            commands.spawn((identity, WorldAssetRoot(handle), transform, visibility(item.visible)));
+            commands.spawn((
+                identity,
+                WorldAssetRoot(handle),
+                transform,
+                visibility(item.visible),
+            ));
         } else {
             let (mesh, radius) = shape_mesh(&item.shape);
             identity.radius = radius;
@@ -789,7 +817,8 @@ fn sync_graph_scene(
     for desc in &desired.lights {
         let color = Color::srgb(desc.color[0], desc.color[1], desc.color[2]);
         if let Some(entity) = existing_lights.remove(&desc.id) {
-            if let Ok((_, light, mut transform, mut shown, sun, point, spot)) = lights.get_mut(entity)
+            if let Ok((_, light, mut transform, mut shown, sun, point, spot)) =
+                lights.get_mut(entity)
                 && light.kind == desc.kind
             {
                 transform.set_if_neq(bevy_transform(desc.transform));
@@ -826,10 +855,14 @@ fn sync_graph_scene(
     }
 }
 
-fn spin_graph_models(playback: Res<PlaybackClock>, mut objects: Query<(&GraphObject, &mut Transform)>) {
+fn spin_graph_models(
+    playback: Res<PlaybackClock>,
+    mut objects: Query<(&GraphObject, &mut Transform)>,
+) {
     for (object, mut transform) in &mut objects {
         if object.model {
-            let rotation = object.rotation * Quat::from_rotation_y(object.spin_speed * playback.seconds);
+            let rotation =
+                object.rotation * Quat::from_rotation_y(object.spin_speed * playback.seconds);
             if transform.rotation != rotation {
                 transform.rotation = rotation;
             }

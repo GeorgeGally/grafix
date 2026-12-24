@@ -166,11 +166,14 @@ impl MeshData {
             self.uvs = vec![[0.0; 2]; 3];
             self.indices = vec![0, 1, 2];
         }
-        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
-            .with_inserted_indices(Indices::U32(self.indices))
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
+        .with_inserted_indices(Indices::U32(self.indices))
     }
 }
 
@@ -367,8 +370,7 @@ fn smooth_normals(indices: Option<&Indices>, positions: &[Vec3]) -> Vec<Vec3> {
         None => (0..positions.len()).collect(),
     };
     let mut normals = vec![Vec3::ZERO; positions.len()];
-    for triangle in order.chunks_exact(3) {
-        let [a, b, c] = [triangle[0], triangle[1], triangle[2]];
+    for &[a, b, c] in order.as_chunks::<3>().0 {
         if a.max(b).max(c) >= positions.len() {
             continue;
         }

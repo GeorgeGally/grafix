@@ -14,9 +14,9 @@ use std::{
 
 use bevy::{asset::io::memory::Dir, ecs::system::SystemParam, prelude::*};
 use graph_core::{
-    AudioBands, CameraDesc, CloneDistribution, CloneSetDesc, Controls, Document,
-    EnvironmentDesc, Evaluation, Frame, GraphError, LightDesc, LiveInputs, ParticleDesc,
-    PostDesc, SceneItemDesc, ShapeDesc, SignalState, Spatial, TextureDesc, Validated,
+    AudioBands, CameraDesc, CloneDistribution, CloneSetDesc, Controls, Document, EnvironmentDesc,
+    Evaluation, Frame, GraphError, LightDesc, LiveInputs, ParticleDesc, PostDesc, SceneItemDesc,
+    ShapeDesc, SignalState, Spatial, TextureDesc, Validated,
 };
 use serde::Serialize;
 
@@ -623,13 +623,8 @@ fn evaluate_graph(
         // Real time, so live inputs keep smoothing while the timeline pauses.
         delta: time.delta_secs().min(0.1),
     };
-    let (controls, evaluation) = graph_core::compile_at(
-        &loaded.document,
-        &loaded.validated,
-        frame,
-        &live.0,
-        signals,
-    );
+    let (controls, evaluation) =
+        graph_core::compile_at(&loaded.document, &loaded.validated, frame, &live.0, signals);
     apply_controls(controls, bench.0, &mut out);
     out.evaluation.set_if_neq(GraphEvaluation(evaluation));
 }
@@ -685,7 +680,11 @@ mod tests {
             .retain(|edge| !(edge.to.node == "cube" && edge.to.port == "material"));
         load(&queue, &doc);
         app.update();
-        assert!(app.world().resource::<GraphClones>().0[0].material.is_none());
+        assert!(
+            app.world().resource::<GraphClones>().0[0]
+                .material
+                .is_none()
+        );
         assert_eq!(app.world().resource::<GraphScene>().items.len(), 2);
 
         doc.edges

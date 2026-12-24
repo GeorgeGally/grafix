@@ -26,9 +26,9 @@ pub mod telemetry;
 pub mod textures;
 
 pub use commands::{CommandQueue, EngineCommand, EngineParams, LoadedGraph, ParamKey};
-pub use textures::TextureUpload;
 pub use instancing::InstancingMode;
 pub use telemetry::{EngineTelemetry, RenderCapabilities, TelemetrySnapshot};
+pub use textures::TextureUpload;
 
 /// How the host wants the engine window set up.
 #[derive(Clone, Debug, Default)]

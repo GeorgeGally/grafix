@@ -220,7 +220,13 @@ mod web {
 
     /// Audio analysis from the host, each band 0..1.
     #[wasm_bindgen]
-    pub fn set_audio(level: f32, bass: f32, mid: f32, treble: f32, beat: f32) -> Result<(), JsValue> {
+    pub fn set_audio(
+        level: f32,
+        bass: f32,
+        mid: f32,
+        treble: f32,
+        beat: f32,
+    ) -> Result<(), JsValue> {
         with_handles(|h| {
             h.queue
                 .push(EngineCommand::SetAudio(graph_core::AudioBands {
@@ -243,7 +249,9 @@ mod web {
     #[wasm_bindgen]
     pub fn set_midi(channel: u8, controller: u8, value: u8) -> Result<(), JsValue> {
         if !(1..=16).contains(&channel) || controller > 127 || value > 127 {
-            return Err(JsValue::from_str("MIDI channel 1-16, controller and value 0-127"));
+            return Err(JsValue::from_str(
+                "MIDI channel 1-16, controller and value 0-127",
+            ));
         }
         with_handles(|h| {
             h.queue.push(EngineCommand::SetMidi {
@@ -256,7 +264,12 @@ mod web {
 
     /// RGBA8 pixels for an image, video or camera texture node.
     #[wasm_bindgen]
-    pub fn upload_texture(node_id: &str, width: u32, height: u32, rgba: Vec<u8>) -> Result<(), JsValue> {
+    pub fn upload_texture(
+        node_id: &str,
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+    ) -> Result<(), JsValue> {
         let upload = TextureUpload::new(node_id, width, height, rgba).map_err(error)?;
         with_handles(|h| h.queue.push(EngineCommand::UploadTexture(upload)))
     }

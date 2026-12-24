@@ -209,7 +209,10 @@ fn history_view(device: &RenderDevice, size: Extent3d) -> TextureView {
 /// Swaps the history pair each frame; recreates it (cleared) on resize.
 fn prepare_history(
     mut commands: Commands,
-    mut views: Query<(Entity, &ViewTarget, Option<&mut FeedbackHistory>), With<PostProcessSettings>>,
+    mut views: Query<
+        (Entity, &ViewTarget, Option<&mut FeedbackHistory>),
+        With<PostProcessSettings>,
+    >,
     render_device: Res<RenderDevice>,
 ) {
     for (entity, target, history) in &mut views {
