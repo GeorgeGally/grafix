@@ -658,8 +658,10 @@ fn light_rig() -> Document {
 fn fog_field() -> Document {
     let mut b = Build::new(
         &[
-            ("distance", json!(20.0)),
-            ("pitch", json!(6.0)),
+            // Outside the outer ring, looking down across the field, so no
+            // slab ever fills the frame as the camera circles.
+            ("distance", json!(28.0)),
+            ("pitch", json!(22.0)),
             ("target_y", json!(1.5)),
             ("auto_orbit", json!(4.0)),
         ],
@@ -738,7 +740,7 @@ fn fog_field() -> Document {
         400.0,
         &[
             ("fog", json!("exponential_squared")),
-            ("fog_density", json!(0.075)),
+            ("fog_density", json!(0.042)),
             ("fog_color", json!([0.55, 0.58, 0.66])),
             ("sun_glow", json!(1.4)),
             ("sky_top", json!([0.18, 0.24, 0.38])),
@@ -921,7 +923,9 @@ fn texture_lab() -> Document {
 fn type_specimen() -> Document {
     let mut b = Build::new(
         &[
+            // Nearly front-on: from the side, deep letters hide each other.
             ("distance", json!(14.0)),
+            ("yaw", json!(8.0)),
             ("pitch", json!(6.0)),
             ("target_y", json!(1.2)),
         ],
@@ -969,8 +973,8 @@ fn type_specimen() -> Document {
         220.0,
         &[
             ("frequency", json!(0.12)),
-            ("minimum", json!(-70.0)),
-            ("maximum", json!(70.0)),
+            ("minimum", json!(-32.0)),
+            ("maximum", json!(32.0)),
         ],
     )
     .add(
@@ -979,9 +983,9 @@ fn type_specimen() -> Document {
         0.0,
         330.0,
         &[
-            ("base_color", json!([0.08, 0.08, 0.1])),
+            ("base_color", json!([0.3, 0.06, 0.16])),
             ("emissive_color", json!([1.0, 0.25, 0.55])),
-            ("emissive_strength", json!(5.0)),
+            ("emissive_strength", json!(1.6)),
             ("metallic", json!(0.5)),
             ("roughness", json!(0.3)),
         ],
@@ -1124,7 +1128,7 @@ fn kaleido_grade() -> Document {
         "fx.grain",
         1150.0,
         160.0,
-        &[("amount", json!(0.1))],
+        &[("amount", json!(0.035))],
     )
     .add(
         "vignette",

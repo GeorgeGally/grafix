@@ -2382,9 +2382,9 @@
           "id": "camera",
           "params": {
             "auto_orbit": 4.0,
-            "distance": 20.0,
+            "distance": 28.0,
             "fov": 45.0,
-            "pitch": 6.0,
+            "pitch": 22.0,
             "shake": 0.0,
             "shake_speed": 1.0,
             "target_x": 0.0,
@@ -2622,7 +2622,7 @@
               0.58,
               0.66
             ],
-            "fog_density": 0.075,
+            "fog_density": 0.042,
             "fog_end": 40.0,
             "fog_start": 5.0,
             "sky": true,
@@ -3338,7 +3338,7 @@
             "target_x": 0.0,
             "target_y": 1.2,
             "target_z": 0.0,
-            "yaw": 34.377
+            "yaw": 8.0
           },
           "type": "camera.orbit",
           "ui": {
@@ -3431,8 +3431,8 @@
           "id": "sway",
           "params": {
             "frequency": 0.12,
-            "maximum": 70.0,
-            "minimum": -70.0,
+            "maximum": 32.0,
+            "minimum": -32.0,
             "phase": 0.0,
             "shape": "sine"
           },
@@ -3447,9 +3447,9 @@
           "id": "neon",
           "params": {
             "base_color": [
-              0.08,
-              0.08,
-              0.1
+              0.3,
+              0.06,
+              0.16
             ],
             "clearcoat": 0.0,
             "double_sided": false,
@@ -3458,7 +3458,7 @@
               0.25,
               0.55
             ],
-            "emissive_strength": 5.0,
+            "emissive_strength": 1.6,
             "metallic": 0.5,
             "opacity": 1.0,
             "roughness": 0.3,
@@ -3988,7 +3988,7 @@
         {
           "id": "grain",
           "params": {
-            "amount": 0.1,
+            "amount": 0.035,
             "size": 1.5
           },
           "type": "fx.grain",

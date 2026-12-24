@@ -404,14 +404,15 @@
   function frameGraph() {
     requestAnimationFrame(() => void fitView({ padding: 0.08, maxZoom: 1, duration: 200 }));
   }
-  function arrangeGraph() {
-    if (!doc) return;
-    const next = clone(doc);
-    const depth = new Map(next.nodes.map((n) => [n.id, 0]));
-    for (let step = 0; step < next.nodes.length; step++) {
+  // Lays cards out in dependency columns, each stacked by its real card
+  // height (declared inputs plus driven settings, see GraphNode) and ordered
+  // by where its inputs come from, so cables cross as little as possible.
+  function arrange(project: GraphDocument) {
+    const depth = new Map(project.nodes.map((n) => [n.id, 0]));
+    for (let step = 0; step < project.nodes.length; step++) {
       let changed = false;
-      for (const e of next.edges) {
-        const d = Math.min(next.nodes.length - 1, (depth.get(e.from.node) ?? 0) + 1);
+      for (const e of project.edges) {
+        const d = Math.min(project.nodes.length - 1, (depth.get(e.from.node) ?? 0) + 1);
         if (d > (depth.get(e.to.node) ?? 0)) {
           depth.set(e.to.node, d);
           changed = true;
@@ -419,16 +420,35 @@
       }
       if (!changed) break;
     }
-    // Stack each dependency column by real card height (see GraphNode).
-    const columnTop = new Map<number, number>();
-    for (const node of next.nodes) {
+    const columns = new Map<number, GraphRecord[]>();
+    for (const node of project.nodes) {
       const column = depth.get(node.id) ?? 0;
-      const spec = getSpec(node.type);
-      const rows = Math.max(spec?.inputs.length ?? 0, spec?.outputs.length ?? 0, 1);
-      const y = columnTop.get(column) ?? 0;
-      node.ui = { x: column * 230, y };
-      columnTop.set(column, y + 36 + rows * 24 + 12 + 24);
+      columns.set(column, [...(columns.get(column) ?? []), node]);
     }
+    const middle = new Map<string, number>();
+    for (const column of [...columns.keys()].sort((a, b) => a - b)) {
+      const nodes = columns.get(column)!;
+      const order = new Map(nodes.map((node, index) => {
+        const sources = project.edges.filter((e) => e.to.node === node.id && middle.has(e.from.node))
+          .map((e) => middle.get(e.from.node)!);
+        return [node.id, sources.length ? sources.reduce((a, b) => a + b, 0) / sources.length : index * 1e-3];
+      }));
+      nodes.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+      let top = 0;
+      for (const node of nodes) {
+        const spec = getSpec(node.type);
+        const inputs = (spec?.inputs.length ?? 0) + drivenParams(project, node, spec).length;
+        const height = 36 + Math.max(inputs, spec?.outputs.length ?? 0, 1) * 24 + 12;
+        node.ui = { x: column * 230, y: top };
+        middle.set(node.id, top + height / 2);
+        top += height + 24;
+      }
+    }
+  }
+  function arrangeGraph() {
+    if (!doc) return;
+    const next = clone(doc);
+    arrange(next);
     if (open(next)) {
       notice = 'Arranged.';
       frameGraph();
@@ -947,7 +967,9 @@
   }
   function loadExample(slug: string) {
     const example = examples.find((entry) => entry.slug === slug);
-    if (example && open(clone(example.document))) {
+    const project = example && clone(example.document);
+    if (project) arrange(project);
+    if (example && project && open(project)) {
       selectedId = null;
       frameGraph();
       notice = example.title;

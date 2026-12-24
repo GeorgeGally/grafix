@@ -4,7 +4,13 @@ Browser-first, node-based real-time 3D graphics engine. Rust + Bevy 0.20 on
 WebGPU, a Svelte 5 interface, custom WGSL/WESL shaders. See
 [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
-**Status: Gate A passed; Gate B implemented; Gate C0/C1 multi-object node foundations implemented on `feat/typed-graph-editor` (visual acceptance pending).** Gate A renderer is the graphics backend for the first graph nodes. See [Gate A](docs/decisions/gate-a-spike.md) and [Gate B](docs/decisions/gate-b-implementation.md).
+**Status: engine v2.** Every number setting can be driven or keyframed, and
+there are GPU particles, audio and MIDI input, point and spot lights, fog and
+sky, image, video, webcam and pattern textures, text, a post stack, feedback
+trails and noise deformers, plus Play and a standalone web export. See
+[engine v2](docs/decisions/2026-12-24-engine-v2.md) for the audit, the ten new
+capabilities and their limits. Earlier gates: [Gate A](docs/decisions/gate-a-spike.md),
+[Gate B](docs/decisions/gate-b-implementation.md).
 
 ## Requirements
 
@@ -12,6 +18,22 @@ WebGPU, a Svelte 5 interface, custom WGSL/WESL shaders. See
   `wasm32-unknown-unknown` target; rustup installs them on first build.
 - Node 22 or newer.
 - A WebGPU browser: Chrome 113+ on desktop. There is no WebGL fallback.
+
+## Live visuals
+
+Choose a project from **Examples** in the graph toolbar; each plays from 0 s.
+
+- **Drive anything:** drag from a Float output (LFO, Noise, Math, Remap,
+  Smooth, Time, Audio, MIDI CC, Pointer) and drop it on any node card, then
+  pick the setting. The card grows a row for it; the inspector shows the live
+  value and an unlink button.
+- **Keyframe anything:** the diamond beside any undriven number adds a key at
+  the playhead. Keys interpolate linear, smooth or step.
+- **Audio:** projects with an Audio node show a source picker in the
+  transport: microphone, an audio file or a built-in test beat.
+- **MIDI:** select a MIDI CC node and press **Learn**, then move a control.
+- **Media:** Image and Video nodes import files into this browser's library;
+  Camera Feed uses the webcam. Connect a texture to a PBR Material.
 
 ## First multi-object composition (Gate C0/C1)
 
@@ -29,10 +51,8 @@ clones in native and custom GPU modes (the fast custom shader uses approximate,
 not full, PBR lighting). Per-node evaluation badges explain disconnected or
 partially supported paths. See [R0 implementation and visual checklist](docs/decisions/r0-graph-owns-scene.md).
 
-**Not yet shipped:** arbitrary GLB file import, PBR material override for glTF,
-primitive variety, deformers, object raycast gizmos, GPU-only uniform transforms
-and full Gate C. The browser CI uses a mocked renderer for UI tests; real
-macOS/Chrome WebGPU imagery and performance still need acceptance.
+The browser CI runs the editor against a mocked renderer that serves the
+real node registry; real WebGPU imagery is checked by hand in Chrome.
 
 ## Authoring workspace and procedural primitives (R1 / R3 / early R4)
 
@@ -48,13 +68,10 @@ Executable geometry nodes include **Cube** (dimensions), **Sphere**
 Their materials and transforms remain independent. **Grid** and **Radial
 Cloners** use deterministic distributions and can instance these shapes.
 The **Scene** inspector now owns the demo grid and ambient light controls.
-The **LFO** can drive Bloom, Aberration and Vignette intensity through
-typed value connections.
+The **LFO** and the other modifiers can drive any number setting (see
+[Live visuals](#live-visuals)).
 
 See [implementation notes and acceptance checklist](docs/decisions/2026-11-22-r1-r3-editor-geometry.md).
-**Not yet supported:** arbitrary GLB import, click-to-select 3D gizmos,
-full timeline/keyframes, deformers, general multi-cloner evaluation or true
-WebGPU visual regression CI.
 
 ## R2–R4 authoring additions (feature branch)
 
@@ -72,9 +89,8 @@ WebGPU visual regression CI.
 - Implementation details, limitations and real-GPU verification checklist:
   [R2–R4 implementation report](docs/decisions/2026-11-23-r2-r4-implementation.md).
 
-**Still pending:** real macOS Chrome/WebGPU visual acceptance, true 3D
-mesh-anchored gizmos, multiple independent cloners, GPU-only group transforms,
-broader general modulation, curved keyframe interpolation and portable asset bundles.
+**Still pending:** true 3D mesh-anchored gizmos, GPU-only group transforms and
+WebGPU visual regression in CI.
 
 ## Play and export
 
@@ -120,7 +136,7 @@ Native build (same engine, desktop window, reads `assets/` from disk):
 cargo run --release -p graphics-cli -- --instancing custom 10000
 ```
 
-Static checks: `scripts/check.sh` (rustfmt, clippy for wasm and native, svelte-check). Run `(cd apps/editor && npm install)` to update the package lock when checking out the new editor dependencies. Graph tests: `cargo test --locked -p graph-core`.
+Static checks: `scripts/check.sh` (rustfmt, clippy for wasm and native, svelte-check). Run `(cd apps/editor && npm install)` to update the package lock when checking out the new editor dependencies. Graph tests: `cargo test --locked -p graph-core`. The browser tests' node registry and examples (`apps/editor/tests/fixtures`) are generated from graph-core; after changing either, run `UPDATE_FIXTURES=1 cargo test -p graph-core editor_fixtures`.
 
 Append `?bench` to the URL to run the instancing benchmark sweep on load;
 results appear in the **Debug** diagnostics panel and on `window.__grafixBench`.
