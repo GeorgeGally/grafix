@@ -105,8 +105,11 @@ fn every_connected_cloner_renders_independently() {
     let mut doc = Document::demo();
     set(&mut doc, "clones", "count", json!(7654));
     set(&mut doc, "clones", "mode", json!("builtin"));
-    doc.nodes
-        .push(Node::new("second", "clone.grid", 100.0, 900.0).with("count", json!(300)));
+    doc.nodes.push(
+        Node::new("second", "clone.cloner", 100.0, 900.0)
+            .with("layout", json!("grid"))
+            .with("count", json!(300)),
+    );
     // A detached cloner is editable but does not render.
     assert_eq!(compile(&doc).unwrap().clone_sets.len(), 1);
     link(&mut doc, "cube", "geometry", "second", "source");
@@ -151,8 +154,9 @@ fn spatial_settings_compile_to_renderer_and_stay_backward_compatible() {
 #[test]
 fn two_cubes_with_independent_materials_and_transforms_compile() {
     let mut doc = Document::demo();
-    doc.nodes
-        .push(Node::new("cube-two", "geometry.cube", 140.0, 750.0).with("position_x", json!(3.25)));
+    doc.nodes.push(
+        Node::new("cube-two", "geometry.shape", 140.0, 750.0).with("position_x", json!(3.25)),
+    );
     doc.nodes.push(
         Node::new("mat-red", "material.pbr", 50.0, 950.0)
             .with("base_color", json!([1.0, 0.1, 0.2])),
@@ -254,7 +258,7 @@ fn execution_status_explains_fast_material_approximation_and_unconnected_nodes()
         "active"
     );
     doc.nodes
-        .push(Node::new("scratch", "geometry.cube", 10.0, 100.0));
+        .push(Node::new("scratch", "geometry.shape", 10.0, 100.0));
     assert_eq!(
         execution_status(&doc).unwrap().last().unwrap().state,
         "inactive"
@@ -279,14 +283,15 @@ fn human_readable_labels_roundtrip_without_breaking_legacy_graphs() {
 }
 
 #[test]
-fn every_cloner_type_compiles_its_own_distribution() {
-    for (id, kind, expected, count) in [
-        ("grid", "clone.grid", CloneDistribution::Grid, 125),
-        ("radial", "clone.radial", CloneDistribution::Radial, 80),
-        ("spiral", "clone.spiral", CloneDistribution::Spiral, 300),
+fn every_cloner_layout_compiles_its_own_distribution() {
+    for (id, layout, expected, count) in [
+        ("grid", "grid", CloneDistribution::Grid, 500),
+        ("radial", "ring", CloneDistribution::Radial, 500),
+        ("spiral", "spiral", CloneDistribution::Spiral, 500),
     ] {
         let mut doc = Document::demo();
-        doc.nodes.push(Node::new(id, kind, 80.0, 800.0));
+        doc.nodes
+            .push(Node::new(id, "clone.cloner", 80.0, 800.0).with("layout", json!(layout)));
         unlink(&mut doc, "scene", "clones");
         link(&mut doc, "cube", "geometry", id, "source");
         link(&mut doc, id, "instances", "scene", "clones");
@@ -299,15 +304,16 @@ fn every_cloner_type_compiles_its_own_distribution() {
 #[test]
 fn every_primitive_and_text_compiles_with_independent_geometry() {
     let mut doc = Document::demo();
-    for (name, kind) in [
-        ("sphere", "geometry.sphere"),
-        ("cylinder", "geometry.cylinder"),
-        ("cone", "geometry.cone"),
-        ("plane", "geometry.plane"),
-        ("torus", "geometry.torus"),
-        ("words", "geometry.text"),
+    for (name, shape) in [
+        ("sphere", "sphere"),
+        ("cylinder", "cylinder"),
+        ("cone", "cone"),
+        ("plane", "plane"),
+        ("torus", "torus"),
+        ("words", "text"),
     ] {
-        doc.nodes.push(Node::new(name, kind, 10.0, 850.0));
+        doc.nodes
+            .push(Node::new(name, "geometry.shape", 10.0, 850.0).with("shape", json!(shape)));
         link(&mut doc, name, "geometry", "scene", "geometry");
         link(&mut doc, "material", "material", name, "material");
     }
@@ -319,7 +325,7 @@ fn every_primitive_and_text_compiles_with_independent_geometry() {
         kinds,
         vec![Model, Cube, Sphere, Cylinder, Cone, Plane, Torus, Text]
     );
-    assert_eq!(item(&result, "plane").shape.geometry.width, 2.0);
+    assert_eq!(item(&result, "plane").shape.geometry.width, 1.0);
     let text = item(&result, "words").shape.text.clone().unwrap();
     assert_eq!(text.text, "HELLO\nWORLD");
     assert_eq!(text.align, 1);
@@ -997,7 +1003,13 @@ fn each_capability_has_an_example_that_uses_it() {
     assert!(uses("light-rig", "lighting.spot") && uses("light-rig", "lighting.point"));
     assert!(uses("fog-field", "environment.atmosphere"));
     assert!(uses("texture-lab", "texture.pattern") && uses("texture-lab", "texture.webcam"));
-    assert!(uses("type-specimen", "geometry.text"));
+    assert!(examples.iter().any(|e| {
+        e.slug == "type-specimen"
+            && e.document
+                .nodes
+                .iter()
+                .any(|n| n.type_id == "geometry.shape" && n.params["shape"] == "text")
+    }));
     for effect in ["fx.grade", "fx.grain", "fx.kaleido", "fx.pixelate"] {
         assert!(uses("kaleido-grade", effect), "{effect}");
     }
@@ -1016,7 +1028,7 @@ fn format_one_cloners_keep_shrinking_copies_and_new_cloners_keep_source_size() {
     }
     let upgraded = Document::from_json(&v1.to_string()).unwrap();
     assert!(compile(&upgraded).unwrap().clone_sets[0].auto_size);
-    let fresh = Node::new("c", "clone.grid", 0.0, 0.0);
+    let fresh = Node::new("c", "clone.cloner", 0.0, 0.0);
     assert_eq!(fresh.params["auto_size"], serde_json::json!(false));
 }
 
@@ -1047,5 +1059,113 @@ fn editor_fixtures_match_the_registry_and_examples() {
             actual == expected,
             "apps/editor/tests/fixtures/{name} is stale: run UPDATE_FIXTURES=1 cargo test -p graph-core editor_fixtures"
         );
+    }
+}
+
+/// Format 1 had one node type per primitive and per cloner layout. They
+/// open as variants of Geometry and Cloner and render exactly as they did:
+/// the old types' own defaults (format 1's registry: a 2 x 2 plane, a 2000
+/// copy animated sphere cloner, a 300 copy spiral of radius 2.5) are kept.
+#[test]
+fn format_one_primitives_and_cloners_open_as_variants_that_look_the_same() {
+    let v1 = json!({
+        "format_version": 1,
+        "name": "legacy",
+        "nodes": [
+            {"id": "floor", "type": "geometry.plane", "params": {}},
+            {"id": "ball", "type": "geometry.sphere", "params": {"radius": 1.5}},
+            {"id": "shell", "type": "clone.fibonacci", "params": {}},
+            {"id": "helix", "type": "clone.spiral", "params": {"turns": 6}},
+            {"id": "rows", "type": "clone.grid", "params": {"count": 64}},
+            {"id": "scene", "type": "scene.compose", "params": {}},
+            {"id": "camera", "type": "camera.orbit", "params": {}},
+            {"id": "output", "type": "render.output", "params": {}}
+        ],
+        "edges": [
+            {"from": {"node": "floor", "port": "geometry"}, "to": {"node": "scene", "port": "geometry"}},
+            {"from": {"node": "ball", "port": "geometry"}, "to": {"node": "shell", "port": "source"}},
+            {"from": {"node": "ball", "port": "geometry"}, "to": {"node": "helix", "port": "source"}},
+            {"from": {"node": "ball", "port": "geometry"}, "to": {"node": "rows", "port": "source"}},
+            {"from": {"node": "shell", "port": "instances"}, "to": {"node": "scene", "port": "clones"}},
+            {"from": {"node": "helix", "port": "instances"}, "to": {"node": "scene", "port": "clones"}},
+            {"from": {"node": "rows", "port": "instances"}, "to": {"node": "scene", "port": "clones"}},
+            {"from": {"node": "scene", "port": "scene"}, "to": {"node": "output", "port": "scene"}},
+            {"from": {"node": "camera", "port": "camera"}, "to": {"node": "output", "port": "camera"}}
+        ]
+    });
+    let doc = Document::from_json(&v1.to_string()).unwrap();
+    let type_of = |id: &str| {
+        doc.nodes
+            .iter()
+            .find(|n| n.id == id)
+            .unwrap()
+            .type_id
+            .as_str()
+    };
+    assert_eq!(type_of("floor"), "geometry.shape");
+    assert_eq!(type_of("shell"), "clone.cloner");
+    assert_eq!(doc.edges.len(), 9);
+    let result = compile(&doc).unwrap();
+    let floor = item(&result, "floor");
+    assert_eq!(floor.shape.kind, SceneKind::Plane);
+    assert_eq!(
+        (floor.shape.geometry.width, floor.shape.geometry.depth),
+        (2.0, 2.0)
+    );
+    let set = |id: &str| result.clone_sets.iter().find(|s| s.id == id).unwrap();
+    assert_eq!(set("shell").distribution, CloneDistribution::Fibonacci);
+    assert_eq!(set("shell").count, 2000);
+    assert!(set("shell").animate);
+    assert_eq!(set("shell").shape.kind, SceneKind::Sphere);
+    assert_eq!(set("shell").shape.geometry.radius, 1.5);
+    assert_eq!(set("helix").distribution, CloneDistribution::Spiral);
+    assert_eq!(
+        (set("helix").count, set("helix").radius, set("helix").turns),
+        (300, 2.5, 6.0)
+    );
+    assert!(!set("helix").animate);
+    assert_eq!(set("rows").distribution, CloneDistribution::Grid);
+    assert_eq!(set("rows").count, 64);
+}
+
+#[test]
+fn changing_a_geometry_shape_keeps_its_connections_and_shared_settings() {
+    let mut doc = Document::demo();
+    set(&mut doc, "cube", "position_x", json!(2.0));
+    set(&mut doc, "cube", "height", json!(3.0));
+    set(&mut doc, "cube", "shape", json!("cylinder"));
+    let result = compile(&doc).unwrap();
+    // Still the cloner's source, still wearing its material.
+    let clones = &result.clone_sets[0];
+    assert_eq!(clones.shape.kind, SceneKind::Cylinder);
+    assert_eq!(clones.shape.geometry.height, 3.0);
+    assert_eq!(clones.source_transform.position[0], 2.0);
+    assert!(clones.material.is_some());
+}
+
+/// Settings of a Geometry or Cloner name only variants that exist, so the
+/// inspector never hides a setting for good.
+#[test]
+fn variant_settings_name_real_variants() {
+    for spec in registry() {
+        let Some(variant) = spec.variant else {
+            assert!(
+                spec.params.iter().all(|p| p.shown_for.is_empty()),
+                "{}",
+                spec.type_id
+            );
+            continue;
+        };
+        let options = &spec.param(variant).expect("variant is a setting").options;
+        for param in &spec.params {
+            for name in &param.shown_for {
+                assert!(
+                    options.contains(name),
+                    "{}.{} names {name}",
+                    spec.type_id,
+                    param.name
+                );
+            }
+        }
     }
 }

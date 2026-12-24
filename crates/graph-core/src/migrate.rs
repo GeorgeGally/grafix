@@ -13,7 +13,10 @@ use crate::{GraphError, err};
 ///   and are now absolute values, so they are rescaled for what they drive;
 /// - the inert Add node became Math (add);
 /// - cloners gained `auto_size`, on for every format 1 cloner because
-///   format 1 always shrank copies as their count grew.
+///   format 1 always shrank copies as their count grew;
+/// - the primitive nodes (Cube, Sphere, ...) became one Geometry node with
+///   a `shape`, and the four cloners one Cloner with a `layout`. Settings an
+///   old node left at its own default are written out, so it looks the same.
 pub(crate) fn v1_to_v2(value: &mut Value) -> Result<(), GraphError> {
     let malformed = || err("not a grafix document: nodes and edges must be arrays");
     let types: BTreeMap<String, String> = value["nodes"]
@@ -62,6 +65,7 @@ pub(crate) fn v1_to_v2(value: &mut Value) -> Result<(), GraphError> {
         {
             node["params"]["auto_size"] = json!(true);
         }
+        fold_variant(node);
         if node["type"] == "math.add" {
             node["type"] = json!("signal.math");
             node["params"]["operation"] = json!("add");
@@ -110,4 +114,51 @@ pub(crate) fn v1_to_v2(value: &mut Value) -> Result<(), GraphError> {
         edges[edge]["from"]["node"] = json!(id);
     }
     Ok(())
+}
+
+/// Rewrites a separate primitive or cloner node as the Geometry or Cloner
+/// variant it now is. The old types' defaults that differ from the shared
+/// node's are written into the parameters when they were left unset.
+pub(crate) fn fold_variant(node: &mut Value) {
+    let (new_type, variant, value, defaults): (&str, &str, &str, &[(&str, Value)]) =
+        match node["type"].as_str() {
+            Some("geometry.cube") => ("geometry.shape", "shape", "cube", &[]),
+            Some("geometry.sphere") => ("geometry.shape", "shape", "sphere", &[]),
+            Some("geometry.cylinder") => ("geometry.shape", "shape", "cylinder", &[]),
+            Some("geometry.cone") => ("geometry.shape", "shape", "cone", &[]),
+            Some("geometry.plane") => (
+                "geometry.shape",
+                "shape",
+                "plane",
+                &[("width", json!(2.0)), ("depth", json!(2.0))],
+            ),
+            Some("geometry.torus") => ("geometry.shape", "shape", "torus", &[]),
+            Some("geometry.text") => ("geometry.shape", "shape", "text", &[("depth", json!(0.25))]),
+            Some("clone.fibonacci") => (
+                "clone.cloner",
+                "layout",
+                "sphere",
+                &[("count", json!(2000.0)), ("animate", json!("on"))],
+            ),
+            Some("clone.grid") => ("clone.cloner", "layout", "grid", &[("count", json!(125.0))]),
+            Some("clone.radial") => ("clone.cloner", "layout", "ring", &[("count", json!(80.0))]),
+            Some("clone.spiral") => (
+                "clone.cloner",
+                "layout",
+                "spiral",
+                &[("count", json!(300.0)), ("radius", json!(2.5))],
+            ),
+            _ => return,
+        };
+    node["type"] = json!(new_type);
+    let params = &mut node["params"];
+    if !params.is_object() {
+        *params = json!({});
+    }
+    params[variant] = json!(value);
+    for (name, default) in defaults {
+        if params.get(*name).is_none() {
+            params[*name] = default.clone();
+        }
+    }
 }

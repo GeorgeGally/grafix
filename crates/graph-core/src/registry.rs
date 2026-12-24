@@ -52,6 +52,10 @@ pub struct ParamSpec {
     /// Whole numbers only (counts, seeds, segments).
     #[serde(skip_serializing_if = "is_false")]
     pub integer: bool,
+    /// For a node with a `variant` choice: the variants that use this
+    /// setting. Empty means every variant.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub shown_for: Vec<&'static str>,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -74,6 +78,16 @@ impl ParamSpec {
         self.unit = Some(unit);
         self
     }
+
+    fn only(mut self, variants: &[&'static str]) -> Self {
+        self.shown_for = variants.to_vec();
+        self
+    }
+
+    /// Whether this setting applies to `variant` of its node.
+    pub fn applies_to(&self, variant: &str) -> bool {
+        self.shown_for.is_empty() || self.shown_for.contains(&variant)
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -85,6 +99,11 @@ pub struct NodeSpec {
     pub inputs: Vec<PortSpec>,
     pub outputs: Vec<PortSpec>,
     pub params: Vec<ParamSpec>,
+    /// The choice parameter that picks what this node is (a Geometry
+    /// node's shape, a Cloner's layout); other settings list the variants
+    /// they apply to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variant: Option<&'static str>,
 }
 
 impl NodeSpec {
@@ -130,6 +149,7 @@ fn node(
         inputs: vec![],
         outputs: vec![],
         params: vec![],
+        variant: None,
     }
 }
 
@@ -204,11 +224,13 @@ fn num(name: &'static str, default: f64, min: f64, max: f64) -> ParamSpec {
         group: "General",
         unit: None,
         integer: false,
+        shown_for: vec![],
     }
 }
 fn int(name: &'static str, default: f64, min: f64, max: f64) -> ParamSpec {
     ParamSpec {
         integer: true,
+        shown_for: vec![],
         ..num(name, default, min, max)
     }
 }
@@ -223,6 +245,7 @@ fn choice(name: &'static str, default: &'static str, options: Vec<&'static str>)
         group: "General",
         unit: None,
         integer: false,
+        shown_for: vec![],
     }
 }
 fn toggle(name: &'static str, default: bool) -> ParamSpec {
@@ -280,35 +303,73 @@ pub fn spec(type_id: &str) -> Option<&'static NodeSpec> {
     registry().iter().find(|s| s.type_id == type_id)
 }
 
-fn primitive(
-    type_id: &'static str,
-    title: &'static str,
-    description: &'static str,
-    params: Vec<ParamSpec>,
-) -> NodeSpec {
-    node(type_id, title, "Geometry", description)
-        .input("material", DataType::Material)
-        .output("geometry", DataType::Geometry)
-        .with([visible()])
-        .with(params)
-        .transform(ORIGIN, ORIGIN, UNIT)
+const SHAPES: [&str; 7] = [
+    "cube", "sphere", "cylinder", "cone", "plane", "torus", "text",
+];
+
+/// One Geometry node for every primitive: the shape is a setting, and
+/// each size setting shows for the shapes that use it.
+fn geometry() -> NodeSpec {
+    let mut spec = node(
+        "geometry.shape",
+        "Geometry",
+        "Geometry",
+        "A cube, sphere, cylinder, cone, plane, torus or extruded text.",
+    )
+    .input("material", DataType::Material)
+    .output("geometry", DataType::Geometry)
+    .with([choice("shape", "cube", SHAPES.to_vec()), visible()])
+    .with([
+        num("width", 1.0, 0.01, 100.0).only(&["cube", "plane"]),
+        num("height", 1.0, 0.01, 100.0).only(&["cube", "cylinder", "cone"]),
+        num("depth", 1.0, 0.01, 100.0).only(&["cube", "plane", "text"]),
+        num("radius", 0.5, 0.01, 30.0).only(&["sphere", "cylinder", "cone"]),
+        int("segments", 32.0, 3.0, 128.0).only(&["sphere"]),
+        int("rings", 20.0, 2.0, 128.0).only(&["sphere"]),
+        num("inner_radius", 0.35, 0.01, 30.0).only(&["torus"]),
+        num("outer_radius", 0.65, 0.02, 40.0).only(&["torus"]),
+        text("text", "GRAFIX").only(&["text"]),
+        num("size", 1.0, 0.05, 20.0).only(&["text"]),
+        num("letter_spacing", 1.0, 0.0, 4.0).only(&["text"]),
+        num("line_spacing", 1.0, 0.5, 4.0).only(&["text"]),
+        num("pixel_gap", 0.0, 0.0, 0.8).only(&["text"]),
+        choice("align", "center", vec!["left", "center", "right"]).only(&["text"]),
+    ])
+    .transform(ORIGIN, ORIGIN, UNIT);
+    spec.variant = Some("shape");
+    spec
 }
 
-fn cloner(type_id: &'static str, title: &'static str, description: &'static str) -> NodeSpec {
-    node(type_id, title, "Cloners", description)
-        .input("source", DataType::Geometry)
-        .inputs_many("effector", DataType::Effector)
-        .output("instances", DataType::InstanceSet)
-}
+const LAYOUTS: [&str; 4] = ["sphere", "grid", "ring", "spiral"];
 
-fn clone_settings(animate: &'static str) -> [ParamSpec; 3] {
-    [
+/// One Cloner for every layout: copies of a source shape over a sphere's
+/// surface, a grid, a ring or a rising spiral.
+fn cloner() -> NodeSpec {
+    let mut spec = node(
+        "clone.cloner",
+        "Cloner",
+        "Cloners",
+        "Copies a shape over a sphere, a grid, a ring or a spiral.",
+    )
+    .input("source", DataType::Geometry)
+    .inputs_many("effector", DataType::Effector)
+    .output("instances", DataType::InstanceSet)
+    .with([
+        choice("layout", "sphere", LAYOUTS.to_vec()),
+        int("count", 500.0, 0.0, 100_000.0),
+        num("radius", 3.4, 0.1, 30.0).only(&["sphere", "ring", "spiral"]),
+        num("spacing", 0.7, 0.05, 10.0).only(&["grid"]),
+        num("height", 4.0, 0.0, 60.0).only(&["spiral"]),
+        num("turns", 4.0, 0.1, 64.0).only(&["spiral"]),
         // Off keeps every copy at its source's size; on shrinks copies as
         // the count grows, as format 1 always did.
         toggle("auto_size", false),
         choice("mode", "custom", vec!["custom", "builtin", "unbatched"]).group("Rendering"),
-        choice("animate", animate, vec!["on", "off"]).group("Rendering"),
-    ]
+        choice("animate", "off", vec!["on", "off"]).group("Rendering"),
+    ])
+    .transform(ORIGIN, ORIGIN, UNIT);
+    spec.variant = Some("layout");
+    spec
 }
 
 fn effect(type_id: &'static str, title: &'static str, description: &'static str) -> NodeSpec {
@@ -344,41 +405,7 @@ fn build() -> Vec<NodeSpec> {
             .with([asset("asset_ref"), num("spin_speed", 0.0, -3.0, 3.0), visible()])
             .transform(ORIGIN, ORIGIN, UNIT),
         // Geometry
-        primitive("geometry.cube", "Cube", "Box with independent width, height and depth.", vec![
-            num("width", 1.0, 0.01, 100.0),
-            num("height", 1.0, 0.01, 100.0),
-            num("depth", 1.0, 0.01, 100.0),
-        ]),
-        primitive("geometry.sphere", "Sphere", "UV sphere with editable radius and resolution.", vec![
-            num("radius", 0.5, 0.01, 30.0),
-            int("segments", 32.0, 3.0, 128.0),
-            int("rings", 20.0, 2.0, 128.0),
-        ]),
-        primitive("geometry.cylinder", "Cylinder", "Capped cylinder.", vec![
-            num("radius", 0.5, 0.01, 30.0),
-            num("height", 1.0, 0.01, 100.0),
-        ]),
-        primitive("geometry.cone", "Cone", "Cone standing on its base.", vec![
-            num("radius", 0.5, 0.01, 30.0),
-            num("height", 1.0, 0.01, 100.0),
-        ]),
-        primitive("geometry.plane", "Plane", "Flat rectangle facing up.", vec![
-            num("width", 2.0, 0.01, 100.0),
-            num("depth", 2.0, 0.01, 100.0),
-        ]),
-        primitive("geometry.torus", "Torus", "Ring with inner and outer radius.", vec![
-            num("inner_radius", 0.35, 0.01, 30.0),
-            num("outer_radius", 0.65, 0.02, 40.0),
-        ]),
-        primitive("geometry.text", "Text", "Extruded block lettering built from your words.", vec![
-            text("text", "GRAFIX"),
-            num("size", 1.0, 0.05, 20.0),
-            num("depth", 0.25, 0.01, 10.0),
-            num("letter_spacing", 1.0, 0.0, 4.0),
-            num("line_spacing", 1.0, 0.5, 4.0),
-            num("pixel_gap", 0.0, 0.0, 0.8),
-            choice("align", "center", vec!["left", "center", "right"]),
-        ]),
+        geometry(),
         // Deformers
         node("deform.twist", "Twist", "Deformers", "Twist a mesh around one of its axes.")
             .input("source", Geometry)
@@ -437,27 +464,7 @@ fn build() -> Vec<NodeSpec> {
             .output("texture", Texture2D)
             .with([toggle("mirror", true)]),
         // Cloners
-        cloner("clone.fibonacci", "Sphere Cloner", "Even distribution over a spherical shell.")
-            .with([int("count", 2000.0, 0.0, 100_000.0), num("radius", 3.4, 0.1, 30.0)])
-            .with(clone_settings("on"))
-            .transform(ORIGIN, ORIGIN, UNIT),
-        cloner("clone.grid", "Grid Cloner", "Copies on a 3D grid.")
-            .with([int("count", 125.0, 0.0, 100_000.0), num("spacing", 0.7, 0.05, 10.0)])
-            .with(clone_settings("off"))
-            .transform(ORIGIN, ORIGIN, UNIT),
-        cloner("clone.radial", "Radial Cloner", "Copies around a ring.")
-            .with([int("count", 80.0, 0.0, 100_000.0), num("radius", 3.4, 0.1, 30.0)])
-            .with(clone_settings("off"))
-            .transform(ORIGIN, ORIGIN, UNIT),
-        cloner("clone.spiral", "Spiral Cloner", "Copies along a rising helix.")
-            .with([
-                int("count", 300.0, 0.0, 100_000.0),
-                num("radius", 2.5, 0.1, 30.0),
-                num("height", 4.0, 0.0, 60.0),
-                num("turns", 4.0, 0.1, 64.0),
-            ])
-            .with(clone_settings("off"))
-            .transform(ORIGIN, ORIGIN, UNIT),
+        cloner(),
         // Effectors
         node("effector.random", "Random Effector", "Effectors", "Seeded jitter and size variation per clone.")
             .output("effector", Effector)

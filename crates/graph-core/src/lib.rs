@@ -387,10 +387,13 @@ impl Document {
             // Dependency columns 230 units apart, stacked tightly so the
             // whole graph fits the editor pane at a readable zoom.
             Node::new("model", "asset.boombox", 0.0, 0.0),
-            Node::new("cube", "geometry.cube", 0.0, 96.0),
+            Node::new("cube", "geometry.shape", 0.0, 96.0),
             Node::new("material", "material.pbr", 0.0, 192.0),
             Node::new("field", "field.compute2d", 0.0, 330.0),
-            Node::new("clones", "clone.fibonacci", 230.0, 96.0).with("auto_size", json!(true)),
+            Node::new("clones", "clone.cloner", 230.0, 96.0)
+                .with("count", json!(2000))
+                .with("animate", json!("on"))
+                .with("auto_size", json!(true)),
             Node::new("light", "lighting.directional", 230.0, 240.0),
             // The default demo explicitly requests its decorative grid.
             Node::new("scene", "scene.compose", 460.0, 40.0).with("show_grid", json!(true)),

@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('clicking a palette node visibly adds and selects it', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add Cube' }).click();
+  await page.getByRole('button', { name: 'Add Geometry' }).click();
   console.log('AFTER CLICK:', await page.evaluate(() => ({
     nodeElements: document.querySelectorAll('.svelte-flow__node').length,
     graphNodes: (window as any).__grafixGraph?.nodes.length,
@@ -21,13 +21,13 @@ test('clicking a palette node visibly adds and selects it', async ({ page }) => 
   })));
   await expect(page.locator('.svelte-flow__node')).toHaveCount(6);
   await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Cube');
-  await expect(page.getByText('Added Cube')).toBeVisible();
+  await expect(page.getByText('Added Geometry')).toBeVisible();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
-  expect(graph.nodes.filter((n: any) => n.type === 'geometry.cube')).toHaveLength(2);
+  expect(graph.nodes.filter((n: any) => n.type === 'geometry.shape')).toHaveLength(2);
 });
 
 test('dragging a cloner into the graph exposes inactive status and activation', async ({ page }) => {
-  const palette = page.getByRole('button', { name: 'Add Sphere Cloner' });
+  const palette = page.getByRole('button', { name: 'Add Cloner' });
   const canvas = page.getByRole('application', { name: 'Node graph canvas' });
   await palette.dragTo(canvas, { targetPosition: { x: 320, y: 170 } });
   console.log('AFTER DRAG:', await page.evaluate(() => ({
@@ -38,7 +38,7 @@ test('dragging a cloner into the graph exposes inactive status and activation', 
     inspector: (document.querySelector('.inspector .node-title') as HTMLInputElement | null)?.value,
   })));
   await expect(page.locator('.svelte-flow__node')).toHaveCount(6);
-  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Sphere Cloner');
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Sphere cloner');
   await expect(page.getByText("Not connected to Output. Changes here won't affect the viewport.")).toBeVisible();
   await page.getByRole('button', { name: 'Connect to Scene' }).click();
   await expect(page.getByText('Connected to render output')).toBeVisible();
@@ -50,8 +50,8 @@ test('dragging a cloner into the graph exposes inactive status and activation', 
   expect(cloners).toContain('clones');
 });
 
-test('editing a connected Sphere Cloner count updates the graph runtime API', async ({ page }) => {
-  await page.locator('.svelte-flow__node').filter({ hasText: 'Sphere Cloner' }).click();
+test('editing a connected cloner count updates the graph runtime API', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="clones"]').click();
   await expect(page.getByText('Connected to render output')).toBeVisible();
   await page.locator('.inspector input[type="range"]').first().fill('4321');
   console.log('AFTER EDIT:', await page.evaluate(() => ({
@@ -128,9 +128,9 @@ test('orbit camera parameters remain live node settings', async ({ page }) => {
 test('Scene accepts two independent cube connections instead of replacing the first', async ({ page }) => {
   await page.locator('.svelte-flow__node').filter({ hasText: 'Cube' }).click();
   await page.getByRole('button', { name: 'Connect to Scene' }).click();
-  await page.getByRole('button', { name: 'Add Cube' }).click();
+  await page.getByRole('button', { name: 'Add Geometry' }).click();
   const second = await page.evaluate(() => (window as any).__grafixGraph.nodes
-    .filter((n: any) => n.type === 'geometry.cube').at(-1).id);
+    .filter((n: any) => n.type === 'geometry.shape').at(-1).id);
   await page.locator('.axis-control input[id$="position_x"]').fill('3');
   await page.getByRole('button', { name: 'Connect to Scene' }).click();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
@@ -171,7 +171,7 @@ test('bundled two-object composition loads and retains separate materials/lights
   await page.getByRole('combobox', { name: 'Load example' }).selectOption('two');
   await expect(page.getByText('Two materials example loaded.')).toBeVisible();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
-  expect(graph.nodes.filter((n: any) => n.type === 'geometry.cube')).toHaveLength(2);
+  expect(graph.nodes.filter((n: any) => n.type === 'geometry.shape' && n.params.shape === 'cube')).toHaveLength(2);
   expect(graph.nodes.filter((n: any) => n.type === 'material.pbr')).toHaveLength(2);
   expect(graph.nodes.filter((n: any) => n.type === 'lighting.directional')).toHaveLength(2);
   expect(graph.edges.filter((e: any) => e.to.node === 'scene' && e.to.port === 'geometry'))
@@ -191,7 +191,7 @@ test('engine statuses distinguish inactive nodes and approximate GPU PBR materia
     .toBeVisible();
   await expect(page.locator('.svelte-flow__node').filter({ hasText: 'PBR Material' }))
     .toContainText('Approximate');
-  await page.getByRole('button', { name: 'Add Cube' }).click();
+  await page.getByRole('button', { name: 'Add Geometry' }).click();
   await expect(page.locator('.inspector .inactive-note')).toContainText('Not connected to Output');
 });
 
@@ -242,22 +242,22 @@ test('quick add search creates a new live-ready primitive and supports precise s
   await exact.fill('2.75');
   await exact.blur();
   const current = await page.evaluate(() => (window as any).__grafixGraph);
-  const sphere = current.nodes.find((n: any) => n.type === 'geometry.sphere');
+  const sphere = current.nodes.find((n: any) => n.type === 'geometry.shape' && n.params.shape === 'sphere');
   expect(sphere.params.radius).toBe(2.75);
   expect(current.edges.some((e: any) => e.from.node === sphere.id && e.to.port === 'geometry')).toBe(true);
   await page.getByRole('button', { name: 'Reset radius' }).click();
   expect((await page.evaluate(() => (window as any).__grafixGraph))
-    .nodes.find((n: any) => n.type === 'geometry.sphere').params.radius).toBe(0.5);
+    .nodes.find((n: any) => n.params.shape === 'sphere').params.radius).toBe(0.5);
 });
 
 test('duplicate and rename a node without cloning its scene connections', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add Cube' }).click();
+  await page.getByRole('button', { name: 'Add Geometry' }).click();
   await page.getByRole('textbox', { name: 'Node name' }).fill('Hero cube');
   await page.getByRole('textbox', { name: 'Node name' }).blur();
   await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Hero cube');
   await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
   const current = await page.evaluate(() => (window as any).__grafixGraph);
-  const added = current.nodes.filter((n: any) => n.type === 'geometry.cube');
+  const added = current.nodes.filter((n: any) => n.type === 'geometry.shape');
   expect(added).toHaveLength(3);
   expect(added.at(-1).label).toBe('Hero cube copy');
   expect(current.edges.some((e: any) => e.from.node === added.at(-1).id)).toBe(false);
@@ -268,22 +268,51 @@ test('duplicate and rename a node without cloning its scene connections', async 
   expect(saved.nodes.find((n: any) => n.id === added.at(-1).id).label).toBe('Hero cube copy');
 });
 
-test('Grid and Radial Cloner nodes activate through scene and expose real parameters', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add Grid Cloner' }).click();
-  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Grid Cloner');
-  await page.getByRole('button', { name: 'Connect to Scene' }).click();
-  const grid = await page.evaluate(() => (window as any).__grafixGraph);
-  const activeGrid = grid.nodes.find((n: any) => n.type === 'clone.grid');
-  expect(grid.edges.some((e: any) => e.from.node === activeGrid.id &&
-    e.to.node === 'scene' && e.to.port === 'clones')).toBe(true);
-  await page.getByRole('button', { name: 'Add Radial Cloner' }).click();
-  await page.getByRole('button', { name: 'Connect to Scene' }).click();
-  const radial = await page.evaluate(() => (window as any).__grafixGraph);
-  const activeRadial = radial.nodes.find((n: any) => n.type === 'clone.radial');
-  expect(radial.edges.some((e: any) => e.from.node === activeRadial.id &&
-    e.to.node === 'scene' && e.to.port === 'clones')).toBe(true);
+test('searching a layout adds a Cloner set to it, live through the scene', async ({ page }) => {
+  for (const [query, title, layout] of [['grid', 'Grid cloner', 'grid'], ['ring', 'Ring cloner', 'ring']]) {
+    await page.getByRole('textbox', { name: 'Search nodes' }).fill(query);
+    await page.getByRole('button', { name: 'Add ' + title }).click();
+    await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue(title);
+    await page.getByRole('button', { name: 'Connect to Scene' }).click();
+    const graph = await page.evaluate(() => (window as any).__grafixGraph);
+    const cloner = graph.nodes.findLast((n: any) => n.type === 'clone.cloner');
+    expect(cloner.params.layout).toBe(layout);
+    expect(graph.edges.some((e: any) => e.from.node === cloner.id &&
+      e.to.node === 'scene' && e.to.port === 'clones')).toBe(true);
+  }
 });
 
+test('a Geometry node changes shape in its settings, keeping its cables and shared values', async ({ page }) => {
+  const edgesBefore = await page.evaluate(() => (window as any).__grafixGraph.edges);
+  await page.locator('.svelte-flow__node[data-id="cube"]').click();
+  // A cube shows width and height, not a radius.
+  await expect(page.getByRole('spinbutton', { name: 'Exact width' })).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Exact radius' })).toHaveCount(0);
+  const height = page.getByRole('spinbutton', { name: 'Exact height' });
+  await height.fill('3');
+  await height.blur();
+  await page.locator('#cube-shape').selectOption('cylinder');
+  // A cylinder shares height with the cube, adds a radius and has no width.
+  await expect(page.getByRole('spinbutton', { name: 'Exact radius' })).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Exact width' })).toHaveCount(0);
+  await expect(page.getByRole('spinbutton', { name: 'Exact height' })).toHaveValue('3');
+  await expect(page.locator('.svelte-flow__node[data-id="cube"]')).toContainText('Cylinder');
+  const graph = await page.evaluate(() => (window as any).__grafixGraph);
+  const cube = graph.nodes.find((n: any) => n.id === 'cube');
+  expect(cube.type).toBe('geometry.shape');
+  expect(cube.params.shape).toBe('cylinder');
+  expect(cube.params.height).toBe(3);
+  expect(graph.edges).toEqual(edgesBefore);
+});
+
+test('a format 1 project with separate Cube and Sphere Cloner nodes opens as Geometry and Cloner', async ({ page }) => {
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('two');
+  await expect(page.getByText('Two materials example loaded.')).toBeVisible();
+  const graph = await page.evaluate(() => (window as any).__grafixGraph);
+  expect(graph.format_version).toBe(2);
+  expect(graph.nodes.some((n: any) => n.type.startsWith('geometry.') && n.type !== 'geometry.shape')).toBe(false);
+  await expect(page.locator('.svelte-flow__node').filter({ hasText: 'Cube' })).toHaveCount(2);
+});
 
 test('viewport selection updates graph inspector and framing targets the selected object', async ({ page }) => {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('grafix:viewport-select',

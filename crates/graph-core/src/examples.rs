@@ -161,10 +161,14 @@ fn particle_fountain() -> Document {
     )
     .add(
         "floor",
-        "geometry.plane",
+        "geometry.shape",
         230.0,
         220.0,
-        &[("width", json!(30.0)), ("depth", json!(30.0))],
+        &[
+            ("shape", json!("plane")),
+            ("width", json!(30.0)),
+            ("depth", json!(30.0)),
+        ],
     )
     .add(
         "ground",
@@ -224,10 +228,11 @@ fn signal_garden() -> Document {
     );
     b.add(
         "cube",
-        "geometry.cube",
+        "geometry.shape",
         0.0,
         0.0,
         &[
+            ("shape", json!("cube")),
             ("width", json!(0.14)),
             ("height", json!(0.14)),
             ("depth", json!(0.14)),
@@ -247,10 +252,11 @@ fn signal_garden() -> Document {
     )
     .add(
         "helix",
-        "clone.spiral",
+        "clone.cloner",
         230.0,
         0.0,
         &[
+            ("layout", json!("spiral")),
             ("count", json!(420.0)),
             ("radius", json!(2.5)),
             ("height", json!(5.0)),
@@ -366,10 +372,11 @@ fn bass_bloom() -> Document {
     );
     b.add(
         "bead",
-        "geometry.sphere",
+        "geometry.shape",
         0.0,
         0.0,
         &[
+            ("shape", json!("sphere")),
             ("radius", json!(0.5)),
             ("segments", json!(12.0)),
             ("rings", json!(8.0)),
@@ -396,10 +403,12 @@ fn bass_bloom() -> Document {
     )
     .add(
         "swarm",
-        "clone.fibonacci",
+        "clone.cloner",
         230.0,
         0.0,
         &[
+            ("layout", json!("sphere")),
+            ("animate", json!("on")),
             ("count", json!(3000.0)),
             ("radius", json!(3.4)),
             ("auto_size", json!(true)),
@@ -495,10 +504,14 @@ fn light_rig() -> Document {
     );
     b.add(
         "floor",
-        "geometry.plane",
+        "geometry.shape",
         230.0,
         0.0,
-        &[("width", json!(24.0)), ("depth", json!(24.0))],
+        &[
+            ("shape", json!("plane")),
+            ("width", json!(24.0)),
+            ("depth", json!(24.0)),
+        ],
     )
     .add(
         "concrete",
@@ -513,10 +526,11 @@ fn light_rig() -> Document {
     )
     .add(
         "pillar",
-        "geometry.cylinder",
+        "geometry.shape",
         0.0,
         110.0,
         &[
+            ("shape", json!("cylinder")),
             ("radius", json!(0.3)),
             ("height", json!(2.4)),
             ("position_y", json!(1.2)),
@@ -524,10 +538,11 @@ fn light_rig() -> Document {
     )
     .add(
         "pillars",
-        "clone.radial",
+        "clone.cloner",
         230.0,
         110.0,
         &[
+            ("layout", json!("ring")),
             ("count", json!(10.0)),
             ("radius", json!(6.0)),
             ("mode", json!("builtin")),
@@ -536,10 +551,11 @@ fn light_rig() -> Document {
     )
     .add(
         "orb",
-        "geometry.sphere",
+        "geometry.shape",
         230.0,
         220.0,
         &[
+            ("shape", json!("sphere")),
             ("radius", json!(0.9)),
             ("position_y", json!(1.0)),
             ("segments", json!(64.0)),
@@ -686,10 +702,11 @@ fn fog_field() -> Document {
     );
     b.add(
         "slab",
-        "geometry.cube",
+        "geometry.shape",
         0.0,
         0.0,
         &[
+            ("shape", json!("cube")),
             ("width", json!(0.5)),
             ("height", json!(4.0)),
             ("depth", json!(0.5)),
@@ -714,10 +731,11 @@ fn fog_field() -> Document {
         let id = format!("ring_{}", i + 1);
         b.add(
             &id,
-            "clone.radial",
+            "clone.cloner",
             230.0,
             i as f32 * 96.0,
             &[
+                ("layout", json!("ring")),
                 ("count", json!(count)),
                 ("radius", json!(radius)),
                 ("mode", json!("builtin")),
@@ -730,10 +748,14 @@ fn fog_field() -> Document {
     }
     b.add(
         "floor",
-        "geometry.plane",
+        "geometry.shape",
         230.0,
         400.0,
-        &[("width", json!(80.0)), ("depth", json!(80.0))],
+        &[
+            ("shape", json!("plane")),
+            ("width", json!(80.0)),
+            ("depth", json!(80.0)),
+        ],
     )
     .add(
         "sun",
@@ -864,10 +886,11 @@ fn texture_lab() -> Document {
     )
     .add(
         "box",
-        "geometry.cube",
+        "geometry.shape",
         460.0,
         0.0,
         &[
+            ("shape", json!("cube")),
             ("position_x", json!(-2.4)),
             ("position_y", json!(0.6)),
             ("width", json!(1.2)),
@@ -877,10 +900,11 @@ fn texture_lab() -> Document {
     )
     .add(
         "ball",
-        "geometry.sphere",
+        "geometry.shape",
         460.0,
         96.0,
         &[
+            ("shape", json!("sphere")),
             ("position_y", json!(0.8)),
             ("radius", json!(0.8)),
             ("segments", json!(64.0)),
@@ -889,10 +913,11 @@ fn texture_lab() -> Document {
     )
     .add(
         "ring",
-        "geometry.torus",
+        "geometry.shape",
         460.0,
         192.0,
         &[
+            ("shape", json!("torus")),
             ("position_x", json!(2.4)),
             ("position_y", json!(0.8)),
             ("rotation_x", json!(70.0)),
@@ -900,10 +925,11 @@ fn texture_lab() -> Document {
     )
     .add(
         "screen",
-        "geometry.plane",
+        "geometry.shape",
         460.0,
         288.0,
         &[
+            ("shape", json!("plane")),
             ("width", json!(6.4)),
             ("depth", json!(3.6)),
             ("position_y", json!(3.4)),
@@ -950,10 +976,11 @@ fn type_specimen() -> Document {
     );
     b.add(
         "title",
-        "geometry.text",
+        "geometry.shape",
         0.0,
         0.0,
         &[
+            ("shape", json!("text")),
             ("text", json!("GRAFIX")),
             ("size", json!(2.2)),
             ("depth", json!(0.7)),
@@ -962,10 +989,11 @@ fn type_specimen() -> Document {
     )
     .add(
         "subtitle",
-        "geometry.text",
+        "geometry.shape",
         0.0,
         110.0,
         &[
+            ("shape", json!("text")),
             ("text", json!("LIVE VISUALS")),
             ("size", json!(0.7)),
             ("depth", json!(0.2)),
@@ -1045,10 +1073,14 @@ fn kaleido_grade() -> Document {
     );
     b.add(
         "shard",
-        "geometry.cone",
+        "geometry.shape",
         0.0,
         0.0,
-        &[("radius", json!(0.06)), ("height", json!(0.2))],
+        &[
+            ("shape", json!("cone")),
+            ("radius", json!(0.06)),
+            ("height", json!(0.2)),
+        ],
     )
     .add(
         "paint",
@@ -1070,10 +1102,15 @@ fn kaleido_grade() -> Document {
     )
     .add(
         "cluster",
-        "clone.fibonacci",
+        "clone.cloner",
         230.0,
         0.0,
-        &[("count", json!(1500.0)), ("radius", json!(2.6))],
+        &[
+            ("layout", json!("sphere")),
+            ("animate", json!("on")),
+            ("count", json!(1500.0)),
+            ("radius", json!(2.6)),
+        ],
     )
     .add(
         "sun",
@@ -1189,10 +1226,11 @@ fn echoes() -> Document {
     );
     b.add(
         "chip",
-        "geometry.cube",
+        "geometry.shape",
         0.0,
         0.0,
         &[
+            ("shape", json!("cube")),
             ("width", json!(0.25)),
             ("height", json!(0.25)),
             ("depth", json!(0.25)),
@@ -1211,10 +1249,14 @@ fn echoes() -> Document {
     )
     .add(
         "ring",
-        "clone.radial",
+        "clone.cloner",
         230.0,
         0.0,
-        &[("count", json!(12.0)), ("radius", json!(3.0))],
+        &[
+            ("layout", json!("ring")),
+            ("count", json!(12.0)),
+            ("radius", json!(3.0)),
+        ],
     )
     .add(
         "spin",
@@ -1276,10 +1318,11 @@ fn liquid_metal() -> Document {
     );
     b.add(
         "blob",
-        "geometry.sphere",
+        "geometry.shape",
         0.0,
         0.0,
         &[
+            ("shape", json!("sphere")),
             ("radius", json!(1.5)),
             ("segments", json!(128.0)),
             ("rings", json!(96.0)),
@@ -1311,10 +1354,11 @@ fn liquid_metal() -> Document {
     )
     .add(
         "grain",
-        "geometry.cube",
+        "geometry.shape",
         0.0,
         220.0,
         &[
+            ("shape", json!("cube")),
             ("width", json!(0.07)),
             ("height", json!(0.07)),
             ("depth", json!(0.07)),
@@ -1334,10 +1378,11 @@ fn liquid_metal() -> Document {
     )
     .add(
         "dust",
-        "clone.fibonacci",
+        "clone.cloner",
         230.0,
         220.0,
         &[
+            ("layout", json!("sphere")),
             ("count", json!(1500.0)),
             ("radius", json!(4.4)),
             ("animate", json!("off")),

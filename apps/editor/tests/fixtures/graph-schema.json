@@ -221,7 +221,7 @@
   },
   {
     "category": "Geometry",
-    "description": "Box with independent width, height and depth.",
+    "description": "A cube, sphere, cylinder, cone, plane, torus or extruded text.",
     "inputs": [
       {
         "data_type": "material",
@@ -236,6 +236,21 @@
     ],
     "params": [
       {
+        "default": "cube",
+        "group": "General",
+        "kind": "enum",
+        "name": "shape",
+        "options": [
+          "cube",
+          "sphere",
+          "cylinder",
+          "cone",
+          "plane",
+          "torus",
+          "text"
+        ]
+      },
+      {
         "default": true,
         "group": "Object",
         "kind": "bool",
@@ -247,7 +262,11 @@
         "kind": "number",
         "max": 100.0,
         "min": 0.01,
-        "name": "width"
+        "name": "width",
+        "shown_for": [
+          "cube",
+          "plane"
+        ]
       },
       {
         "default": 1.0,
@@ -255,7 +274,12 @@
         "kind": "number",
         "max": 100.0,
         "min": 0.01,
-        "name": "height"
+        "name": "height",
+        "shown_for": [
+          "cube",
+          "cylinder",
+          "cone"
+        ]
       },
       {
         "default": 1.0,
@@ -263,111 +287,12 @@
         "kind": "number",
         "max": 100.0,
         "min": 0.01,
-        "name": "depth"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_x",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_y",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_z",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_x",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_y",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_z",
-        "unit": "°"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_x"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_y"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_z"
-      }
-    ],
-    "title": "Cube",
-    "type_id": "geometry.cube"
-  },
-  {
-    "category": "Geometry",
-    "description": "UV sphere with editable radius and resolution.",
-    "inputs": [
-      {
-        "data_type": "material",
-        "name": "material"
-      }
-    ],
-    "outputs": [
-      {
-        "data_type": "geometry",
-        "name": "geometry"
-      }
-    ],
-    "params": [
-      {
-        "default": true,
-        "group": "Object",
-        "kind": "bool",
-        "name": "visible"
+        "name": "depth",
+        "shown_for": [
+          "cube",
+          "plane",
+          "text"
+        ]
       },
       {
         "default": 0.5,
@@ -375,7 +300,12 @@
         "kind": "number",
         "max": 30.0,
         "min": 0.01,
-        "name": "radius"
+        "name": "radius",
+        "shown_for": [
+          "sphere",
+          "cylinder",
+          "cone"
+        ]
       },
       {
         "default": 32.0,
@@ -384,7 +314,10 @@
         "kind": "number",
         "max": 128.0,
         "min": 3.0,
-        "name": "segments"
+        "name": "segments",
+        "shown_for": [
+          "sphere"
+        ]
       },
       {
         "default": 20.0,
@@ -393,471 +326,10 @@
         "kind": "number",
         "max": 128.0,
         "min": 2.0,
-        "name": "rings"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_x",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_y",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_z",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_x",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_y",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_z",
-        "unit": "°"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_x"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_y"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_z"
-      }
-    ],
-    "title": "Sphere",
-    "type_id": "geometry.sphere"
-  },
-  {
-    "category": "Geometry",
-    "description": "Capped cylinder.",
-    "inputs": [
-      {
-        "data_type": "material",
-        "name": "material"
-      }
-    ],
-    "outputs": [
-      {
-        "data_type": "geometry",
-        "name": "geometry"
-      }
-    ],
-    "params": [
-      {
-        "default": true,
-        "group": "Object",
-        "kind": "bool",
-        "name": "visible"
-      },
-      {
-        "default": 0.5,
-        "group": "General",
-        "kind": "number",
-        "max": 30.0,
-        "min": 0.01,
-        "name": "radius"
-      },
-      {
-        "default": 1.0,
-        "group": "General",
-        "kind": "number",
-        "max": 100.0,
-        "min": 0.01,
-        "name": "height"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_x",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_y",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_z",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_x",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_y",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_z",
-        "unit": "°"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_x"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_y"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_z"
-      }
-    ],
-    "title": "Cylinder",
-    "type_id": "geometry.cylinder"
-  },
-  {
-    "category": "Geometry",
-    "description": "Cone standing on its base.",
-    "inputs": [
-      {
-        "data_type": "material",
-        "name": "material"
-      }
-    ],
-    "outputs": [
-      {
-        "data_type": "geometry",
-        "name": "geometry"
-      }
-    ],
-    "params": [
-      {
-        "default": true,
-        "group": "Object",
-        "kind": "bool",
-        "name": "visible"
-      },
-      {
-        "default": 0.5,
-        "group": "General",
-        "kind": "number",
-        "max": 30.0,
-        "min": 0.01,
-        "name": "radius"
-      },
-      {
-        "default": 1.0,
-        "group": "General",
-        "kind": "number",
-        "max": 100.0,
-        "min": 0.01,
-        "name": "height"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_x",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_y",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_z",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_x",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_y",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_z",
-        "unit": "°"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_x"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_y"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_z"
-      }
-    ],
-    "title": "Cone",
-    "type_id": "geometry.cone"
-  },
-  {
-    "category": "Geometry",
-    "description": "Flat rectangle facing up.",
-    "inputs": [
-      {
-        "data_type": "material",
-        "name": "material"
-      }
-    ],
-    "outputs": [
-      {
-        "data_type": "geometry",
-        "name": "geometry"
-      }
-    ],
-    "params": [
-      {
-        "default": true,
-        "group": "Object",
-        "kind": "bool",
-        "name": "visible"
-      },
-      {
-        "default": 2.0,
-        "group": "General",
-        "kind": "number",
-        "max": 100.0,
-        "min": 0.01,
-        "name": "width"
-      },
-      {
-        "default": 2.0,
-        "group": "General",
-        "kind": "number",
-        "max": 100.0,
-        "min": 0.01,
-        "name": "depth"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_x",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_y",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_z",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_x",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_y",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_z",
-        "unit": "°"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_x"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_y"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_z"
-      }
-    ],
-    "title": "Plane",
-    "type_id": "geometry.plane"
-  },
-  {
-    "category": "Geometry",
-    "description": "Ring with inner and outer radius.",
-    "inputs": [
-      {
-        "data_type": "material",
-        "name": "material"
-      }
-    ],
-    "outputs": [
-      {
-        "data_type": "geometry",
-        "name": "geometry"
-      }
-    ],
-    "params": [
-      {
-        "default": true,
-        "group": "Object",
-        "kind": "bool",
-        "name": "visible"
+        "name": "rings",
+        "shown_for": [
+          "sphere"
+        ]
       },
       {
         "default": 0.35,
@@ -865,7 +337,10 @@
         "kind": "number",
         "max": 30.0,
         "min": 0.01,
-        "name": "inner_radius"
+        "name": "inner_radius",
+        "shown_for": [
+          "torus"
+        ]
       },
       {
         "default": 0.65,
@@ -873,117 +348,19 @@
         "kind": "number",
         "max": 40.0,
         "min": 0.02,
-        "name": "outer_radius"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_x",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_y",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_z",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_x",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_y",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_z",
-        "unit": "°"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_x"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_y"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_z"
-      }
-    ],
-    "title": "Torus",
-    "type_id": "geometry.torus"
-  },
-  {
-    "category": "Geometry",
-    "description": "Extruded block lettering built from your words.",
-    "inputs": [
-      {
-        "data_type": "material",
-        "name": "material"
-      }
-    ],
-    "outputs": [
-      {
-        "data_type": "geometry",
-        "name": "geometry"
-      }
-    ],
-    "params": [
-      {
-        "default": true,
-        "group": "Object",
-        "kind": "bool",
-        "name": "visible"
+        "name": "outer_radius",
+        "shown_for": [
+          "torus"
+        ]
       },
       {
         "default": "GRAFIX",
         "group": "General",
         "kind": "text",
-        "name": "text"
+        "name": "text",
+        "shown_for": [
+          "text"
+        ]
       },
       {
         "default": 1.0,
@@ -991,15 +368,10 @@
         "kind": "number",
         "max": 20.0,
         "min": 0.05,
-        "name": "size"
-      },
-      {
-        "default": 0.25,
-        "group": "General",
-        "kind": "number",
-        "max": 10.0,
-        "min": 0.01,
-        "name": "depth"
+        "name": "size",
+        "shown_for": [
+          "text"
+        ]
       },
       {
         "default": 1.0,
@@ -1007,7 +379,10 @@
         "kind": "number",
         "max": 4.0,
         "min": 0.0,
-        "name": "letter_spacing"
+        "name": "letter_spacing",
+        "shown_for": [
+          "text"
+        ]
       },
       {
         "default": 1.0,
@@ -1015,7 +390,10 @@
         "kind": "number",
         "max": 4.0,
         "min": 0.5,
-        "name": "line_spacing"
+        "name": "line_spacing",
+        "shown_for": [
+          "text"
+        ]
       },
       {
         "default": 0.0,
@@ -1023,7 +401,10 @@
         "kind": "number",
         "max": 0.8,
         "min": 0.0,
-        "name": "pixel_gap"
+        "name": "pixel_gap",
+        "shown_for": [
+          "text"
+        ]
       },
       {
         "default": "center",
@@ -1034,6 +415,9 @@
           "left",
           "center",
           "right"
+        ],
+        "shown_for": [
+          "text"
         ]
       },
       {
@@ -1115,8 +499,9 @@
         "name": "scale_z"
       }
     ],
-    "title": "Text",
-    "type_id": "geometry.text"
+    "title": "Geometry",
+    "type_id": "geometry.shape",
+    "variant": "shape"
   },
   {
     "category": "Deformers",
@@ -1569,7 +954,7 @@
   },
   {
     "category": "Cloners",
-    "description": "Even distribution over a spherical shell.",
+    "description": "Copies a shape over a sphere, a grid, a ring or a spiral.",
     "inputs": [
       {
         "data_type": "geometry",
@@ -1589,7 +974,19 @@
     ],
     "params": [
       {
-        "default": 2000.0,
+        "default": "sphere",
+        "group": "General",
+        "kind": "enum",
+        "name": "layout",
+        "options": [
+          "sphere",
+          "grid",
+          "ring",
+          "spiral"
+        ]
+      },
+      {
+        "default": 500.0,
         "group": "General",
         "integer": true,
         "kind": "number",
@@ -1603,146 +1000,12 @@
         "kind": "number",
         "max": 30.0,
         "min": 0.1,
-        "name": "radius"
-      },
-      {
-        "default": false,
-        "group": "General",
-        "kind": "bool",
-        "name": "auto_size"
-      },
-      {
-        "default": "custom",
-        "group": "Rendering",
-        "kind": "enum",
-        "name": "mode",
-        "options": [
-          "custom",
-          "builtin",
-          "unbatched"
+        "name": "radius",
+        "shown_for": [
+          "sphere",
+          "ring",
+          "spiral"
         ]
-      },
-      {
-        "default": "on",
-        "group": "Rendering",
-        "kind": "enum",
-        "name": "animate",
-        "options": [
-          "on",
-          "off"
-        ]
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_x",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_y",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_z",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_x",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_y",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_z",
-        "unit": "°"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_x"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_y"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_z"
-      }
-    ],
-    "title": "Sphere Cloner",
-    "type_id": "clone.fibonacci"
-  },
-  {
-    "category": "Cloners",
-    "description": "Copies on a 3D grid.",
-    "inputs": [
-      {
-        "data_type": "geometry",
-        "name": "source"
-      },
-      {
-        "data_type": "effector",
-        "multiple": true,
-        "name": "effector"
-      }
-    ],
-    "outputs": [
-      {
-        "data_type": "instance_set",
-        "name": "instances"
-      }
-    ],
-    "params": [
-      {
-        "default": 125.0,
-        "group": "General",
-        "integer": true,
-        "kind": "number",
-        "max": 100000.0,
-        "min": 0.0,
-        "name": "count"
       },
       {
         "default": 0.7,
@@ -1750,301 +1013,10 @@
         "kind": "number",
         "max": 10.0,
         "min": 0.05,
-        "name": "spacing"
-      },
-      {
-        "default": false,
-        "group": "General",
-        "kind": "bool",
-        "name": "auto_size"
-      },
-      {
-        "default": "custom",
-        "group": "Rendering",
-        "kind": "enum",
-        "name": "mode",
-        "options": [
-          "custom",
-          "builtin",
-          "unbatched"
+        "name": "spacing",
+        "shown_for": [
+          "grid"
         ]
-      },
-      {
-        "default": "off",
-        "group": "Rendering",
-        "kind": "enum",
-        "name": "animate",
-        "options": [
-          "on",
-          "off"
-        ]
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_x",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_y",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_z",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_x",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_y",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_z",
-        "unit": "°"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_x"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_y"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_z"
-      }
-    ],
-    "title": "Grid Cloner",
-    "type_id": "clone.grid"
-  },
-  {
-    "category": "Cloners",
-    "description": "Copies around a ring.",
-    "inputs": [
-      {
-        "data_type": "geometry",
-        "name": "source"
-      },
-      {
-        "data_type": "effector",
-        "multiple": true,
-        "name": "effector"
-      }
-    ],
-    "outputs": [
-      {
-        "data_type": "instance_set",
-        "name": "instances"
-      }
-    ],
-    "params": [
-      {
-        "default": 80.0,
-        "group": "General",
-        "integer": true,
-        "kind": "number",
-        "max": 100000.0,
-        "min": 0.0,
-        "name": "count"
-      },
-      {
-        "default": 3.4,
-        "group": "General",
-        "kind": "number",
-        "max": 30.0,
-        "min": 0.1,
-        "name": "radius"
-      },
-      {
-        "default": false,
-        "group": "General",
-        "kind": "bool",
-        "name": "auto_size"
-      },
-      {
-        "default": "custom",
-        "group": "Rendering",
-        "kind": "enum",
-        "name": "mode",
-        "options": [
-          "custom",
-          "builtin",
-          "unbatched"
-        ]
-      },
-      {
-        "default": "off",
-        "group": "Rendering",
-        "kind": "enum",
-        "name": "animate",
-        "options": [
-          "on",
-          "off"
-        ]
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_x",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_y",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 100.0,
-        "min": -100.0,
-        "name": "position_z",
-        "unit": "m"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_x",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_y",
-        "unit": "°"
-      },
-      {
-        "default": 0.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 360.0,
-        "min": -360.0,
-        "name": "rotation_z",
-        "unit": "°"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_x"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_y"
-      },
-      {
-        "default": 1.0,
-        "group": "Transform",
-        "kind": "number",
-        "max": 1000.0,
-        "min": 0.001,
-        "name": "scale_z"
-      }
-    ],
-    "title": "Radial Cloner",
-    "type_id": "clone.radial"
-  },
-  {
-    "category": "Cloners",
-    "description": "Copies along a rising helix.",
-    "inputs": [
-      {
-        "data_type": "geometry",
-        "name": "source"
-      },
-      {
-        "data_type": "effector",
-        "multiple": true,
-        "name": "effector"
-      }
-    ],
-    "outputs": [
-      {
-        "data_type": "instance_set",
-        "name": "instances"
-      }
-    ],
-    "params": [
-      {
-        "default": 300.0,
-        "group": "General",
-        "integer": true,
-        "kind": "number",
-        "max": 100000.0,
-        "min": 0.0,
-        "name": "count"
-      },
-      {
-        "default": 2.5,
-        "group": "General",
-        "kind": "number",
-        "max": 30.0,
-        "min": 0.1,
-        "name": "radius"
       },
       {
         "default": 4.0,
@@ -2052,7 +1024,10 @@
         "kind": "number",
         "max": 60.0,
         "min": 0.0,
-        "name": "height"
+        "name": "height",
+        "shown_for": [
+          "spiral"
+        ]
       },
       {
         "default": 4.0,
@@ -2060,7 +1035,10 @@
         "kind": "number",
         "max": 64.0,
         "min": 0.1,
-        "name": "turns"
+        "name": "turns",
+        "shown_for": [
+          "spiral"
+        ]
       },
       {
         "default": false,
@@ -2168,8 +1146,9 @@
         "name": "scale_z"
       }
     ],
-    "title": "Spiral Cloner",
-    "type_id": "clone.spiral"
+    "title": "Cloner",
+    "type_id": "clone.cloner",
+    "variant": "layout"
   },
   {
     "category": "Effectors",

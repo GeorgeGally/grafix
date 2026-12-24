@@ -81,15 +81,17 @@ pub enum SceneKind {
     Model,
 }
 
-pub fn scene_kind(type_id: &str) -> Option<SceneKind> {
-    match type_id {
-        "geometry.cube" => Some(SceneKind::Cube),
-        "geometry.sphere" => Some(SceneKind::Sphere),
-        "geometry.cylinder" => Some(SceneKind::Cylinder),
-        "geometry.cone" => Some(SceneKind::Cone),
-        "geometry.plane" => Some(SceneKind::Plane),
-        "geometry.torus" => Some(SceneKind::Torus),
-        "geometry.text" => Some(SceneKind::Text),
+pub fn scene_kind(node: &Node) -> Option<SceneKind> {
+    match node.type_id.as_str() {
+        "geometry.shape" => Some(match option(node, "shape", "cube") {
+            "sphere" => SceneKind::Sphere,
+            "cylinder" => SceneKind::Cylinder,
+            "cone" => SceneKind::Cone,
+            "plane" => SceneKind::Plane,
+            "torus" => SceneKind::Torus,
+            "text" => SceneKind::Text,
+            _ => SceneKind::Cube,
+        }),
         "asset.boombox" | "asset.glb" => Some(SceneKind::Model),
         _ => None,
     }
@@ -124,11 +126,10 @@ impl Default for GeometryDesc {
 
 fn geometry_for(node: &Node) -> GeometryDesc {
     let d = GeometryDesc::default();
-    let plane = node.type_id == "geometry.plane";
     GeometryDesc {
-        width: number(node, "width", if plane { 2.0 } else { d.width }),
+        width: number(node, "width", d.width),
         height: number(node, "height", d.height),
-        depth: number(node, "depth", if plane { 2.0 } else { d.depth }),
+        depth: number(node, "depth", d.depth),
         radius: number(node, "radius", d.radius),
         inner_radius: number(node, "inner_radius", d.inner_radius),
         outer_radius: number(node, "outer_radius", d.outer_radius),
@@ -150,7 +151,7 @@ pub struct TextDesc {
 }
 
 fn text_for(node: &Node) -> Option<TextDesc> {
-    (node.type_id == "geometry.text").then(|| TextDesc {
+    (scene_kind(node) == Some(SceneKind::Text)).then(|| TextDesc {
         text: node
             .params
             .get("text")
@@ -158,7 +159,7 @@ fn text_for(node: &Node) -> Option<TextDesc> {
             .unwrap_or("GRAFIX")
             .to_owned(),
         size: number(node, "size", 1.0),
-        depth: number(node, "depth", 0.25),
+        depth: number(node, "depth", 1.0),
         letter_spacing: number(node, "letter_spacing", 1.0),
         line_spacing: number(node, "line_spacing", 1.0),
         pixel_gap: number(node, "pixel_gap", 0.0),
@@ -215,7 +216,7 @@ impl ShapeDesc {
 pub(crate) fn resolve_base<'a>(doc: &'a Document, node: &'a Node) -> Option<&'a Node> {
     let mut current = node;
     for _ in 0..64 {
-        if scene_kind(&current.type_id).is_some_and(|k| k != SceneKind::Model) {
+        if scene_kind(current).is_some_and(|k| k != SceneKind::Model) {
             return Some(current);
         }
         if !current.type_id.starts_with("deform.") {
@@ -234,7 +235,7 @@ fn resolve_shape<'a>(
     let mut deforms = Vec::new();
     let mut current = node;
     for _ in 0..64 {
-        if let Some(kind) = scene_kind(&current.type_id).filter(|k| *k != SceneKind::Model) {
+        if let Some(kind) = scene_kind(current).filter(|k| *k != SceneKind::Model) {
             deforms.reverse();
             return Some((
                 current,
@@ -713,28 +714,20 @@ fn clone_set_for(
             _ => {}
         }
     }
-    let (distribution, count, animate) = match cloner.type_id.as_str() {
-        "clone.grid" => (CloneDistribution::Grid, 125.0, "off"),
-        "clone.radial" => (CloneDistribution::Radial, 80.0, "off"),
-        "clone.spiral" => (CloneDistribution::Spiral, 300.0, "off"),
-        _ => (CloneDistribution::Fibonacci, 2000.0, "on"),
+    let distribution = match option(cloner, "layout", "sphere") {
+        "grid" => CloneDistribution::Grid,
+        "ring" => CloneDistribution::Radial,
+        "spiral" => CloneDistribution::Spiral,
+        _ => CloneDistribution::Fibonacci,
     };
     Some(CloneSetDesc {
         id: cloner.id.clone(),
         distribution,
-        count: number(cloner, "count", count) as u32,
+        count: number(cloner, "count", 500.0) as u32,
         mode: option(cloner, "mode", "custom").to_owned(),
-        animate: option(cloner, "animate", animate) == "on",
+        animate: option(cloner, "animate", "off") == "on",
         auto_size: flag(cloner, "auto_size", false),
-        radius: number(
-            cloner,
-            "radius",
-            if distribution == CloneDistribution::Spiral {
-                2.5
-            } else {
-                3.4
-            },
-        ),
+        radius: number(cloner, "radius", 3.4),
         spacing: number(cloner, "spacing", 0.7),
         height: number(cloner, "height", 4.0),
         turns: number(cloner, "turns", 4.0),

@@ -90,6 +90,7 @@
     const grouped = new Map<string, NodeSpec['params']>();
     for (const param of selectedSpec.params) {
       if (/^(position|rotation|scale)_[xyz]$/.test(param.name)) continue;
+      if (selected && !applies(param, selected, selectedSpec)) continue;
       if (propertySearch && !(param.name + ' ' + param.group)
         .toLowerCase().includes(propertySearch.trim().toLowerCase())) continue;
       const group = param.group ?? 'General';
@@ -98,14 +99,34 @@
     }
     return [...grouped].map(([name, params]) => ({ name, params }));
   });
-  const results = $derived(catalog.filter((s) =>
-    (s.title + ' ' + s.category + ' ' + s.type_id).toLowerCase().includes(search.toLowerCase())));
+  // What the palette and quick add offer. A node with a variant is one
+  // entry, plus one per variant while searching, so "torus" finds a
+  // Geometry set to Torus.
+  interface Entry { key: string; spec: NodeSpec; title: string; preset?: Record<string, GraphParamValue> }
+  function entries(query: string): Entry[] {
+    const q = query.trim().toLowerCase();
+    const found: Entry[] = [];
+    for (const spec of catalog) {
+      if ((spec.title + ' ' + spec.category + ' ' + spec.type_id).toLowerCase().includes(q)) {
+        found.push({ key: spec.type_id, spec, title: spec.title });
+      }
+      const options = spec.variant && q ? spec.params.find((p) => p.name === spec.variant)?.options ?? [] : [];
+      for (const option of options) {
+        const title = variantName(spec, option);
+        if (title.toLowerCase().includes(q)) {
+          found.push({ key: spec.type_id + ':' + option, spec, title, preset: { [spec.variant!]: option } });
+        }
+      }
+    }
+    return found;
+  }
+  const results = $derived(entries(search));
 
   const paletteGroups = $derived.by(() => {
-    const groups = new Map<string, NodeSpec[]>();
-    for (const spec of results) {
-      if (!groups.has(spec.category)) groups.set(spec.category, []);
-      groups.get(spec.category)!.push(spec);
+    const groups = new Map<string, Entry[]>();
+    for (const entry of results) {
+      if (!groups.has(entry.spec.category)) groups.set(entry.spec.category, []);
+      groups.get(entry.spec.category)!.push(entry);
     }
     return [...groups].map(([name, specs]) => ({ name, specs }));
   });
@@ -118,11 +139,9 @@
   // before Sphere Cloner and Atmosphere.
   const commandResults = $derived.by(() => {
     const query = commandSearch.trim().toLowerCase();
-    const rank = (spec: NodeSpec) => spec.title.toLowerCase() === query ? 0
-      : spec.title.toLowerCase().startsWith(query) ? 1 : 2;
-    return catalog.filter((spec) => (spec.title + ' ' + spec.category + ' ' + spec.type_id)
-      .toLowerCase().includes(query))
-      .sort((a, b) => rank(a) - rank(b)).slice(0, 12);
+    const rank = (entry: Entry) => entry.title.toLowerCase() === query ? 0
+      : entry.title.toLowerCase().startsWith(query) ? 1 : 2;
+    return entries(query).sort((a, b) => rank(a) - rank(b)).slice(0, 12);
   });
 
   // Svelte 5 $state creates proxies. structuredClone(proxy) throws a
@@ -230,8 +249,28 @@
       .filter((e) => e.to.node === node.id && !spec?.inputs.some((p) => p.name === e.to.port))
       .map((e) => e.to.port);
   }
+  /** The variant a node is (a Geometry's shape), or null for other nodes. */
+  function variantOf(node: GraphRecord, spec: NodeSpec | undefined): string | null {
+    if (!spec?.variant) return null;
+    const value = node.params[spec.variant] ?? spec.params.find((p) => p.name === spec.variant)?.default;
+    return value === undefined ? null : String(value);
+  }
+  function applies(param: NodeSpec['params'][number], node: GraphRecord, spec: NodeSpec): boolean {
+    const variant = variantOf(node, spec);
+    return variant === null || !param.shown_for?.length || param.shown_for.includes(variant);
+  }
+  /** "Sphere" for a Geometry, "Ring cloner" for a Cloner. */
+  function variantName(spec: NodeSpec, variant: string): string {
+    return spec.category === 'Geometry' ? humanize(variant)
+      : humanize(variant) + ' ' + spec.title.toLowerCase();
+  }
+  function defaultName(node: GraphRecord): string {
+    const spec = getSpec(node.type);
+    const variant = variantOf(node, spec);
+    return spec && variant ? variantName(spec, variant) : spec?.title ?? node.type;
+  }
   function nodeName(node: GraphRecord): string {
-    return node.label ?? getSpec(node.type)?.title ?? node.type;
+    return node.label ?? defaultName(node);
   }
   function upgrade(document: GraphDocument): GraphDocument {
     return engine.upgradeGraph(document);
@@ -252,10 +291,10 @@
   function syncFlow(document: GraphDocument) {
     nodes = document.nodes.map((n) => ({
       id: n.id, type: 'grafix', position: { ...n.ui },
-      ariaLabel: n.label ?? getSpec(n.type)?.title ?? n.type,
+      ariaLabel: nodeName(n),
       data: {
         spec: getSpec(n.type) ?? missingSpec(document, n),
-        label: n.label,
+        label: nodeName(n),
         execution: execution.find((status) => status.id === n.id),
         driven: getSpec(n.type) ? drivenParams(document, n, getSpec(n.type)) : [],
       },
@@ -317,7 +356,8 @@
     })();
   });
 
-  function add(spec: NodeSpec, client?: { x: number; y: number }) {
+  function add(spec: NodeSpec, client?: { x: number; y: number },
+    preset: Record<string, GraphParamValue> = {}, title = spec.title) {
     if (!doc || !flowElement) return;
     const rect = flowElement.getBoundingClientRect();
     const point = client ?? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
@@ -330,7 +370,7 @@
     const node: GraphRecord = {
       id: spec.type_id.replaceAll('.', '-') + '-' + crypto.randomUUID().slice(0, 8),
       type: spec.type_id, version: 1,
-      params: Object.fromEntries(spec.params.map((p) => [p.name, p.default])),
+      params: { ...Object.fromEntries(spec.params.map((p) => [p.name, p.default])), ...preset },
       ui: { x: position.x + (client ? 0 : (nextPlacement % 3) * 14), y: position.y },
     };
     const next = clone(doc);
@@ -338,7 +378,7 @@
     if (open(next)) {
       selectedId = node.id;
       search = '';
-      notice = 'Added ' + spec.title + ' — connect it to Output to make it live.';
+      notice = 'Added ' + title + ' — connect it to Output to make it live.';
       // Keep click-created nodes in view; native drop retains its location.
       if (!client) requestAnimationFrame(() => {
         void setCenter(node.ui.x + 92, node.ui.y + 42, { zoom: Math.max(0.6, getZoom()), duration: 200 });
@@ -460,9 +500,9 @@
     commandOpen = true;
     requestAnimationFrame(() => commandInput?.focus());
   }
-  function addFromCommand(spec: NodeSpec) {
+  function addFromCommand(entry: Entry) {
     commandOpen = false;
-    add(spec);
+    add(entry.spec, undefined, entry.preset, entry.title);
   }
   function dragPane(event: PointerEvent, which: 'palette' | 'inspector') {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -480,9 +520,9 @@
   }
   function endPane() { paneDrag = null; }
 
-  function dragStart(event: DragEvent, spec: NodeSpec) {
+  function dragStart(event: DragEvent, entry: Entry) {
     if (!event.dataTransfer) return;
-    event.dataTransfer.setData('application/grafix-node', spec.type_id);
+    event.dataTransfer.setData('application/grafix-node', entry.key);
     event.dataTransfer.effectAllowed = 'copy';
   }
   function dragOver(event: DragEvent) {
@@ -495,8 +535,13 @@
     const typeId = event.dataTransfer?.getData('application/grafix-node');
     if (!typeId) return;
     event.preventDefault();
-    const spec = catalog.find((entry) => entry.type_id === typeId);
-    if (spec) add(spec, { x: event.clientX, y: event.clientY });
+    const [type, variant] = typeId.split(':');
+    const spec = catalog.find((entry) => entry.type_id === type);
+    if (spec) {
+      add(spec, { x: event.clientX, y: event.clientY },
+        variant && spec.variant ? { [spec.variant]: variant } : {},
+        variant ? variantName(spec, variant) : spec.title);
+    }
   }
 
   // A palette node starts as a reusable scratch node. One obvious action
@@ -764,7 +809,7 @@
     const spec = target && getSpec(target.type);
     if (!spec) return [];
     const query = picker.query.trim().toLowerCase();
-    return spec.params.filter((p) => p.kind === 'number' &&
+    return spec.params.filter((p) => p.kind === 'number' && applies(p, target, spec) &&
       (!query || (p.name + ' ' + (p.group ?? '')).toLowerCase().includes(query)));
   });
   function keyframe(name: string) {
@@ -956,7 +1001,7 @@
       const url = new URL(assetBase + 'assets/presets/two-material-cubes.grafix.json', document.baseURI);
       const response = await fetch(url);
       if (!response.ok) throw new Error('Example preset unavailable; rebuild the assets.');
-      if (open(await response.json() as GraphDocument)) {
+      if (open(upgrade(await response.json() as GraphDocument))) {
         selectedId = null;
         frameGraph();
         notice = 'Two materials example loaded.';
@@ -1074,14 +1119,14 @@
       {#each paletteGroups as group (group.name)}
         <section class="palette-group" aria-label={group.name}>
           <h4>{group.name}</h4>
-          {#each group.specs as spec (spec.type_id)}
-            <button title={spec.description}
-              aria-label={'Add ' + spec.title}
+          {#each group.specs as entry (entry.key)}
+            <button title={entry.spec.description}
+              aria-label={'Add ' + entry.title}
               draggable={!!doc}
-              ondragstart={(event) => dragStart(event, spec)}
-              onclick={() => add(spec)}
+              ondragstart={(event) => dragStart(event, entry)}
+              onclick={() => add(entry.spec, undefined, entry.preset, entry.title)}
               disabled={!doc}>
-              <i style:background={PORT_COLORS[spec.outputs[0]?.data_type] ?? '#6b7480'}></i>{spec.title}
+              <i style:background={PORT_COLORS[entry.spec.outputs[0]?.data_type] ?? '#6b7480'}></i>{entry.title}
             </button>
           {/each}
         </section>
@@ -1132,7 +1177,7 @@
       {#if selected && selectedSpec}
         <input id="grafix-node-title" class="node-title" aria-label="Node name"
           title="Rename node"
-          value={selected.label ?? selectedSpec.title}
+          value={nodeName(selected)}
           onkeydown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
           onchange={(event) => renameNode(event.currentTarget.value)}/>
         <p class="description">{selectedSpec.description}</p>
@@ -1442,9 +1487,9 @@
           }
         }}/>
       <div class="command-options">
-        {#each commandResults as spec (spec.type_id)}
-          <button onclick={() => addFromCommand(spec)}>
-            <span>{spec.title}</span><small>{spec.category}</small>
+        {#each commandResults as entry (entry.key)}
+          <button onclick={() => addFromCommand(entry)}>
+            <span>{entry.title}</span><small>{entry.spec.category}</small>
           </button>
         {/each}
       </div>

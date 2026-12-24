@@ -98,8 +98,9 @@ fn check_param(node: &Node, spec: &NodeSpec, name: &str, value: &Value) -> Resul
 fn check_node(node: &Node) -> Result<(), GraphError> {
     let id = &node.id;
     match node.type_id.as_str() {
-        "geometry.torus"
-            if number(node, "inner_radius", 0.35) >= number(node, "outer_radius", 0.65) =>
+        "geometry.shape"
+            if option(node, "shape", "cube") == "torus"
+                && number(node, "inner_radius", 0.35) >= number(node, "outer_radius", 0.65) =>
         {
             Err(err(format!("{id}.outer_radius must exceed inner_radius")))
         }

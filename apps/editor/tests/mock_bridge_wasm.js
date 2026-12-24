@@ -11,10 +11,10 @@ const edge = (a, b, c, d) => ({
   from: { node: a, port: b }, to: { node: c, port: d },
 });
 const initial = {
-  format_version: 1, name: 'Browser Interaction Test',
+  format_version: 2, name: 'Browser Interaction Test',
   nodes: [
-    node('cube', 'geometry.cube', 100, 250),
-    node('clones', 'clone.fibonacci', 370, 240, { count: 2000, mode: 'custom', animate: 'on' }),
+    node('cube', 'geometry.shape', 100, 250, { shape: 'cube' }),
+    node('clones', 'clone.cloner', 370, 240, { layout: 'sphere', count: 2000, mode: 'custom', animate: 'on' }),
     node('scene', 'scene.compose', 680, 250),
     node('camera', 'camera.orbit', 680, 430),
     node('output', 'render.output', 1010, 250),
@@ -98,9 +98,33 @@ export function set_playback(seconds, playing, rate, duration) {
 export function telemetry() {
   return JSON.stringify(globalThis.__grafixTelemetry ?? {});
 }
+// Format 1's separate primitive and cloner nodes, as graph-core's
+// migration folds them (crates/graph-core/src/migrate.rs, fold_variant).
+const LEGACY = {
+  'geometry.cube': ['geometry.shape', 'shape', 'cube', {}],
+  'geometry.sphere': ['geometry.shape', 'shape', 'sphere', {}],
+  'geometry.cylinder': ['geometry.shape', 'shape', 'cylinder', {}],
+  'geometry.cone': ['geometry.shape', 'shape', 'cone', {}],
+  'geometry.plane': ['geometry.shape', 'shape', 'plane', { width: 2, depth: 2 }],
+  'geometry.torus': ['geometry.shape', 'shape', 'torus', {}],
+  'geometry.text': ['geometry.shape', 'shape', 'text', { depth: 0.25 }],
+  'clone.fibonacci': ['clone.cloner', 'layout', 'sphere', { count: 2000, animate: 'on' }],
+  'clone.grid': ['clone.cloner', 'layout', 'grid', { count: 125 }],
+  'clone.radial': ['clone.cloner', 'layout', 'ring', { count: 80 }],
+  'clone.spiral': ['clone.cloner', 'layout', 'spiral', { count: 300, radius: 2.5 }],
+};
 export function upgrade_graph(data) {
   const project = JSON.parse(data);
   if (!Number.isInteger(project.format_version)) throw new Error('not a grafix document: format_version is missing');
+  if (project.format_version < 2) {
+    for (const n of project.nodes) {
+      const legacy = LEGACY[n.type];
+      if (!legacy) continue;
+      const [type, variant, value, defaults] = legacy;
+      n.type = type;
+      n.params = { ...defaults, ...n.params, [variant]: value };
+    }
+  }
   return JSON.stringify({ ...project, format_version: 2 });
 }
 export function example_graphs() { return JSON.stringify(examples); }

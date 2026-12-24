@@ -13,8 +13,15 @@ export interface ParamSpec {
   options?: string[];
   group?: string;
   unit?: string;
+  /** For a node with a variant (a Geometry's shape): the variants this setting applies to. */
+  shown_for?: string[];
 }
-export interface NodeSpec { type_id: string; title: string; category: string; description: string; inputs: PortSpec[]; outputs: PortSpec[]; params: ParamSpec[] }
+export interface NodeSpec {
+  type_id: string; title: string; category: string; description: string;
+  inputs: PortSpec[]; outputs: PortSpec[]; params: ParamSpec[];
+  /** The choice setting that picks what the node is (shape, layout). */
+  variant?: string;
+}
 export interface GraphNode { id: string; type: string; label?: string; version: number; params: Record<string, GraphParamValue>; ui: { x: number; y: number } }
 export interface GraphEdge { from: { node: string; port: string }; to: { node: string; port: string } }
 export interface AnimationKey { time: number; value: number }
