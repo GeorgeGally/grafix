@@ -98,10 +98,7 @@
     }
     return [...grouped].map(([name, params]) => ({ name, params }));
   });
-  // Reserved math.add is validated for backward-compatible saved graphs but
-  // has no general evaluator yet. Never offer inert nodes in the palette.
   const results = $derived(catalog.filter((s) =>
-    s.type_id !== 'math.add' &&
     (s.title + ' ' + s.category + ' ' + s.type_id).toLowerCase().includes(search.toLowerCase())));
 
   const paletteGroups = $derived.by(() => {
@@ -117,10 +114,16 @@
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
 
-  const commandResults = $derived(catalog.filter((spec) =>
-    spec.type_id !== 'math.add' &&
-    (spec.title + ' ' + spec.category + ' ' + spec.type_id)
-      .toLowerCase().includes(commandSearch.trim().toLowerCase())).slice(0, 12));
+  // Titles that start with the query come first, so "sphere" finds Sphere
+  // before Sphere Cloner and Atmosphere.
+  const commandResults = $derived.by(() => {
+    const query = commandSearch.trim().toLowerCase();
+    const rank = (spec: NodeSpec) => spec.title.toLowerCase() === query ? 0
+      : spec.title.toLowerCase().startsWith(query) ? 1 : 2;
+    return catalog.filter((spec) => (spec.title + ' ' + spec.category + ' ' + spec.type_id)
+      .toLowerCase().includes(query))
+      .sort((a, b) => rank(a) - rank(b)).slice(0, 12);
+  });
 
   // Svelte 5 $state creates proxies. structuredClone(proxy) throws a
   // DataCloneError and silently breaks add/connect/parameter edits.
@@ -476,29 +479,6 @@
     if (spec) add(spec, { x: event.clientX, y: event.clientY });
   }
 
-  // One active cloner feeds scene.compose's clones input. A new cloner can
-  // live as a scratch node, but must be connected before its parameters render.
-  function activateCloner() {
-    if (!doc || !selected || !selected.type.startsWith('clone.')) return;
-    const scene = doc.nodes.find((n) => n.type === 'scene.compose');
-    const cube = doc.nodes.find((n) => n.type.startsWith('geometry.'));
-    if (!scene || !cube) {
-      error = 'Add a Scene and a geometry node first.';
-      return;
-    }
-    const next = clone(doc);
-    if (!next.edges.some((e) => e.to.node === selected.id && e.to.port === 'source')) {
-      next.edges.push({
-        from: { node: cube.id, port: 'geometry' },
-        to: { node: selected.id, port: 'source' },
-      });
-    }
-    next.edges.push({
-      from: { node: selected.id, port: 'instances' },
-      to: { node: scene.id, port: 'clones' },
-    });
-    if (open(next)) notice = nodeName(selected) + ' is in the scene.';
-  }
   // A palette node starts as a reusable scratch node. One obvious action
   // makes it live: its first output into the Scene or Output input of the
   // same type.
@@ -545,7 +525,16 @@
       from: { node: selected.id, port: quickLink.output },
       to: { node: destination.id, port: quickLink.input },
     });
-    if (open(next)) notice = selectedSpec?.title + ' is now connected to the output.';
+    // A cloner with nothing to copy would draw nothing: give it a shape.
+    const geometry = doc.nodes.find((node) => node.type.startsWith('geometry.'));
+    if (selected.type.startsWith('clone.') && geometry &&
+      !next.edges.some((edge) => edge.to.node === selected.id && edge.to.port === 'source')) {
+      next.edges.push({
+        from: { node: geometry.id, port: 'geometry' },
+        to: { node: selected.id, port: 'source' },
+      });
+    }
+    if (open(next)) notice = nodeName(selected) + ' is connected to the ' + getSpec(quickLink.target)?.title + '.';
   }
 
   // MIDI learn: the next control change received sets the selected node.
@@ -1151,9 +1140,6 @@
             {:else}
               {selectedExecution?.message ?? 'Not connected to Output'}. This node is not fully evaluated.
             {/if}
-            {#if selected.type.startsWith('clone.')}
-              <button onclick={activateCloner}>Use this cloner in the scene</button>
-            {/if}
           </div>
         {/if}
         {#if selectedSpec.outputs.some((p) => p.data_type === 'float')}
@@ -1512,7 +1498,6 @@
 .runtime-value { margin:0; color:var(--muted); font:12px var(--mono); }
 .partial-note { margin:8px 0 0; padding:8px 10px; color:#e4c18f; background:#2a241c; border-radius:var(--radius); line-height:1.45; }
 .inactive-note { padding:10px; background:#25211b; border-radius:var(--radius); color:#efcca0; line-height:1.45; }
-.inactive-note button { display:block; width:100%; margin:10px 0 4px; white-space:normal; }
 .make-visible { width:100%; margin:12px 0 0; padding:8px; white-space:normal; }
 .material-target { display:grid; gap:8px; margin-top:12px; padding:10px; background:#161a20; border-radius:var(--radius); }
 .material-target select { width:100%; padding:6px; background:#1c222c; color:var(--text); border:1px solid var(--line); border-radius:4px; }
