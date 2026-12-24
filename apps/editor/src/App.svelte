@@ -257,18 +257,23 @@
 <main class="shell" class:show-diagnostics={showDiagnostics}>
   <div class="stage" bind:this={stageElement} style:--viewport-share={viewportShare + '%'}>
   <section class="viewport">
-    <button class="diagnostics-toggle" aria-pressed={showDiagnostics}
-      title={showDiagnostics ? 'Close diagnostics' : 'Open diagnostics'}
-      onclick={() => (showDiagnostics = !showDiagnostics)}>
-      {showDiagnostics ? 'Close debug' : 'Debug'}
-    </button>
     <canvas id="grafix-canvas" tabindex="-1"></canvas>
+    {#if !telemetry && !engineFailed}
+      <p class="starting" role="status">Starting engine…</p>
+    {/if}
+    <button class="diagnostics-toggle" aria-pressed={showDiagnostics}
+      onclick={() => (showDiagnostics = !showDiagnostics)}>
+      {showDiagnostics ? 'Hide stats' : 'Stats'}
+    </button>
     <div class="transport" aria-label="Animation transport">
       <button aria-label={playback.playing ? 'Pause animation' : 'Play animation'}
         onclick={() => applyPlayback({playing: !playback.playing})}>
-        {playback.playing ? 'Ⅱ' : '▶'}
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor">
+          {#if playback.playing}<rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/>
+          {:else}<path d="M4 2.6v10.8a.6.6 0 0 0 .9.5l8.6-5.4a.6.6 0 0 0 0-1L4.9 2.1a.6.6 0 0 0-.9.5z"/>{/if}
+        </svg>
       </button>
-      <span class="transport-time">{playback.seconds.toFixed(2)}s</span>
+      <span class="transport-time">{playback.seconds.toFixed(1)}s</span>
       <input type="range" aria-label="Scrub animation timeline"
         min="0" max={playback.duration} step="0.01" value={playback.seconds}
         onpointerdown={() => (scrubbing = true)}
@@ -280,11 +285,13 @@
         <option value="0.25">¼×</option><option value="0.5">½×</option>
         <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option>
       </select>
-      <input type="number" aria-label="Timeline duration in seconds" min="1" max="120" step="1"
-        value={playback.duration}
-        onchange={(event) => applyPlayback({duration: Math.max(1, Math.min(120, Number(event.currentTarget.value) || 12))})}/>
+      <label class="transport-length" title="Loop length">
+        <input type="number" aria-label="Timeline duration in seconds" min="1" max="120" step="1"
+          value={playback.duration}
+          onchange={(event) => applyPlayback({duration: Math.max(1, Math.min(120, Number(event.currentTarget.value) || 12))})}/>s
+      </label>
     </div>
-    {#if telemetry}
+    {#if telemetry && showDiagnostics}
       <div class="hud">
         <span>{telemetry.fps.toFixed(0)} fps</span>
         <span>{telemetry.frame_ms.toFixed(1)} ms</span>
@@ -299,12 +306,12 @@
     {#if selectedSpatial}
       <div class="viewport-transform" aria-label="Selected object transform">
         <div class="viewport-transform-title">
-          <strong>{viewportTool.toUpperCase()} · {selectedSpatial.title}</strong>
+          <strong>{selectedSpatial.title}</strong>
           {#if !selectedSpatial.active}<small>Not connected</small>{/if}
         </div>
         <div class="viewport-tools" role="group" aria-label="Viewport transform mode">
-          {#each [{id:'position', title:'Move'}, {id:'rotation',title:'Rotate'}, {id:'scale',title:'Scale'}] as tool (tool.id)}
-            <button class:active={viewportTool === tool.id}
+          {#each [{id:'position', title:'Move', key:'W'}, {id:'rotation',title:'Rotate', key:'E'}, {id:'scale',title:'Scale', key:'R'}] as tool (tool.id)}
+            <button class:active={viewportTool === tool.id} title={tool.title + ' (' + tool.key + ')'}
               aria-label={tool.title + ' selected object'} aria-pressed={viewportTool === tool.id}
               onclick={() => (viewportTool = tool.id as typeof viewportTool)}>{tool.title}</button>
           {/each}
@@ -322,11 +329,10 @@
               onpointerup={endViewportDrag}
               onpointercancel={endViewportDrag}>
               {axis.toUpperCase()}
-              {#if viewportTool === 'position'}<span>{selectedSpatial.position[axis as 'x' | 'y' | 'z'].toFixed(2)}</span>{/if}
+              <span>{viewportTool === 'position' ? selectedSpatial.position[axis as 'x' | 'y' | 'z'].toFixed(2) : '↔'}</span>
             </button>
           {/each}
         </div>
-        <small>Drag axes to {viewportTool}. {viewportSnap ? 'Snapping on.' : 'Free movement.'} · W/E/R change tool.</small>
       </div>
     {/if}
     {#if visibleErrors.length > 0}
@@ -366,7 +372,6 @@
 
   {#if showDiagnostics}
   <aside class="panel" aria-label="Debug diagnostics">
-    <p class="debug-note">Read-only engine diagnostics. Creative settings live in the node inspector. Benchmarks temporarily override the renderer and restore the saved graph afterwards.</p>
     <section>
       <h2>Diagnostics</h2>
       {#if telemetry}
@@ -437,51 +442,67 @@
     height: 100%;
   }
   .shell.show-diagnostics { grid-template-columns: minmax(0, 1fr) 300px; }
-  .viewport-tools { display:flex; align-items:center; gap:4px; margin:5px 0 7px; }
-  .viewport-tools button { padding:4px 7px; border:1px solid #394a59; border-radius:4px;
-    background:#232b37; color:#c4d1df; font:10px var(--mono); cursor:pointer; }
-  .viewport-tools button.active { background:#3a5469; border-color:#6c9dbd; color:#fff; }
-  .viewport-tools label { display:flex; gap:4px; margin-left:auto; align-items:center;
-    font:10px var(--mono); }
-  .transport { position:absolute; z-index:4; bottom:12px; left:50%; transform:translateX(-50%);
-    display:flex; align-items:center; gap:8px; width:min(680px, 90%); padding:7px 12px;
-    background:rgba(16,20,29,.94); border:1px solid #425064; border-radius:9px;
-    color:#c9d8e6; font:11px var(--mono); }
-  .transport button { background:#253c50; color:#edf6ff; border:0; padding:5px 9px; border-radius:4px; }
-  .transport input[type=range] { flex:1; min-width:50px; accent-color:#9acdf1; }
-  .transport input[type=number] { width:43px; }
-  .transport input[type=number], .transport select { color:#dce8f3; background:#202733; border:1px solid #394a5b; border-radius:4px; }
-  .transport-time { font-variant-numeric:tabular-nums; min-width:45px; }
-  .diagnostics-toggle { position:absolute; z-index:4; right:12px; bottom:12px;
-    padding:7px 11px; border:1px solid #465264; background:rgb(17 22 30 / 0.94);
-    color:#c6d6e6; border-radius:5px; font:11px var(--mono); }
-  .debug-note { margin:0; padding:12px 16px; color:#96a8ba;
-    font:11px/1.5 var(--mono); border-bottom:1px solid var(--line); }
+  .starting {
+    position:absolute; inset:0; display:grid; place-items:center; margin:0;
+    color:var(--muted); pointer-events:none;
+  }
+  .transport {
+    position:absolute; z-index:4; bottom:12px; left:50%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:10px; width:min(560px, calc(100% - 180px));
+    padding:6px 10px 6px 6px; background:rgb(16 19 25 / .88); backdrop-filter:blur(8px);
+    border:1px solid #2d3440; border-radius:10px; color:#c9d3df;
+  }
+  .transport button {
+    display:grid; place-items:center; width:30px; height:30px; padding:0;
+    background:#22303f; color:#edf6ff; border:0; border-radius:6px;
+  }
+  .transport input[type=range] { flex:1; min-width:40px; accent-color:var(--accent); }
+  .transport select, .transport input[type=number] {
+    height:26px; color:var(--text); background:#1a2029; border:1px solid #303846; border-radius:5px;
+  }
+  .transport-length { display:flex; align-items:center; gap:4px; color:var(--muted); }
+  .transport input[type=number] { width:44px; padding:0 4px; text-align:right; }
+  .transport-time { min-width:40px; font:12px var(--mono); font-variant-numeric:tabular-nums; }
+  .diagnostics-toggle {
+    position:absolute; z-index:4; left:12px; bottom:12px; padding:5px 10px;
+    background:rgb(16 19 25 / .88); border-color:#2d3440; color:var(--muted); font-size:12px;
+  }
+  .diagnostics-toggle:hover { color:var(--text); }
   .stage { display:grid; grid-template-rows:minmax(0, calc(var(--viewport-share) - 3px)) 6px minmax(0, 1fr); min-width:0; min-height:0; }
-  .stage-divider { display:grid; place-items:center; border-top:1px solid #3f4958; background:#202733; cursor:row-resize; touch-action:none; }
-  .stage-divider span { width:42px; height:2px; background:#7b8da2; border-radius:2px; }
-  .stage-divider:hover { background:#38475a; }
+  .stage-divider { display:grid; place-items:center; padding:0; border:0; border-radius:0; background:#171b22; cursor:row-resize; touch-action:none; }
+  .stage-divider span { width:36px; height:2px; background:#4a5666; border-radius:2px; }
+  .stage-divider:hover { background:#2a3442; }
   .viewport-transform {
-    position:absolute; z-index:3; top:12px; right:12px; width:210px;
-    padding:10px; border:1px solid #465264; background:rgb(17 22 30 / 0.92);
-    border-radius:7px; color:#d9e3f2; font:10px var(--mono);
+    position:absolute; z-index:3; top:12px; right:12px; width:224px; padding:10px;
+    background:rgb(16 19 25 / .88); backdrop-filter:blur(8px);
+    border:1px solid #2d3440; border-radius:10px; color:var(--text);
   }
-  .viewport-transform-title { display:flex; flex-direction:column; gap:3px; margin-bottom:9px; }
-  .viewport-transform-title strong { font-size:10px; }
-  .viewport-transform-title small { color:#dfa981; }
-  .viewport-axes { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-bottom:8px; }
+  .viewport-transform-title { display:flex; justify-content:space-between; gap:8px; margin-bottom:8px; }
+  .viewport-transform-title strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .viewport-transform-title small { flex:none; color:#dfa981; }
+  .viewport-tools { display:flex; align-items:center; gap:2px; margin-bottom:8px; padding:2px; background:#12161c; border-radius:6px; }
+  .viewport-tools button { flex:1; padding:4px 0; background:transparent; border:0; color:var(--muted); font-size:12px; }
+  .viewport-tools button.active { background:#263342; color:var(--text); }
+  .viewport-tools label { display:flex; align-items:center; gap:4px; padding:0 6px; color:var(--muted); font-size:12px; }
+  .viewport-axes { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; }
   .viewport-axis {
-    display:flex; flex-direction:column; gap:4px; padding:7px 4px;
-    align-items:center; touch-action:none; user-select:none; cursor:ew-resize;
-    border:1px solid #3c4653; background:#202833; border-radius:4px;
-    font:700 12px var(--mono);
+    display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 4px;
+    background:#1a2029; border:1px solid #2d3440; border-radius:6px;
+    touch-action:none; user-select:none; cursor:ew-resize; font-weight:700;
   }
-  .viewport-axis span { color:#bec9d7; font:10px var(--mono); }
+  .viewport-axis span { color:var(--muted); font:11px var(--mono); }
   .viewport-axis.axis-x { color:#e2a7a7; }
   .viewport-axis.axis-y { color:#a7daa6; cursor:ns-resize; }
   .viewport-axis.axis-z { color:#a4c6f4; }
   .viewport-axis:disabled { cursor:not-allowed; opacity:0.5; }
-  .viewport-transform > small { line-height:1.45; color:#9caabc; display:block; }
+  @media (max-width:700px) {
+    .transport select, .transport-length { display:none; }
+    .transport { width:calc(100% - 24px); }
+    .hud { top:52px; }
+    .viewport-transform { width:200px; padding:8px; }
+    .viewport-tools label { padding:0 4px; }
+    .diagnostics-toggle { top:12px; bottom:auto; }
+  }
   .viewport {
     position: relative;
     min-width: 0;

@@ -202,7 +202,12 @@ fn layout(
 fn playback_shader_time(clock: PlaybackClock, global_time: f32) -> [f32; 4] {
     [
         if clock.playing { clock.rate } else { 0.0 },
-        clock.seconds - if clock.playing { global_time * clock.rate } else { 0.0 },
+        clock.seconds
+            - if clock.playing {
+                global_time * clock.rate
+            } else {
+                0.0
+            },
         0.0,
         0.0,
     ]
@@ -534,13 +539,20 @@ mod distribution_tests {
     use super::*;
     #[test]
     fn gpu_transport_pauses_seeks_and_changes_rate_without_frame_uploads() {
-        let paused = PlaybackClock { seconds: 3.25, playing: false,
-            ..Default::default() };
+        let paused = PlaybackClock {
+            seconds: 3.25,
+            playing: false,
+            ..Default::default()
+        };
         let p = playback_shader_time(paused, 100.0);
         assert_eq!(p[0], 0.0);
         assert_eq!(p[1], 3.25);
-        let resumed = PlaybackClock { seconds: 3.25, playing: true, rate: 2.0,
-            ..Default::default() };
+        let resumed = PlaybackClock {
+            seconds: 3.25,
+            playing: true,
+            rate: 2.0,
+            ..Default::default()
+        };
         let p = playback_shader_time(resumed, 100.0);
         assert!((p[0] * 100.0 + p[1] - 3.25).abs() < 0.0001);
         assert!((p[0] * 101.0 + p[1] - 5.25).abs() < 0.0001);
