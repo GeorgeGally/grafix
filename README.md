@@ -57,10 +57,18 @@ real node registry; real WebGPU imagery is checked by hand in Chrome.
 ## Authoring workspace and procedural primitives (R1 / R3 / early R4)
 
 The updated editor supports a draggable viewport/graph divider and resizable
-palette/inspector panes. Press **Tab** or **Cmd/Ctrl+K** to quick-add a node;
-use **Cmd/Ctrl+D** to duplicate, **Cmd/Ctrl+C/V** to copy/paste in the graph,
-and **Arrange** to lay out connections. Rename a node in its inspector,
-filter properties, edit precise numeric values and reset individual settings.
+palette/inspector panes. Press **Tab** or **Cmd/Ctrl+K** to quick-add a node
+(it searches everyday words too, such as "glow" for Bloom; arrow keys pick,
+and Tab adds the node under the pointer); use **Cmd/Ctrl+D** to duplicate,
+**Cmd/Ctrl+C/V** to copy/paste in the graph, and **Arrange** to lay out
+connections. A new node is wired in where it fits without replacing any
+cable: into a free input of the selected node, after the selected node, or
+into the Scene or Output, and it is placed beside that node, clear of other
+cards. Cables are coloured by the data they carry; while one is dragged, the
+sockets that accept it light up, and a refused drop says why. Rename a node in
+its inspector, filter properties, edit precise numeric values and reset
+individual settings. The inspector opens at the top of the selected node with
+its own settings first; Transform sits last and folds away.
 Palette categories fold accordion-style; open state is remembered between
 visits, and search still finds nodes in folded categories.
 
