@@ -1979,7 +1979,9 @@ name = "bridge-wasm"
 version = "0.1.0"
 dependencies = [
  "console_error_panic_hook",
+ "graph-core",
  "graphics-bevy",
+ "serde_json",
  "wasm-bindgen",
 ]
 
@@ -2763,10 +2765,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "graph-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "graphics-bevy"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "graph-core",
  "graphics-gpu",
  "graphics-shaders",
  "serde",
