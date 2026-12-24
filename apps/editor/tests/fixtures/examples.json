@@ -626,6 +626,7 @@
         },
         {
           "id": "pulse",
+          "label": "Pulse",
           "params": {
             "frequency": 0.2,
             "maximum": 7.5,
@@ -1044,6 +1045,7 @@
         },
         {
           "id": "breath",
+          "label": "Breath",
           "params": {
             "frequency": 0.15,
             "maximum": 3.5,
@@ -1060,6 +1062,7 @@
         },
         {
           "id": "turn",
+          "label": "Turn",
           "params": {
             "frequency": 0.05,
             "maximum": 180.0,
@@ -1076,6 +1079,7 @@
         },
         {
           "id": "wander",
+          "label": "Wander",
           "params": {
             "maximum": 1.0,
             "minimum": 0.0,
@@ -1091,6 +1095,7 @@
         },
         {
           "id": "glow",
+          "label": "Glow",
           "params": {
             "a": 0.0,
             "b": 6.0,
@@ -1105,6 +1110,7 @@
         },
         {
           "id": "orbit_x",
+          "label": "Orbit x",
           "params": {
             "frequency": 0.1,
             "maximum": 4.0,
@@ -1121,6 +1127,7 @@
         },
         {
           "id": "orbit_z",
+          "label": "Orbit z",
           "params": {
             "frequency": 0.1,
             "maximum": 4.0,
@@ -1519,6 +1526,7 @@
         },
         {
           "id": "bass",
+          "label": "Bass",
           "params": {
             "band": "bass",
             "gain": 1.0,
@@ -1534,6 +1542,7 @@
         },
         {
           "id": "beat",
+          "label": "Beat",
           "params": {
             "band": "beat",
             "gain": 1.0,
@@ -1549,6 +1558,7 @@
         },
         {
           "id": "level",
+          "label": "Level",
           "params": {
             "band": "level",
             "gain": 1.0,
@@ -1564,6 +1574,7 @@
         },
         {
           "id": "treble",
+          "label": "Treble",
           "params": {
             "band": "treble",
             "gain": 1.0,
@@ -1579,6 +1590,7 @@
         },
         {
           "id": "ease",
+          "label": "Ease",
           "params": {
             "fall": 0.35,
             "rise": 0.03,
@@ -2116,6 +2128,7 @@
         },
         {
           "id": "red_x",
+          "label": "Red x",
           "params": {
             "frequency": 0.12,
             "maximum": 5.0,
@@ -2132,6 +2145,7 @@
         },
         {
           "id": "red_z",
+          "label": "Red z",
           "params": {
             "frequency": 0.12,
             "maximum": 5.0,
@@ -2148,6 +2162,7 @@
         },
         {
           "id": "blue_x",
+          "label": "Blue x",
           "params": {
             "frequency": 0.12,
             "maximum": 5.0,
@@ -2164,6 +2179,7 @@
         },
         {
           "id": "blue_z",
+          "label": "Blue z",
           "params": {
             "frequency": 0.12,
             "maximum": 5.0,
@@ -3429,6 +3445,7 @@
         },
         {
           "id": "sway",
+          "label": "Sway",
           "params": {
             "frequency": 0.12,
             "maximum": 32.0,
@@ -3893,6 +3910,7 @@
         },
         {
           "id": "hue",
+          "label": "Hue",
           "params": {
             "frequency": 0.05,
             "maximum": 90.0,
@@ -3909,6 +3927,7 @@
         },
         {
           "id": "spin",
+          "label": "Spin",
           "params": {
             "frequency": 0.03,
             "maximum": 180.0,
@@ -3925,6 +3944,7 @@
         },
         {
           "id": "glitch",
+          "label": "Glitch",
           "params": {
             "frequency": 0.25,
             "maximum": 10.0,
@@ -4261,6 +4281,7 @@
         },
         {
           "id": "spin",
+          "label": "Spin",
           "params": {
             "frequency": 0.1,
             "maximum": 180.0,
@@ -4277,6 +4298,7 @@
         },
         {
           "id": "swell",
+          "label": "Swell",
           "params": {
             "frequency": 0.07,
             "maximum": 3.8,

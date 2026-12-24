@@ -50,7 +50,7 @@ test('dragging a cloner into the graph exposes inactive status and activation', 
   expect(cloners).toContain('clones');
 });
 
-test('editing a connected cloner's count updates the graph runtime API', async ({ page }) => {
+test('editing a connected Sphere Cloner count updates the graph runtime API', async ({ page }) => {
   await page.locator('.svelte-flow__node').filter({ hasText: 'Sphere Cloner' }).click();
   await expect(page.getByText('Connected to render output')).toBeVisible();
   await page.locator('.inspector input[type="range"]').first().fill('4321');

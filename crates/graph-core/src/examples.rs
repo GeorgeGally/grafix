@@ -66,6 +66,20 @@ impl Build {
     }
 
     fn finish(&mut self, name: &str, duration: f32) -> Document {
+        // Modifier and input cards are named for what they do ("Bass",
+        // "Orbit x"), so a patch with five LFOs still reads.
+        for node in &mut self.nodes {
+            let modifier = ["animation.", "signal.", "input."]
+                .iter()
+                .any(|family| node.type_id.starts_with(family));
+            if modifier && node.label.is_none() {
+                let words = node.id.replace('_', " ");
+                let mut chars = words.chars();
+                node.label = chars
+                    .next()
+                    .map(|first| first.to_uppercase().chain(chars).collect());
+            }
+        }
         Document {
             format_version: FORMAT_VERSION,
             name: name.into(),
