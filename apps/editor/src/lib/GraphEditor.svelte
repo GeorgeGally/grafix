@@ -576,14 +576,14 @@
   }
   // Slider ranges are fixed while a node stays selected, so dragging the
   // slider never moves its own end; they widen when a value is set past them.
-  let softRanges = new Map<string, [number, number]>();
-  $effect(() => { void selectedId; softRanges = new Map(); });
+  const softRanges = new Map<string, [number, number]>();
   function soft(param: NodeSpec['params'][number]): [number, number] {
     const value = Number(selected?.params[param.name] ?? param.default);
-    let range = softRanges.get(param.name);
+    const key = `${selectedId}:${param.name}`;
+    let range = softRanges.get(key);
     if (!range || value < range[0] || value > range[1]) {
       range = softRange(param, value);
-      softRanges.set(param.name, range);
+      softRanges.set(key, range);
     }
     return range;
   }

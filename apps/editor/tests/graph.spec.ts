@@ -1008,6 +1008,22 @@ test('dragging a setting\'s name or number changes it, and the slider covers use
   expect(Number(await slider.getAttribute('max'))).toBeGreaterThanOrEqual(20000);
 });
 
+test('each node\'s slider range follows its own value when the selection changes', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="clones"]').click();
+  const slider = page.locator('input[type="range"][id$="-count"]');
+  const bigMax = Number(await slider.getAttribute('max'));
+  const canvas = page.getByRole('application', { name: 'Node graph canvas' });
+  await page.getByRole('button', { name: 'Add Cloner' }).dragTo(canvas, { targetPosition: { x: 320, y: 170 } });
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(6);
+  const added = (await graphOf(page)).nodes.findLast((n: any) => n.type === 'clone.cloner');
+  expect(added.id).not.toBe('clones');
+  expect(Number(added.params.count)).toBeLessThan(2000);
+  const smallMax = Number(await slider.getAttribute('max'));
+  expect(smallMax).toBeLessThan(bigMax);
+  await page.locator('.svelte-flow__node[data-id="clones"]').click();
+  expect(Number(await slider.getAttribute('max'))).toBe(bigMax);
+});
+
 test('Use current view saves the viewport\'s shot into the Orbit Camera in one undo step', async ({ page }) => {
   await page.locator('.svelte-flow__node[data-id="camera"]').click();
   const use = page.getByRole('button', { name: 'Use current view' });
