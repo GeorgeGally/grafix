@@ -5,7 +5,8 @@
   import Timeline from '../lib/Timeline.svelte';
   import { onMount } from 'svelte';
   import { engine, type Telemetry } from '../lib/engine';
-  import type { GraphDocument } from '../lib/graph-types';
+  import type { GraphDocument, SpatialSelection } from '../lib/graph-types';
+  import { startViewportHandles } from '../lib/viewport-handles';
 
   // The timeline strip, wired to the editor the way App wires it.
   let activeDocument = $state<GraphDocument | null>(null);
@@ -13,15 +14,22 @@
   const duration = 12;
   // Polled like App polls the engine; tests set window.__grafixTelemetry.
   let telemetry = $state<Telemetry | null>(null);
+  // Viewport handles, wired as App wires them; tests pick the tool and snap.
+  let spatial = $state<SpatialSelection | null>(null);
   onMount(() => {
     const timer = setInterval(() => (telemetry = engine.telemetry()), 100);
-    return () => clearInterval(timer);
+    const stop = startViewportHandles(() => {
+      const t = window as unknown as { __grafixTool?: 'position' | 'rotation' | 'scale'; __grafixSnap?: boolean };
+      return { id: spatial?.active ? spatial.id : null, tool: t.__grafixTool ?? 'position', snap: !!t.__grafixSnap };
+    });
+    return () => { clearInterval(timer); stop(); };
   });
 </script>
 <div class="harness">
   <SvelteFlowProvider>
     <GraphEditor ready={true} {telemetry}
       onSelect={(id) => (selectedNode = id)}
+      onSpatialSelection={(value) => (spatial = value)}
       onGraphChange={(value) => (activeDocument = value)}/>
   </SvelteFlowProvider>
   <div class="timeline" aria-label="Animation transport">
