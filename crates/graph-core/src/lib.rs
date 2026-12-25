@@ -397,9 +397,17 @@ impl Document {
                 .with("count", json!(2000))
                 .with("animate", json!("on"))
                 .with("auto_size", json!(true)),
-            Node::new("light", "lighting.directional", 230.0, 240.0),
+            // A warm key against cool, low ambient light reads as a lit
+            // stage rather than a flat grey test scene.
+            Node::new("light", "lighting.directional", 230.0, 240.0)
+                .with("color", json!([1.0, 0.88, 0.74]))
+                .with("intensity", json!(9000.0)),
             // The default demo explicitly requests its decorative grid.
-            Node::new("scene", "scene.compose", 460.0, 40.0).with("show_grid", json!(true)),
+            Node::new("scene", "scene.compose", 460.0, 40.0)
+                .with("show_grid", json!(true))
+                .with("ambient_color", json!([0.55, 0.66, 1.0]))
+                .with("ambient_brightness", json!(60.0))
+                .with("background", json!([0.006, 0.007, 0.011])),
             Node::new("camera", "camera.orbit", 460.0, 300.0),
             Node::new("bloom", "fx.bloom", 690.0, 120.0),
             Node::new("chromatic", "fx.aberration", 690.0, 216.0),

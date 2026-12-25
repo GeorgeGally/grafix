@@ -1,20 +1,54 @@
+/*
+ * One visual system for the whole editor.
+ * Type: 11 / 12 / 13 / 15 px. Space: 4 / 8 / 12 / 16 / 24 px.
+ * Radii: 4 (fields), 6 (buttons, cards), 8 (floating panels).
+ */
 :root {
-  --bg: #0b0c0f;
-  --panel: #121419;
-  --panel-raised: #1a1e25;
-  --line: #262b34;
-  --text: #e6e8ec;
-  --muted: #8b919c;
-  --accent: #6cc4ff;
-  --danger: #ff7a6b;
-  --ok: #7fd49b;
-  --radius: 6px;
+  /* Surfaces, darkest to lightest. */
+  --bg: #0b0c0e;
+  --canvas: #0e0f12;
+  --panel: #131418;
+  --panel-raised: #1a1b20;
+  --field: #0f1013;
+  --hover: #22242a;
+  --active: #2a2d34;
+  --line: #222429;
+  --line-strong: #30333a;
+
+  /* Text. */
+  --text: #e7e8eb;
+  --text-2: #b4b7be;
+  --muted: #80848d;
+  --faint: #575b63;
+
+  /* One accent; status colours only where they mean something. */
+  --accent: #5b9dff;
+  --accent-strong: #79b0ff;
+  --accent-soft: rgb(91 157 255 / 0.16);
+  --warn: #e0b46c;
+  --warn-soft: rgb(224 180 108 / 0.1);
+  --danger: #f2786b;
+  --danger-soft: rgb(242 120 107 / 0.1);
+  --ok: #6fcf97;
+  --key: #e8bd78;
+
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --radius: var(--r-md);
+  --control-h: 28px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --fast: 120ms;
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.04);
+
   --sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   color-scheme: dark;
-  font: 13px/1.45 var(--sans);
+  font: 12px/1.5 var(--sans);
   color: var(--text);
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 * { box-sizing: border-box; }
@@ -24,15 +58,99 @@ body { overflow: hidden; background: var(--bg); }
 h1, h2, h3, h4 { margin: 0; font-weight: 600; letter-spacing: 0; }
 h2 { font-size: 13px; }
 
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button {
   color: var(--text);
   background: var(--panel-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+button:where(:hover:not(:disabled)) { background: var(--hover); border-color: #3b3e46; }
+button:where(:active:not(:disabled)) { background: var(--active); }
+:where(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+button:where(:disabled) { opacity: 0.4; cursor: default; }
+
+/* Text fields and dropdowns share one look. */
+:where(input[type="text"], input[type="number"], input[type="search"], input:not([type]), textarea, select) {
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+:where(input[type="text"], input[type="number"], input:not([type]), textarea, select):where(:hover:not(:disabled):not(:focus)) { border-color: #3b3e46; }
+:where(input[type="text"], input[type="number"], input:not([type]), textarea, select):focus {
+  border-color: var(--accent);
+  outline: none;
+}
+input::placeholder, textarea::placeholder { color: var(--faint); }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+:where(select) {
+  appearance: none;
+  padding-right: 24px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2.5 4 5 6.5 7.5 4' fill='none' stroke='%2380848d' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 10px 10px;
   cursor: pointer;
 }
-button:hover { border-color: #3a404b; }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-button:disabled { opacity: 0.5; cursor: default; }
+select option { background: var(--panel-raised); color: var(--text); }
+
+/* Sliders: a thin track filled up to the value (--fill, 0-100%), round thumb. */
+input[type="range"] {
+  --fill: 0%;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--active) var(--fill));
+}
+input[type="range"]::-moz-range-track { height: 3px; border-radius: 2px; background: var(--active); }
+input[type="range"]::-moz-range-progress { height: 3px; border-radius: 2px; background: var(--accent); }
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  transition: transform var(--fast) var(--ease);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+}
+input[type="range"]:hover::-webkit-slider-thumb, input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.15); }
+input[type="range"]:focus-visible { outline: none; }
+input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); }
+input[type="range"]:disabled { opacity: 0.4; cursor: default; }
+
+input[type="checkbox"] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #26282e; border: 3px solid transparent; border-radius: 6px; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #33363d; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}

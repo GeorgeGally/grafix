@@ -28,7 +28,7 @@
   let drag = $state<{ from: number; at: number; pointer: number; x: number; moved: boolean } | null>(null);
 
   // Matches the range input's track, inset by half its thumb.
-  const THUMB = 8;
+  const THUMB = 6;
   function timeAt(clientX: number): number {
     if (!strip) return 0;
     const box = strip.getBoundingClientRect();
@@ -91,8 +91,9 @@
   .key {
     position:absolute; top:50%; width:11px; height:11px; padding:0; margin:0;
     transform:translate(-50%, -50%) rotate(45deg);
-    background:#ebbe7e; border:1.5px solid #1a1d23; border-radius:2px;
+    background:var(--key); border:1.5px solid #141518; border-radius:2px;
     pointer-events:auto; cursor:ew-resize; touch-action:none;
+    transition:background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
   }
-  .key:hover, .key:focus-visible, .key.dragging { background:#ffd89c; outline:none; box-shadow:0 0 0 2px rgb(235 190 126 / .35); }
+  .key:hover:not(:disabled), .key:focus-visible, .key.dragging { background:#f6d7a3; outline:none; box-shadow:0 0 0 3px rgb(232 189 120 / .3); }
 </style>

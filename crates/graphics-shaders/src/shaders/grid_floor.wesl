@@ -38,7 +38,7 @@ fn fragment(
     let derivative = fwidth(coord);
     let cell = abs(fract(coord - 0.5) - 0.5) / derivative;
     let line = 1.0 - min(min(cell.x, cell.y) / grid.line_width, 1.0);
-    let fade = 1.0 - smoothstep(4.0, 14.0, length(in.world_position.xz));
+    let fade = 1.0 - smoothstep(2.0, 11.0, length(in.world_position.xz));
     pbr_input.material.base_color = mix(pbr_input.material.base_color, grid.line_color, line * fade);
 
     pbr_input.material.base_color = alpha_discard(

@@ -37,8 +37,10 @@
 
 <div class="node" class:selected class:inactive={execution?.state === 'inactive'}
   class:partial={execution?.state === 'partial'} style:--rows={rows}
+  style:--type-color={PORT_COLORS[spec.outputs[0]?.data_type] ?? 'var(--faint)'}
   title={execution?.message}>
   <div class="head">
+    <i class="type" aria-hidden="true"></i>
     <strong>{label}</strong>
     {#if status}<small class="status">{status}</small>{/if}
   </div>
@@ -49,7 +51,7 @@
           <Handle type="target" id={input.name} position={Position.Left}
             class={fit('target', input.data_type)}
             style={handleStyle(i, PORT_COLORS[input.data_type] ?? '#b6c3ce', 'left')}/>
-          <span>{input.name}</span>
+          <span>{humanize(input.name)}</span>
         </div>
       {/each}
       {#each driven as param, i (param)}
@@ -63,7 +65,7 @@
     <div>
       {#each spec.outputs as output, i (output.name)}
         <div class="port output">
-          <span>{output.name}</span>
+          <span>{humanize(output.name)}</span>
           <Handle type="source" id={output.name} position={Position.Right}
             class={fit('source', output.data_type)}
             style={handleStyle(i, PORT_COLORS[output.data_type] ?? '#b6c3ce', 'right')}/>
@@ -74,50 +76,77 @@
 </div>
 
 <style>
+  /* Geometry (36px head, 24px rows, 6px padding) matches wiring.ts cardHeight. */
   .node {
     width: 196px;
     min-height: calc(36px + var(--rows) * 24px + 12px);
-    background: #181c24;
-    border: 1px solid #353d4a;
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+    background: #18191d;
+    border: 1px solid #2a2c33;
+    border-radius: var(--r-md);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 6px 18px rgb(0 0 0 / 0.35);
     color: var(--text);
-    font: 12px/1.3 var(--sans);
+    font: 11px/1.3 var(--sans);
+    transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), opacity var(--fast) var(--ease);
   }
-  .node.inactive { opacity: 0.6; }
-  .node.partial { border-color: #8a6c45; }
+  .node:hover { border-color: #3a3d45; }
+  .node.inactive { opacity: 0.55; }
+  .node.partial { border-color: #5a4a30; }
   .node.selected {
     border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent), 0 8px 24px rgb(0 0 0 / 0.3);
+    box-shadow: 0 0 0 1px var(--accent), 0 0 0 5px var(--accent-soft), 0 8px 24px rgb(0 0 0 / 0.4);
   }
   .head {
     height: 36px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
     padding: 0 12px;
-    border-bottom: 1px solid #2a313c;
+    /* Each card's header carries the colour of the data it makes. */
+    background: color-mix(in srgb, var(--type-color) 13%, #1b1c21);
+    border-bottom: 1px solid color-mix(in srgb, var(--type-color) 18%, #25272d);
+    border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0;
+  }
+  .type {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--type-color);
   }
   .head strong {
+    flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
   }
-  .status { flex: none; font-size: 11px; color: #e2bd7e; }
-  .node.inactive .status { color: var(--muted); }
+  .status {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: var(--r-sm);
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: 11px;
+  }
+  .node.inactive .status { background: var(--active); color: var(--muted); }
+  .node.inactive .head { background: #1b1c21; border-bottom-color: #25272d; }
   .ports { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 12px; }
   .port { height: 24px; display: flex; align-items: center; color: var(--muted); white-space: nowrap; }
-  .output { justify-content: flex-end; }
-  .driven { color: #cfd8e0; }
+  .output { justify-content: flex-end; color: var(--text-2); }
+  .driven { color: var(--text-2); }
   .port span { overflow: hidden; text-overflow: ellipsis; }
-  .node :global(.svelte-flow__handle) { width: 11px; height: 11px; border: 2px solid #181c24; transition: opacity .12s, scale .12s, box-shadow .12s; }
+  .node :global(.svelte-flow__handle) {
+    width: 10px;
+    height: 10px;
+    border: 2px solid #18191d;
+    transition: opacity var(--fast) var(--ease), scale var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  }
+  .node :global(.svelte-flow__handle:hover) { scale: 1.3; }
   .node :global(.svelte-flow__handle.accepts) {
-    scale: 1.35;
+    scale: 1.4;
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--port-color) 35%, transparent);
   }
-  .node :global(.svelte-flow__handle.refuses) { opacity: .25; }
+  .node :global(.svelte-flow__handle.refuses) { opacity: .2; }
 </style>
