@@ -116,9 +116,13 @@ See [implementation notes and acceptance checklist](docs/decisions/2026-11-22-r1
 - Use the viewport **timeline** to pause, seek, change speed and duration.
   Diamond controls in the inspector set keyframes for supported object transforms
   and PBR scalar settings; setting one pauses playback at that moment. The
-  selected node's keys show as diamonds on the timeline: click one to jump
-  there, drag it to retime it, and press Delete (or use the arrow keys) to
-  remove or nudge it. The custom GPU cloner now uses seekable shader time.
+  **Timeline** button docks a panel under the transport (it opens itself on the
+  first key; drag its top edge to resize). **Keys** shows every keyed node with
+  a lane per setting: drag a key to retime it, double-click a lane to add one,
+  press Delete to remove or the arrow keys to nudge, and pick each setting's
+  easing on its row. **Curves** draws the focused setting as value over time,
+  with keys draggable in time and value. The ruler scrubs the playhead. The
+  custom GPU cloner now uses seekable shader time.
 - Implementation details, limitations and real-GPU verification checklist:
   [R2–R4 implementation report](docs/decisions/2026-11-23-r2-r4-implementation.md).
 
