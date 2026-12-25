@@ -50,9 +50,9 @@
   const { screenToFlowPosition, setCenter, getZoom, fitView } = useSvelteFlow();
   // Graph zoom, so card and frame titles can stay readable far out.
   let zoom = $state(1);
-  // Frames are flow nodes too, kept apart from cards by their id.
+  // Frames are flow nodes too, told apart from cards by node type; the id prefix only avoids id collisions.
   const FRAME_PREFIX = 'frame:';
-  const isFrame = (node: { id: string }) => node.id.startsWith(FRAME_PREFIX);
+  const isFrame = (node: { type?: string }) => node.type === 'frame';
   let selectedFrame = $state<string | null>(null);
   let flowElement: HTMLDivElement | undefined;
   let flowHeight = $state(0);
@@ -459,7 +459,7 @@
   }
   function syncFlow(document: GraphDocument) {
     // Frames sit far below every card, even a selected (raised) one.
-    // Typed as cards for the shared node list; `isFrame` tells them apart.
+    // Typed as cards for the shared node list; `isFrame` tells them apart by type.
     const frames = (document.frames ?? []).map((f) => ({
       id: FRAME_PREFIX + f.id, type: 'frame', position: { x: f.x, y: f.y },
       width: f.width, height: f.height, zIndex: -1001, selected: f.id === selectedFrame,
@@ -544,7 +544,7 @@
   /** Every card's box in graph coordinates, measured where rendered. */
   function cardBoxes(document: GraphDocument): Box[] {
     return document.nodes.map((n) => {
-      const flow = nodes.find((f) => f.id === n.id);
+      const flow = nodes.find((f) => f.id === n.id && !isFrame(f));
       return { x: n.ui.x, y: n.ui.y,
         width: flow?.measured?.width ?? CARD_WIDTH,
         height: flow?.measured?.height ?? cardHeight(getSpec(n.type)) };
@@ -747,7 +747,7 @@
   }
   /** Card size in graph units, as drawn. */
   function cardBox(project: GraphDocument, node: GraphRecord) {
-    const flow = nodes.find((n) => n.id === node.id);
+    const flow = nodes.find((n) => n.id === node.id && !isFrame(n));
     const spec = getSpec(node.type);
     const inputs = (spec?.inputs.length ?? 0) + drivenParams(project, node, spec).length;
     const height = node.ui.collapsed ? 36 : 36 + Math.max(inputs, spec?.outputs.length ?? 0, 1) * 24 + 12;
@@ -1240,13 +1240,13 @@
     const next = clone(doc);
     let moved = false;
     for (const record of next.nodes) {
-      const node = nodes.find((n) => n.id === record.id);
+      const node = nodes.find((n) => n.id === record.id && !isFrame(n));
       if (node && (record.ui.x !== node.position.x || record.ui.y !== node.position.y)) {
         record.ui = { ...record.ui, x: node.position.x, y: node.position.y }; moved = true;
       }
     }
     for (const item of next.frames ?? []) {
-      const node = nodes.find((n) => n.id === FRAME_PREFIX + item.id);
+      const node = nodes.find((n) => n.id === FRAME_PREFIX + item.id && isFrame(n));
       if (!node) continue;
       const box = {
         x: Math.round(node.position.x), y: Math.round(node.position.y),
