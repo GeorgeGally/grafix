@@ -1150,3 +1150,91 @@ test('a format 2 grid opens as the nearest complete grid', async ({ page }) => {
   // 64 copies were a lopsided cube; they open as one flat 8 x 8 square.
   expect([rows.params.columns, rows.params.rows, rows.params.layers]).toEqual([8, 8, 1]);
 });
+
+const CUBE_CABLE = 'cube:geometry->clones:source';
+const SCENE_CABLE = 'scene:scene->output:scene';
+const sceneShown = (graph: any) => graph.edges.some((e: any) => e.from.node === 'scene' && e.to.node === 'output');
+const cableIn = (graph: any) => graph.edges.some((e: any) => e.from.node === 'cube' && e.to.node === 'clones');
+
+/** The screen point a fraction of the way along a cable (its × sits halfway). */
+async function cablePoint(page: Page, id: string, fraction: number) {
+  return page.locator(`.svelte-flow__edge[data-id="${id}"] .svelte-flow__edge-path`).evaluate((path: SVGPathElement, f) => {
+    const point = path.getPointAtLength(path.getTotalLength() * f);
+    const screen = new DOMPoint(point.x, point.y).matrixTransform(path.getScreenCTM()!);
+    return { x: screen.x, y: screen.y };
+  }, fraction);
+}
+
+test('hovering a cable highlights it and offers a × that removes it; undo brings it back', async ({ page }) => {
+  await page.waitForTimeout(400);
+  const near = await cablePoint(page, SCENE_CABLE, 0.3);
+  // A wide hit area: a few pixels off the line still counts.
+  await page.mouse.move(near.x, near.y + 4);
+  await expect(page.locator(`.svelte-flow__edge[data-id="${SCENE_CABLE}"] .svelte-flow__edge-path`))
+    .toHaveClass(/hovered/);
+  const remove = page.getByRole('button', { name: 'Remove cable' });
+  await expect(remove).toBeVisible();
+  await remove.click();
+  expect(sceneShown(await graphOf(page))).toBe(false);
+  await expect(page.locator(`.svelte-flow__edge[data-id="${SCENE_CABLE}"]`)).toHaveCount(0);
+  await page.getByTitle('Undo').click();
+  expect(sceneShown(await graphOf(page))).toBe(true);
+});
+
+test('a selected cable is removed by Delete or Backspace', async ({ page }) => {
+  for (const key of ['Delete', 'Backspace']) {
+    await page.waitForTimeout(400);
+    const near = await cablePoint(page, SCENE_CABLE, 0.3);
+    await page.mouse.click(near.x, near.y + 3);
+    await expect(page.locator(`.svelte-flow__edge[data-id="${SCENE_CABLE}"]`)).toHaveClass(/selected/);
+    await page.mouse.move(near.x, near.y - 200);
+    // Selected but not hovered, the × stays.
+    await expect(page.getByRole('button', { name: 'Remove cable' })).toBeVisible();
+    await page.keyboard.press(key);
+    expect(sceneShown(await graphOf(page)), key).toBe(false);
+    expect((await graphOf(page)).nodes.some((n: any) => n.id === 'scene'), key).toBe(true);
+    await page.getByTitle('Undo').click();
+    expect(sceneShown(await graphOf(page)), key).toBe(true);
+  }
+});
+
+test('dragging a cable off its input disconnects it on empty canvas and moves it onto another input', async ({ page }) => {
+  await page.waitForTimeout(400);
+  const flow = (await page.getByRole('application', { name: 'Node graph canvas' }).boundingBox())!;
+  const grab = async () => {
+    const socket = (await page.locator('.svelte-flow__handle[data-nodeid="clones"][data-handleid="source"]').boundingBox())!;
+    // The cable's last stretch, just left of the socket.
+    await page.mouse.move(socket.x - 8, socket.y + socket.height / 2);
+    await page.mouse.down();
+  };
+  await grab();
+  await page.mouse.move(flow.x + flow.width - 220, flow.y + flow.height - 50, { steps: 10 });
+  await page.mouse.up();
+  expect(cableIn(await graphOf(page))).toBe(false);
+  // Unlike a new cable let go on empty canvas, this opens no menu.
+  await expect(page.getByRole('dialog', { name: 'Quick add node' })).toHaveCount(0);
+  await page.getByTitle('Undo').click();
+  expect(cableIn(await graphOf(page))).toBe(true);
+
+  await page.waitForTimeout(300);
+  await grab();
+  const geometry = (await page.locator('.svelte-flow__handle[data-nodeid="scene"][data-handleid="geometry"]').boundingBox())!;
+  await page.mouse.move(geometry.x + geometry.width / 2, geometry.y + geometry.height / 2, { steps: 10 });
+  await page.mouse.up();
+  const graph = await graphOf(page);
+  expect(cableIn(graph)).toBe(false);
+  expect(graph.edges).toContainEqual({ from: { node: 'cube', port: 'geometry' },
+    to: { node: 'scene', port: 'geometry' } });
+});
+
+test('a cable end let go over a node card keeps the cable', async ({ page }) => {
+  await page.waitForTimeout(400);
+  const socket = (await page.locator('.svelte-flow__handle[data-nodeid="clones"][data-handleid="source"]').boundingBox())!;
+  await page.mouse.move(socket.x - 8, socket.y + socket.height / 2);
+  await page.mouse.down();
+  const card = (await page.locator('.svelte-flow__node[data-id="scene"]').boundingBox())!;
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2, { steps: 10 });
+  await page.mouse.up();
+  expect(cableIn(await graphOf(page))).toBe(true);
+  await expect(page.locator(`.svelte-flow__edge[data-id="${CUBE_CABLE}"]`)).toHaveCount(1);
+});

@@ -68,7 +68,10 @@ into the Scene or Output, and it is placed beside that node, clear of other
 cards. Cables are coloured by the data they carry; while one is dragged, the
 sockets that accept it light up, and a refused drop says why. Let a cable go
 over empty canvas to open quick add with only the nodes it fits; the chosen
-node lands there, already connected. Rename a node in
+node lands there, already connected. To remove a cable, hover it and
+click its **×**, select it and press Delete or Backspace, or drag its input
+end off the socket and let go over empty canvas (let go on another input to
+move it there). Undo brings a removed cable back. Rename a node in
 its inspector, filter properties, edit precise numeric values and reset
 individual settings. Drag a number setting's name or value left and right to
 change it (Shift for fine steps, Alt for coarse). Sliders cover the useful

@@ -4,10 +4,11 @@
   import {
     SvelteFlow, Controls, MiniMap, Background, BackgroundVariant, useSvelteFlow,
     type Node as FlowNode, type Edge as FlowEdge, type Connection,
-    type OnConnectStart, type OnConnectEnd,
+    type OnConnectStart, type OnConnectEnd, type OnReconnectEnd,
   } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
   import GraphNode from './GraphNode.svelte';
+  import CableEdge from './CableEdge.svelte';
   import {checkGlb, glbHash, readGlb, storeGlb, listStoredGlb,
     type StoredGlb} from './asset-store';
   import { engine, type Example, type Telemetry } from './engine';
@@ -47,6 +48,7 @@
   // A short graph pane keeps its room for cards, not the minimap.
   const MINIMAP_ROOM = 360;
   const nodeTypes = { grafix: GraphNode };
+  const edgeTypes = { cable: CableEdge };
 
   let initialized = $state(false);
   let doc = $state<GraphDocument | null>(null);
@@ -403,8 +405,9 @@
     }));
     edges = document.edges.map((e) => ({
       id: edgeId(e), source: e.from.node, sourceHandle: e.from.port,
-      target: e.to.node, targetHandle: e.to.port, type: 'smoothstep',
+      target: e.to.node, targetHandle: e.to.port, type: 'cable',
       style: '--edge-color:' + cableColor(document, e),
+      data: { remove: () => removeCable(edgeId(e)) },
     }));
   }
   function persist() {
@@ -974,23 +977,53 @@
     clearTimeout(dropTipTimer);
     dropTipTimer = setTimeout(() => (dropTip = null), 2500);
   }
-  function connect(c: Connection) {
-    if (!doc || !c.sourceHandle || !c.targetHandle) return;
-    const problem = connectionProblem(c);
-    if (problem) { error = problem; return; }
+  function removeCable(id: string) {
+    if (!doc) return;
     const next = clone(doc);
+    next.edges = next.edges.filter((e) => edgeId(e) !== id);
+    if (next.edges.length !== doc.edges.length) open(next);
+  }
+  // A cable's input end dragged off its socket: dropped on another input it
+  // moves there, dropped on empty canvas it disconnects. Neither opens quick
+  // add the way a new cable let go on empty canvas does.
+  let reconnecting = false;
+  function reconnect(old: FlowEdge, c: Connection) {
+    if (!doc) return;
+    if (old.source === c.source && old.sourceHandle === c.sourceHandle &&
+      old.target === c.target && old.targetHandle === c.targetHandle) { syncFlow(doc); return; }
+    const problem = connectionProblem(c);
+    if (problem) { error = problem; syncFlow(doc); return; }
+    const base = clone(doc);
+    base.edges = base.edges.filter((e) => edgeId(e) !== old.id);
+    if (!connect(c, base)) syncFlow(doc);
+  }
+  const reconnectEnd: OnReconnectEnd = (event, edge, _type, state) => {
+    reconnecting = false;
+    if (!doc || state.isValid || state.toHandle) return;
+    const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+    const over = document.elementFromPoint(point.clientX, point.clientY);
+    if (over?.closest('.svelte-flow__node, .svelte-flow__minimap, .svelte-flow__controls')) syncFlow(doc);
+    else removeCable(edge.id);
+  };
+  function connect(c: Connection, base?: GraphDocument): boolean {
+    if (!doc || !c.sourceHandle || !c.targetHandle) return false;
+    if (!base) {
+      const problem = connectionProblem(c);
+      if (problem) { error = problem; return false; }
+    }
+    const next = base ?? clone(doc);
     const target = doc.nodes.find((n) => n.id === c.target);
     const multi = target && inputPort(getSpec(target.type), c.targetHandle)?.multiple;
     if (!multi) {
       next.edges = next.edges.filter((e) => !(e.to.node === c.target && e.to.port === c.targetHandle));
     }
     if (next.edges.some((e) => e.from.node === c.source && e.from.port === c.sourceHandle &&
-      e.to.node === c.target && e.to.port === c.targetHandle)) return;
+      e.to.node === c.target && e.to.port === c.targetHandle)) return false;
     next.edges.push({
       from: { node: c.source, port: c.sourceHandle },
       to: { node: c.target, port: c.targetHandle },
     });
-    open(next); // Rust rejects invalid cycles without replacing the working document.
+    return open(next); // Rust rejects invalid cycles without replacing the working document.
   }
   function syncPositions() {
     if (!doc) return;
@@ -1038,6 +1071,7 @@
     const drag = cableDrag.current;
     cableDrag.current = null;
     explainRefusal(event, state);
+    if (reconnecting) return;
     if (!doc || state.isValid || !state.fromNode || !state.fromHandle?.id) return;
     const point = 'changedTouches' in event ? event.changedTouches[0] : event;
     const card = document.elementFromPoint(point.clientX, point.clientY)
@@ -1455,12 +1489,16 @@
       ondragover={dragOver} ondrop={drop}
       onpointermove={trackGraphPointer} onpointerleave={() => (graphPointer = null)}>
       {#if doc}
-        <SvelteFlow bind:nodes bind:edges {nodeTypes} colorMode="dark"
+        <SvelteFlow bind:nodes bind:edges {nodeTypes} {edgeTypes} colorMode="dark"
+          deleteKey={['Backspace', 'Delete']}
           fitView fitViewOptions={{ padding: 0.08, maxZoom: 1 }} minZoom={0.2}
           isValidConnection={validConnection}
           onconnect={connect}
           onconnectstart={connectStart}
           onconnectend={connectEnd}
+          onreconnectstart={() => (reconnecting = true)}
+          onreconnect={reconnect}
+          onreconnectend={reconnectEnd}
           ondelete={onDeleted}
           onnodeclick={({ node }) => (selectedId = node.id)}
           onpaneclick={() => (selectedId = null)}
