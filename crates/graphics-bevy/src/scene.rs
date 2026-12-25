@@ -895,8 +895,24 @@ fn sphere_hit(origin: Vec3, direction: Vec3, center: Vec3, radius: f32) -> Optio
     }
 }
 
+/// Two presses this close in time and place are a double click.
+const DOUBLE_CLICK_SECONDS: f64 = 0.4;
+const DOUBLE_CLICK_PIXELS: f32 = 6.0;
+
+/// Whether a press at `now`, `cursor` completes a double click begun by the
+/// `previous` press.
+fn completes_double_click(previous: Option<(f64, Vec2)>, now: f64, cursor: Vec2) -> bool {
+    previous.is_some_and(|(at, place)| {
+        now - at <= DOUBLE_CLICK_SECONDS && place.distance(cursor) <= DOUBLE_CLICK_PIXELS
+    })
+}
+
+/// Selecting an object from the viewport takes a double click. A single
+/// click or an orbit drag leaves the node being edited selected.
 fn pick_graph_object(
     clicks: Res<ButtonInput<MouseButton>>,
+    time: Res<Time<Real>>,
+    mut previous: Local<Option<(f64, Vec2)>>,
     window: Query<&Window, With<PrimaryWindow>>,
     camera: Query<(&Camera, &GlobalTransform), With<OrbitCamera>>,
     graph: Query<(&GraphObject, &GlobalTransform, &Visibility)>,
@@ -911,6 +927,12 @@ fn pick_graph_object(
     let Some(cursor) = window.cursor_position() else {
         return;
     };
+    let now = time.elapsed_secs_f64();
+    if !completes_double_click(*previous, now, cursor) {
+        *previous = Some((now, cursor));
+        return;
+    }
+    *previous = None;
     let Ok(ray) = camera.viewport_to_world(camera_transform, cursor) else {
         return;
     };
@@ -936,6 +958,25 @@ fn pick_graph_object(
 mod tests {
     use super::*;
     use graph_core::{FeedbackDesc, GradeDesc, KaleidoDesc};
+
+    #[test]
+    fn only_a_quick_second_press_in_place_is_a_double_click() {
+        let first = Some((10.0, Vec2::new(200.0, 150.0)));
+        assert!(completes_double_click(first, 10.3, Vec2::new(203.0, 152.0)));
+        // A single click, a slow second click, or a press elsewhere (the end
+        // of an orbit drag starting a new press) does not select.
+        assert!(!completes_double_click(None, 10.3, Vec2::new(200.0, 150.0)));
+        assert!(!completes_double_click(
+            first,
+            10.6,
+            Vec2::new(200.0, 150.0)
+        ));
+        assert!(!completes_double_click(
+            first,
+            10.2,
+            Vec2::new(240.0, 150.0)
+        ));
+    }
 
     #[test]
     fn picking_rejects_misses_and_objects_behind_the_camera() {
