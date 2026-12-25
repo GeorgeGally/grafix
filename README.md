@@ -22,6 +22,10 @@ capabilities and their limits. Earlier gates: [Gate A](docs/decisions/gate-a-spi
 ## Live visuals
 
 Choose a project from **Examples** in the graph toolbar; each plays from 0 s.
+The menu lists the showcases below, then every node type under its palette
+category: each node has one small example that shows what it does. A selected
+node's inspector opens the same example with **Open example**; Undo brings
+your project back.
 
 | Example | Shows |
 | --- | --- |
@@ -34,6 +38,12 @@ Choose a project from **Examples** in the graph toolbar; each plays from 0 s.
 | Hyperspace | Particle streaks and zooming feedback |
 | Molten | A noise pattern glowing through a noise-deformed sphere, with embers |
 | Particle Fountain, Light Rig, Type Specimen, Kaleido Grade, Echoes | Particles, local lights, text, the post stack and feedback trails |
+
+The Imported GLB, Image and Video examples use three original files in
+`assets/examples/`, drawn by `scripts/make-example-assets.mjs`. Opening one
+puts its file in this browser's library, as importing it would. A node type
+with no example fails `cargo test -p graph-core`: build one in
+`crates/graph-core/src/node_examples.rs`.
 
 - **Drive anything:** drag from a Float output (LFO, Noise, Math, Remap,
   Smooth, Time, Audio, MIDI CC, Pointer) and drop it on any node card, then

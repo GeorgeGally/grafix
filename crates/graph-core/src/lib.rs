@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod examples;
 mod migrate;
+mod node_examples;
 mod project;
 mod registry;
 mod signals;

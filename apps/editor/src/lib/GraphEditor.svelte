@@ -12,6 +12,7 @@
   import {checkGlb, glbHash, readGlb, storeGlb, listStoredGlb,
     type StoredGlb} from './asset-store';
   import { engine, type Example, type Telemetry } from './engine';
+  import { installExampleAssets } from './example-assets';
   import { exportPlayer, fetchBuildFile } from './export';
   import { readMedia, storeMedia } from './media';
   import { autoWire, besidePosition, cardHeight, CARD_WIDTH, fitsCable, freeSpot, joinCable,
@@ -162,6 +163,19 @@
     for (const entry of results) {
       if (!groups.has(entry.spec.category)) groups.set(entry.spec.category, []);
       groups.get(entry.spec.category)!.push(entry);
+    }
+    return [...groups].map(([name, specs]) => ({ name, specs }));
+  });
+  function exampleFor(type: string): Example | undefined {
+    return examples.find((example) => example.feature?.node_type === type);
+  }
+  // The Examples menu lists the showcases, then each node's own example
+  // under the node's palette category.
+  const nodeExampleGroups = $derived.by(() => {
+    const groups = new Map<string, NodeSpec[]>();
+    for (const spec of catalog) {
+      if (!exampleFor(spec.type_id)) continue;
+      groups.set(spec.category, [...(groups.get(spec.category) ?? []), spec]);
     }
     return [...groups].map(([name, specs]) => ({ name, specs }));
   });
@@ -1368,15 +1382,19 @@
     } catch (cause) { error = String(cause); }
   }
 
+  /** A file under the build's assets folder. */
+  async function fetchAsset(path: string): Promise<Response> {
+    // Dev pages can live under /tests/ while the Vite public directory
+    // stays rooted at /. The production build uses Vite's relative base
+    // so deployments under a subpath still resolve bundled assets.
+    const assetBase = import.meta.env.DEV ? '/' : import.meta.env.BASE_URL;
+    const response = await fetch(new URL(assetBase + 'assets/' + path, document.baseURI));
+    if (!response.ok) throw new Error('Example file ' + path + ' unavailable; rebuild the assets.');
+    return response;
+  }
   async function loadTwoObjects() {
     try {
-      // Dev pages can live under /tests/ while the Vite public directory
-      // stays rooted at /. The production build uses Vite's relative base
-      // so deployments under a subpath still resolve bundled assets.
-      const assetBase = import.meta.env.DEV ? '/' : import.meta.env.BASE_URL;
-      const url = new URL(assetBase + 'assets/presets/two-material-cubes.grafix.json', document.baseURI);
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Example preset unavailable; rebuild the assets.');
+      const response = await fetchAsset('presets/two-material-cubes.grafix.json');
       if (open(upgrade(await response.json() as GraphDocument))) {
         selectedId = null;
         frameGraph();
@@ -1386,12 +1404,25 @@
       error = String(cause);
     }
   }
-  function loadExample(slug: string) {
-    const example = examples.find((entry) => entry.slug === slug);
-    const project = example && clone(example.document);
-    if (project) arrange(project);
-    if (example && project && open(project)) {
-      selectedId = null;
+  /** Opens an example; `focus` also selects the node it is the example for. */
+  async function loadExample(example: Example | undefined, focus = false) {
+    if (!example) return;
+    const project = clone(example.document);
+    arrange(project);
+    try {
+      if (example.assets?.length) {
+        await installExampleAssets(example.assets, async (file) =>
+          new Uint8Array(await (await fetchAsset(file)).arrayBuffer()));
+        assetLibrary = await listStoredGlb();
+        await hydrateAssets(project);
+      }
+    } catch (cause) {
+      error = String(cause instanceof Error ? cause.message : cause);
+      return;
+    }
+    if (open(project)) {
+      selectedId = focus ? example.feature?.node ?? null : null;
+      nodes = nodes.map((node) => ({ ...node, selected: node.id === selectedId }));
       frameGraph();
       notice = example.title;
       onExample?.(example.document);
@@ -1468,13 +1499,23 @@
         const choice = event.currentTarget.value;
         event.currentTarget.value = '';
         if (choice === 'two') void loadTwoObjects();
-        else loadExample(choice);
+        else if (choice.startsWith('node:')) void loadExample(exampleFor(choice.slice(5)), true);
+        else void loadExample(examples.find((entry) => entry.slug === choice));
       }}>
       <option value="" disabled>Examples</option>
-      {#each examples as example (example.slug)}
-        <option value={example.slug}>{example.title}</option>
+      <optgroup label="Showcase">
+        {#each examples.filter((example) => example.showcase) as example (example.slug)}
+          <option value={example.slug}>{example.title}</option>
+        {/each}
+        <option value="two">Two Materials</option>
+      </optgroup>
+      {#each nodeExampleGroups as group (group.name)}
+        <optgroup label={group.name}>
+          {#each group.specs as spec (spec.type_id)}
+            <option value={'node:' + spec.type_id}>{spec.title}</option>
+          {/each}
+        </optgroup>
       {/each}
-      <option value="two">Two Materials</option>
     </select>
     <label class="import">Open<input type="file" accept=".json,application/json" onchange={upload}/></label>
     <label class="import">Import GLB<input type="file" accept=".glb,model/gltf-binary"
@@ -1592,6 +1633,10 @@
         </div>
         <div class="node-actions">
           <button onclick={duplicate} title="Duplicate (⌘D)">Duplicate</button>
+          {#if exampleFor(selected.type)}
+            <button onclick={() => void loadExample(exampleFor(selected.type), true)}
+              title={'Open the ' + selectedSpec.title + ' example'}>Open example</button>
+          {/if}
           {#if selected.type === 'camera.orbit'}
             <button onclick={useCurrentView} disabled={!telemetry?.editor_view}
               title="Save the view the viewport shows into this camera">Use current view</button>

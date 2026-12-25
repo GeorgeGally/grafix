@@ -611,6 +611,64 @@ test('examples open the shipped projects with their modulation intact', async ({
   }
 });
 
+
+test('the Examples menu lists the showcases, then every node type under its category', async ({ page }) => {
+  const examples = fixture('examples.json');
+  const schema = fixture('graph-schema.json');
+  const menu = page.getByRole('combobox', { name: 'Load example' });
+  const groups = await menu.locator('optgroup').evaluateAll((all) => all.map((group) => ({
+    label: (group as HTMLOptGroupElement).label,
+    options: [...group.querySelectorAll('option')].map((option) => option.textContent),
+  })));
+  const categories = [...new Set(schema.map((s: any) => s.category))];
+  expect(groups.map((group) => group.label)).toEqual(['Showcase', ...categories]);
+  expect(groups[0].options).toEqual(
+    [...examples.filter((e: any) => e.showcase).map((e: any) => e.title), 'Two Materials']);
+  // No node type is left without an example.
+  for (const category of categories) {
+    expect(groups.find((group) => group.label === category)!.options)
+      .toEqual(schema.filter((s: any) => s.category === category).map((s: any) => s.title));
+  }
+  // Choosing a node opens its example with that node selected.
+  const twist = examples.find((e: any) => e.feature?.node_type === 'deform.twist');
+  await menu.selectOption('node:deform.twist');
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(twist.document.nodes.length);
+  expect((await page.evaluate(() => (window as any).__grafixGraph)).name).toBe('Twist');
+  await expect(page.locator(`.svelte-flow__node[data-id="${twist.feature.node}"]`)).toHaveClass(/selected/);
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Twist');
+});
+
+test('a node opens its own example from the inspector, and undo brings the project back', async ({ page }) => {
+  const examples = fixture('examples.json');
+  const cloner = examples.find((e: any) => e.feature?.node_type === 'clone.cloner');
+  await page.locator('.svelte-flow__node[data-id="clones"]').click();
+  await page.getByRole('button', { name: 'Open example' }).click();
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(cloner.document.nodes.length);
+  const opened = await page.evaluate(() => (window as any).__grafixGraph);
+  expect(opened.name).toBe(cloner.document.name);
+  await expect(page.locator(`.svelte-flow__node[data-id="${cloner.feature.node}"]`)).toHaveClass(/selected/);
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Grid cloner');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(5);
+  expect((await page.evaluate(() => (window as any).__grafixGraph)).name).toBe('Browser Interaction Test');
+});
+
+test('an example that needs a model installs its bundled file into the library', async ({ page }) => {
+  const example = fixture('examples.json').find((e: any) => e.feature?.node_type === 'asset.glb');
+  const [asset] = example.assets;
+  const bundled = readFileSync(new URL('../../../assets/' + asset.file, import.meta.url));
+  expect(createHash('sha256').update(bundled).digest('hex')).toBe(asset.id);
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('node:asset.glb');
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(example.document.nodes.length);
+  // The engine got the file under the ID the project refers to.
+  expect(await page.evaluate(() => (window as any).__grafixUploaded))
+    .toEqual({ id: asset.id, length: bundled.length });
+  await expect(page.getByRole('button', { name: 'Add asset ' + asset.name })).toBeVisible();
+  // Opening it again reuses the stored file.
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('node:asset.glb');
+  await expect(page.getByRole('button', { name: 'Add asset ' + asset.name })).toHaveCount(1);
+});
+
 test('an imported image is stored by hash, streamed to the engine and bundled on export', async ({ page }) => {
   const png = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(3, 2);
