@@ -376,7 +376,7 @@ fn cloner() -> NodeSpec {
         int("columns", 10.0, 1.0, 100.0).only(&["grid"]),
         int("rows", 10.0, 1.0, 100.0).only(&["grid"]),
         int("layers", 1.0, 1.0, 100.0).only(&["grid"]),
-        num("radius", 3.4, 0.1, 30.0).only(&["sphere", "ring", "spiral"]),
+        num("radius", 3.4, 0.1, 30.0).only(&["sphere", "ring", "spiral", "surface"]),
         num("spacing", 0.7, 0.05, 10.0).only(&["grid"]),
         num("length", 8.0, 0.1, 200.0).only(&["line"]),
         // Points the path passes through, as "x y z" separated by commas.

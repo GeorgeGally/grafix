@@ -1065,7 +1065,8 @@
         "shown_for": [
           "sphere",
           "ring",
-          "spiral"
+          "spiral",
+          "surface"
         ]
       },
       {
