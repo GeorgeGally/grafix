@@ -105,7 +105,8 @@ See [implementation notes and acceptance checklist](docs/decisions/2026-11-22-r1
   `Imported GLB` node. The **Assets** palette can reuse previously imported models,
   and an `Imported GLB` node's inspector picks one by name or imports a new one.
   Saved JSON projects do not bundle their original GLB bytes (keep the source files); [Export](#play-and-export) does.
-- Click a graph-owned viewport object to select it, then **F** to frame it.
+- Double-click a graph-owned viewport object to select it, then **F** to frame it.
+  A single click or an orbit drag in the viewport keeps the node you are editing selected.
   Overlay **Move / Rotate / Scale** supports axis dragging and snapping (W/E/R).
 - **Twist Deformer** modifies procedural mesh vertices; **Random Effector**
   jitters clone positions and sizes deterministically by seed.
