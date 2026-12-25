@@ -23,6 +23,18 @@ capabilities and their limits. Earlier gates: [Gate A](docs/decisions/gate-a-spi
 
 Choose a project from **Examples** in the graph toolbar; each plays from 0 s.
 
+| Example | Shows |
+| --- | --- |
+| Vortex | Two spiral cloners seen from inside, a noise effector, fog and feedback |
+| Orrery | Ring cloners turned by LFOs, a Random Effector belt, a point light |
+| Firefly Forest | A scattered grid of trunks, drifting particles, squared fog, a flickering lantern |
+| Showroom | The bundled GLB model under a spot light, filmed by a keyframed camera |
+| Unfold | Keys on a cloner, an effector, a material and the camera |
+| Pulse | Audio bands added to an idle LFO drive two rings of bars and a core |
+| Hyperspace | Particle streaks and zooming feedback |
+| Molten | A noise pattern glowing through a noise-deformed sphere, with embers |
+| Particle Fountain, Light Rig, Type Specimen, Kaleido Grade, Echoes | Particles, local lights, text, the post stack and feedback trails |
+
 - **Drive anything:** drag from a Float output (LFO, Noise, Math, Remap,
   Smooth, Time, Audio, MIDI CC, Pointer) and drop it on any node card, then
   pick the setting. The card grows a row for it; the inspector shows the live

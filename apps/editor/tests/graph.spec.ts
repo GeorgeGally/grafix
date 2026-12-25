@@ -592,18 +592,18 @@ test('examples open the shipped projects with their modulation intact', async ({
   const examples = fixture('examples.json');
   const schema = fixture('graph-schema.json');
   expect(examples.length).toBeGreaterThanOrEqual(10);
-  const garden = examples.find((e: any) => e.slug === 'signal-garden');
-  await page.getByRole('combobox', { name: 'Load example' }).selectOption('signal-garden');
-  await expect(page.locator('.svelte-flow__node')).toHaveCount(garden.document.nodes.length);
+  const pulse = examples.find((e: any) => e.slug === 'pulse');
+  await page.getByRole('combobox', { name: 'Load example' }).selectOption('pulse');
+  await expect(page.locator('.svelte-flow__node')).toHaveCount(pulse.document.nodes.length);
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
-  expect(graph.name).toBe(garden.document.name);
-  expect(graph.edges).toEqual(garden.document.edges);
+  expect(graph.name).toBe(pulse.document.name);
+  expect(graph.edges).toEqual(pulse.document.edges);
   // Cables into settings (not declared inputs) show as rows on their cards.
   const declared = (edge: any) => {
-    const type = garden.document.nodes.find((n: any) => n.id === edge.to.node).type;
+    const type = pulse.document.nodes.find((n: any) => n.id === edge.to.node).type;
     return schema.find((s: any) => s.type_id === type).inputs.some((p: any) => p.name === edge.to.port);
   };
-  const driven = garden.document.edges.filter((edge: any) => !declared(edge));
+  const driven = pulse.document.edges.filter((edge: any) => !declared(edge));
   expect(driven.length).toBeGreaterThan(0);
   for (const edge of driven) {
     await expect(page.locator(`.svelte-flow__node[data-id="${edge.to.node}"] ` +

@@ -415,6 +415,5045 @@
         },
         {
           "from": {
+            "node": "outer_glow",
+            "port": "material"
+          },
+          "to": {
+            "node": "outer_streak",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "outer_streak",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "outer",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "ripple",
+            "port": "effector"
+          },
+          "to": {
+            "node": "outer",
+            "port": "effector"
+          }
+        },
+        {
+          "from": {
+            "node": "outer_turn",
+            "port": "value"
+          },
+          "to": {
+            "node": "outer",
+            "port": "rotation_y"
+          }
+        },
+        {
+          "from": {
+            "node": "outer",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "inner_glow",
+            "port": "material"
+          },
+          "to": {
+            "node": "inner_streak",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "inner_streak",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "inner",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "ripple",
+            "port": "effector"
+          },
+          "to": {
+            "node": "inner",
+            "port": "effector"
+          }
+        },
+        {
+          "from": {
+            "node": "inner_turn",
+            "port": "value"
+          },
+          "to": {
+            "node": "inner",
+            "port": "rotation_y"
+          }
+        },
+        {
+          "from": {
+            "node": "inner",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "air",
+            "port": "environment"
+          },
+          "to": {
+            "node": "scene",
+            "port": "environment"
+          }
+        },
+        {
+          "from": {
+            "node": "trails",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "bloom",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "aberration",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "vignette",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        }
+      ],
+      "format_version": 3,
+      "name": "Vortex",
+      "nodes": [
+        {
+          "id": "scene",
+          "params": {
+            "ambient_brightness": 0.0,
+            "ambient_color": [
+              0.75,
+              0.82,
+              1.0
+            ],
+            "background": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "show_grid": false
+          },
+          "type": "scene.compose",
+          "ui": {
+            "x": 690.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "camera",
+          "params": {
+            "auto_orbit": 30.0,
+            "distance": 14.0,
+            "fov": 75.0,
+            "pitch": 85.0,
+            "shake": 0.0,
+            "shake_speed": 1.0,
+            "target_x": 0.0,
+            "target_y": -12.0,
+            "target_z": 0.0,
+            "yaw": 34.377
+          },
+          "type": "camera.orbit",
+          "ui": {
+            "x": 690.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "output",
+          "params": {},
+          "type": "render.output",
+          "ui": {
+            "x": 920.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "outer_streak",
+          "params": {
+            "align": "center",
+            "depth": 0.05,
+            "height": 0.5,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cube",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 0.05
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "outer_glow",
+          "params": {
+            "base_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              1.0,
+              0.18,
+              0.6
+            ],
+            "emissive_strength": 3.5,
+            "metallic": 0.35,
+            "opacity": 1.0,
+            "roughness": 0.42,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "outer_turn",
+          "label": "Outer turn",
+          "params": {
+            "frequency": 0.25,
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "phase": 0.0,
+            "shape": "saw"
+          },
+          "type": "animation.lfo",
+          "ui": {
+            "x": 230.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "outer",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 3000.0,
+            "height": 60.0,
+            "layers": 1.0,
+            "layout": "spiral",
+            "mode": "custom",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 2.6,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "spacing": 0.7,
+            "turns": 48.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 230.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner_streak",
+          "params": {
+            "align": "center",
+            "depth": 0.05,
+            "height": 0.5,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cube",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 0.05
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 0.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner_glow",
+          "params": {
+            "base_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.15,
+              0.65,
+              1.0
+            ],
+            "emissive_strength": 3.5,
+            "metallic": 0.35,
+            "opacity": 1.0,
+            "roughness": 0.42,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner_turn",
+          "label": "Inner turn",
+          "params": {
+            "frequency": 0.25,
+            "maximum": -180.0,
+            "minimum": 180.0,
+            "phase": 0.0,
+            "shape": "saw"
+          },
+          "type": "animation.lfo",
+          "ui": {
+            "x": 230.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 3000.0,
+            "height": 60.0,
+            "layers": 1.0,
+            "layout": "spiral",
+            "mode": "custom",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 1.9,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "spacing": 0.7,
+            "turns": 48.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 230.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "ripple",
+          "params": {
+            "amplitude": 0.25,
+            "scale": 0.35,
+            "scale_amount": 0.6,
+            "speed": 0.8
+          },
+          "type": "effector.noise",
+          "ui": {
+            "x": 0.0,
+            "y": 440.0
+          },
+          "version": 1
+        },
+        {
+          "id": "air",
+          "params": {
+            "fog": "exponential",
+            "fog_color": [
+              0.01,
+              0.0,
+              0.03
+            ],
+            "fog_density": 0.05,
+            "fog_end": 40.0,
+            "fog_start": 5.0,
+            "sky": false,
+            "sky_bottom": [
+              0.01,
+              0.01,
+              0.015
+            ],
+            "sky_horizon": [
+              0.16,
+              0.12,
+              0.2
+            ],
+            "sky_top": [
+              0.02,
+              0.03,
+              0.07
+            ],
+            "sun_glow": 0.4
+          },
+          "type": "environment.atmosphere",
+          "ui": {
+            "x": 460.0,
+            "y": 300.0
+          },
+          "version": 1
+        },
+        {
+          "id": "trails",
+          "params": {
+            "amount": 0.6,
+            "hue_drift": 0.0,
+            "rotation": -1.5,
+            "zoom": 0.985
+          },
+          "type": "fx.feedback",
+          "ui": {
+            "x": 920.0,
+            "y": 160.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bloom",
+          "params": {
+            "amount": 0.35
+          },
+          "type": "fx.bloom",
+          "ui": {
+            "x": 920.0,
+            "y": 250.0
+          },
+          "version": 1
+        },
+        {
+          "id": "aberration",
+          "params": {
+            "amount": 0.01
+          },
+          "type": "fx.aberration",
+          "ui": {
+            "x": 920.0,
+            "y": 340.0
+          },
+          "version": 1
+        },
+        {
+          "id": "vignette",
+          "params": {
+            "amount": 0.55
+          },
+          "type": "fx.vignette",
+          "ui": {
+            "x": 920.0,
+            "y": 430.0
+          },
+          "version": 1
+        }
+      ],
+      "timeline": {
+        "duration": 12.0
+      }
+    },
+    "slug": "vortex",
+    "title": "Vortex"
+  },
+  {
+    "document": {
+      "edges": [
+        {
+          "from": {
+            "node": "scene",
+            "port": "scene"
+          },
+          "to": {
+            "node": "output",
+            "port": "scene"
+          }
+        },
+        {
+          "from": {
+            "node": "camera",
+            "port": "camera"
+          },
+          "to": {
+            "node": "output",
+            "port": "camera"
+          }
+        },
+        {
+          "from": {
+            "node": "inner_surface",
+            "port": "material"
+          },
+          "to": {
+            "node": "inner_body",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "inner_body",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "inner",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "inner_orbit",
+            "port": "value"
+          },
+          "to": {
+            "node": "inner",
+            "port": "rotation_y"
+          }
+        },
+        {
+          "from": {
+            "node": "inner",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "ocean_surface",
+            "port": "material"
+          },
+          "to": {
+            "node": "ocean_body",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "ocean_body",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "ocean",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "ocean_orbit",
+            "port": "value"
+          },
+          "to": {
+            "node": "ocean",
+            "port": "rotation_y"
+          }
+        },
+        {
+          "from": {
+            "node": "ocean",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "belt_surface",
+            "port": "material"
+          },
+          "to": {
+            "node": "belt_body",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "belt_body",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "belt",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "belt_orbit",
+            "port": "value"
+          },
+          "to": {
+            "node": "belt",
+            "port": "rotation_y"
+          }
+        },
+        {
+          "from": {
+            "node": "belt",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "giant_surface",
+            "port": "material"
+          },
+          "to": {
+            "node": "giant_body",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "giant_body",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "giant",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "giant_orbit",
+            "port": "value"
+          },
+          "to": {
+            "node": "giant",
+            "port": "rotation_y"
+          }
+        },
+        {
+          "from": {
+            "node": "giant",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "corona",
+            "port": "material"
+          },
+          "to": {
+            "node": "star",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "star",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "starlight",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "rubble",
+            "port": "effector"
+          },
+          "to": {
+            "node": "belt",
+            "port": "effector"
+          }
+        },
+        {
+          "from": {
+            "node": "starshine",
+            "port": "material"
+          },
+          "to": {
+            "node": "speck",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "speck",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "starfield",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "scatter",
+            "port": "effector"
+          },
+          "to": {
+            "node": "starfield",
+            "port": "effector"
+          }
+        },
+        {
+          "from": {
+            "node": "starfield",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "bloom",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "vignette",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        }
+      ],
+      "format_version": 3,
+      "name": "Orrery",
+      "nodes": [
+        {
+          "id": "scene",
+          "params": {
+            "ambient_brightness": 12.0,
+            "ambient_color": [
+              0.5,
+              0.6,
+              1.0
+            ],
+            "background": [
+              0.004,
+              0.005,
+              0.012
+            ],
+            "show_grid": false
+          },
+          "type": "scene.compose",
+          "ui": {
+            "x": 690.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "camera",
+          "params": {
+            "auto_orbit": 9.0,
+            "distance": 14.5,
+            "fov": 40.0,
+            "pitch": 26.0,
+            "shake": 0.0,
+            "shake_speed": 1.0,
+            "target_x": 0.0,
+            "target_y": 0.6,
+            "target_z": 0.0,
+            "yaw": 34.377
+          },
+          "type": "camera.orbit",
+          "ui": {
+            "x": 690.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "output",
+          "params": {},
+          "type": "render.output",
+          "ui": {
+            "x": 920.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "star",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 1.0,
+            "position_z": 0.0,
+            "radius": 1.1,
+            "rings": 48.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 64.0,
+            "shape": "sphere",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "corona",
+          "params": {
+            "base_color": [
+              1.0,
+              0.55,
+              0.2
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              1.0,
+              0.5,
+              0.16
+            ],
+            "emissive_strength": 14.0,
+            "metallic": 0.35,
+            "opacity": 1.0,
+            "roughness": 0.42,
+            "texture_scale": 1.0,
+            "unlit": true
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "starlight",
+          "params": {
+            "color": [
+              1.0,
+              0.72,
+              0.45
+            ],
+            "enabled": true,
+            "intensity": 6000000.0,
+            "position_x": 0.0,
+            "position_y": 1.0,
+            "position_z": 0.0,
+            "radius": 1.0,
+            "range": 40.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": false
+          },
+          "type": "lighting.point",
+          "ui": {
+            "x": 460.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner_surface",
+          "params": {
+            "base_color": [
+              0.75,
+              0.32,
+              0.18
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.8,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner_body",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.2,
+            "rings": 32.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 48.0,
+            "shape": "sphere",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner_orbit",
+          "label": "Inner orbit",
+          "params": {
+            "frequency": 0.1,
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "phase": 0.0,
+            "shape": "saw"
+          },
+          "type": "animation.lfo",
+          "ui": {
+            "x": 230.0,
+            "y": 165.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 3.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "ring",
+            "mode": "builtin",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 2.6,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "spacing": 0.7,
+            "turns": 4.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 460.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "ocean_surface",
+          "params": {
+            "base_color": [
+              0.12,
+              0.42,
+              0.75
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.35,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "ocean_body",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.36,
+            "rings": 32.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 48.0,
+            "shape": "sphere",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "ocean_orbit",
+          "label": "Ocean orbit",
+          "params": {
+            "frequency": 0.05,
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "phase": 0.0,
+            "shape": "saw"
+          },
+          "type": "animation.lfo",
+          "ui": {
+            "x": 230.0,
+            "y": 275.0
+          },
+          "version": 1
+        },
+        {
+          "id": "ocean",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 2.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "ring",
+            "mode": "builtin",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 4.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "spacing": 0.7,
+            "turns": 4.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 460.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "belt_surface",
+          "params": {
+            "base_color": [
+              0.55,
+              0.5,
+              0.46
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.9,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "belt_body",
+          "params": {
+            "align": "center",
+            "depth": 0.07,
+            "height": 0.07,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cube",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 0.07
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "belt_orbit",
+          "label": "Belt orbit",
+          "params": {
+            "frequency": 0.025,
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "phase": 0.0,
+            "shape": "saw"
+          },
+          "type": "animation.lfo",
+          "ui": {
+            "x": 230.0,
+            "y": 385.0
+          },
+          "version": 1
+        },
+        {
+          "id": "belt",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 700.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "ring",
+            "mode": "builtin",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 6.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "spacing": 0.7,
+            "turns": 4.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 460.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "giant_surface",
+          "params": {
+            "base_color": [
+              0.85,
+              0.7,
+              0.48
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.6,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 440.0
+          },
+          "version": 1
+        },
+        {
+          "id": "giant_body",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.75,
+            "rings": 32.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 48.0,
+            "shape": "sphere",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 440.0
+          },
+          "version": 1
+        },
+        {
+          "id": "giant_orbit",
+          "label": "Giant orbit",
+          "params": {
+            "frequency": 0.025,
+            "maximum": -180.0,
+            "minimum": 180.0,
+            "phase": 0.0,
+            "shape": "saw"
+          },
+          "type": "animation.lfo",
+          "ui": {
+            "x": 230.0,
+            "y": 495.0
+          },
+          "version": 1
+        },
+        {
+          "id": "giant",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 1.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "ring",
+            "mode": "builtin",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 8.6,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "spacing": 0.7,
+            "turns": 4.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 460.0,
+            "y": 440.0
+          },
+          "version": 1
+        },
+        {
+          "id": "rubble",
+          "params": {
+            "jitter": 0.45,
+            "scale_variation": 0.7,
+            "seed": 1.0
+          },
+          "type": "effector.random",
+          "ui": {
+            "x": 230.0,
+            "y": 550.0
+          },
+          "version": 1
+        },
+        {
+          "id": "speck",
+          "params": {
+            "align": "center",
+            "depth": 0.08,
+            "height": 0.08,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cube",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 0.08
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 0.0,
+            "y": 550.0
+          },
+          "version": 1
+        },
+        {
+          "id": "scatter",
+          "params": {
+            "jitter": 9.0,
+            "scale_variation": 0.6,
+            "seed": 1.0
+          },
+          "type": "effector.random",
+          "ui": {
+            "x": 230.0,
+            "y": 650.0
+          },
+          "version": 1
+        },
+        {
+          "id": "starfield",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 1800.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "sphere",
+            "mode": "custom",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 30.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.5,
+            "scale_y": 1.5,
+            "scale_z": 1.5,
+            "spacing": 0.7,
+            "turns": 4.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 460.0,
+            "y": 550.0
+          },
+          "version": 1
+        },
+        {
+          "id": "starshine",
+          "params": {
+            "base_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.75,
+              0.82,
+              1.0
+            ],
+            "emissive_strength": 3.0,
+            "metallic": 0.35,
+            "opacity": 1.0,
+            "roughness": 0.42,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 650.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bloom",
+          "params": {
+            "amount": 0.3
+          },
+          "type": "fx.bloom",
+          "ui": {
+            "x": 920.0,
+            "y": 160.0
+          },
+          "version": 1
+        },
+        {
+          "id": "vignette",
+          "params": {
+            "amount": 0.5
+          },
+          "type": "fx.vignette",
+          "ui": {
+            "x": 920.0,
+            "y": 250.0
+          },
+          "version": 1
+        }
+      ],
+      "timeline": {
+        "duration": 40.0
+      }
+    },
+    "slug": "orrery",
+    "title": "Orrery"
+  },
+  {
+    "document": {
+      "edges": [
+        {
+          "from": {
+            "node": "scene",
+            "port": "scene"
+          },
+          "to": {
+            "node": "output",
+            "port": "scene"
+          }
+        },
+        {
+          "from": {
+            "node": "camera",
+            "port": "camera"
+          },
+          "to": {
+            "node": "output",
+            "port": "camera"
+          }
+        },
+        {
+          "from": {
+            "node": "bark",
+            "port": "material"
+          },
+          "to": {
+            "node": "trunk",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "trunk",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "trees",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "wild",
+            "port": "effector"
+          },
+          "to": {
+            "node": "trees",
+            "port": "effector"
+          }
+        },
+        {
+          "from": {
+            "node": "trees",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "moss",
+            "port": "material"
+          },
+          "to": {
+            "node": "ground",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "ground",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "fireflies",
+            "port": "particles"
+          },
+          "to": {
+            "node": "scene",
+            "port": "particles"
+          }
+        },
+        {
+          "from": {
+            "node": "moon",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "lantern",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "flicker",
+            "port": "value"
+          },
+          "to": {
+            "node": "lantern",
+            "port": "range"
+          }
+        },
+        {
+          "from": {
+            "node": "air",
+            "port": "environment"
+          },
+          "to": {
+            "node": "scene",
+            "port": "environment"
+          }
+        },
+        {
+          "from": {
+            "node": "bloom",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "grade",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "vignette",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        }
+      ],
+      "format_version": 3,
+      "name": "Firefly Forest",
+      "nodes": [
+        {
+          "id": "scene",
+          "params": {
+            "ambient_brightness": 40.0,
+            "ambient_color": [
+              0.35,
+              0.5,
+              0.8
+            ],
+            "background": [
+              0.015,
+              0.017,
+              0.022
+            ],
+            "show_grid": false
+          },
+          "type": "scene.compose",
+          "ui": {
+            "x": 690.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "camera",
+          "params": {
+            "auto_orbit": 6.0,
+            "distance": 15.0,
+            "fov": 50.0,
+            "pitch": 7.0,
+            "shake": 0.0,
+            "shake_speed": 1.0,
+            "target_x": 0.0,
+            "target_y": 1.8,
+            "target_z": 0.0,
+            "yaw": 34.377
+          },
+          "type": "camera.orbit",
+          "ui": {
+            "x": 690.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "output",
+          "params": {},
+          "type": "render.output",
+          "ui": {
+            "x": 920.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "trunk",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 7.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 3.5,
+            "position_z": 0.0,
+            "radius": 0.14,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cylinder",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bark",
+          "params": {
+            "base_color": [
+              0.12,
+              0.1,
+              0.09
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.9,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "wild",
+          "params": {
+            "jitter": 0.9,
+            "scale_variation": 0.4,
+            "seed": 4.0
+          },
+          "type": "effector.random",
+          "ui": {
+            "x": 0.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "trees",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 9.0,
+            "count": 500.0,
+            "height": 4.0,
+            "layers": 9.0,
+            "layout": "grid",
+            "mode": "builtin",
+            "position_x": 0.0,
+            "position_y": -2.4,
+            "position_z": 0.0,
+            "radius": 3.4,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 1.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "spacing": 2.4,
+            "turns": 4.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 460.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "ground",
+          "params": {
+            "align": "center",
+            "depth": 80.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "plane",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 80.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "moss",
+          "params": {
+            "base_color": [
+              0.05,
+              0.07,
+              0.05
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.95,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "fireflies",
+          "params": {
+            "blend": "additive",
+            "brightness": 12.0,
+            "color": [
+              1.0,
+              0.85,
+              0.35
+            ],
+            "color_end": [
+              0.55,
+              1.0,
+              0.3
+            ],
+            "drag": 0.5,
+            "emitter_size": 16.0,
+            "gravity": 0.05,
+            "lifetime": 6.0,
+            "position_x": 0.0,
+            "position_y": 1.6,
+            "position_z": 0.0,
+            "rate": 90.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 0.18,
+            "scale_z": 1.0,
+            "seed": 1.0,
+            "shape": "box",
+            "size": 0.07,
+            "size_end": 0.03,
+            "speed": 0.15,
+            "spread": 180.0,
+            "turbulence": 1.6,
+            "turbulence_scale": 0.4,
+            "visible": true
+          },
+          "type": "particles.emitter",
+          "ui": {
+            "x": 230.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "moon",
+          "params": {
+            "color": [
+              0.55,
+              0.7,
+              1.0
+            ],
+            "enabled": true,
+            "intensity": 4000.0,
+            "position_x": 4.0,
+            "position_y": 7.0,
+            "position_z": 3.0,
+            "rotation_x": -35.0,
+            "rotation_y": -120.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": true
+          },
+          "type": "lighting.directional",
+          "ui": {
+            "x": 460.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "lantern",
+          "params": {
+            "color": [
+              1.0,
+              0.6,
+              0.25
+            ],
+            "enabled": true,
+            "intensity": 500000.0,
+            "position_x": 0.0,
+            "position_y": 1.2,
+            "position_z": 0.0,
+            "radius": 0.05,
+            "range": 12.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": true
+          },
+          "type": "lighting.point",
+          "ui": {
+            "x": 460.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "flicker",
+          "label": "Flicker",
+          "params": {
+            "maximum": 13.0,
+            "minimum": 8.0,
+            "seed": 1.0,
+            "speed": 3.0
+          },
+          "type": "signal.noise",
+          "ui": {
+            "x": 230.0,
+            "y": 440.0
+          },
+          "version": 1
+        },
+        {
+          "id": "air",
+          "params": {
+            "fog": "exponential_squared",
+            "fog_color": [
+              0.05,
+              0.08,
+              0.12
+            ],
+            "fog_density": 0.07,
+            "fog_end": 40.0,
+            "fog_start": 5.0,
+            "sky": true,
+            "sky_bottom": [
+              0.02,
+              0.03,
+              0.04
+            ],
+            "sky_horizon": [
+              0.06,
+              0.09,
+              0.14
+            ],
+            "sky_top": [
+              0.01,
+              0.015,
+              0.04
+            ],
+            "sun_glow": 0.6
+          },
+          "type": "environment.atmosphere",
+          "ui": {
+            "x": 460.0,
+            "y": 440.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bloom",
+          "params": {
+            "amount": 0.35
+          },
+          "type": "fx.bloom",
+          "ui": {
+            "x": 920.0,
+            "y": 160.0
+          },
+          "version": 1
+        },
+        {
+          "id": "grade",
+          "params": {
+            "contrast": 1.1,
+            "exposure": 0.0,
+            "hue_shift": 0.0,
+            "saturation": 1.1,
+            "tint": [
+              0.92,
+              1.0,
+              1.0
+            ]
+          },
+          "type": "fx.grade",
+          "ui": {
+            "x": 920.0,
+            "y": 250.0
+          },
+          "version": 1
+        },
+        {
+          "id": "vignette",
+          "params": {
+            "amount": 0.5
+          },
+          "type": "fx.vignette",
+          "ui": {
+            "x": 920.0,
+            "y": 340.0
+          },
+          "version": 1
+        }
+      ],
+      "timeline": {
+        "duration": 60.0
+      }
+    },
+    "slug": "firefly-forest",
+    "title": "Firefly Forest"
+  },
+  {
+    "document": {
+      "edges": [
+        {
+          "from": {
+            "node": "scene",
+            "port": "scene"
+          },
+          "to": {
+            "node": "output",
+            "port": "scene"
+          }
+        },
+        {
+          "from": {
+            "node": "camera",
+            "port": "camera"
+          },
+          "to": {
+            "node": "output",
+            "port": "camera"
+          }
+        },
+        {
+          "from": {
+            "node": "boombox",
+            "port": "object"
+          },
+          "to": {
+            "node": "scene",
+            "port": "model"
+          }
+        },
+        {
+          "from": {
+            "node": "plaster",
+            "port": "material"
+          },
+          "to": {
+            "node": "plinth",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "plinth",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "lacquer",
+            "port": "material"
+          },
+          "to": {
+            "node": "floor",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "floor",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "key",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "rim_left",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "rim_right",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "air",
+            "port": "environment"
+          },
+          "to": {
+            "node": "scene",
+            "port": "environment"
+          }
+        },
+        {
+          "from": {
+            "node": "bloom",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "vignette",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        }
+      ],
+      "format_version": 3,
+      "name": "Showroom",
+      "nodes": [
+        {
+          "id": "scene",
+          "params": {
+            "ambient_brightness": 20.0,
+            "ambient_color": [
+              0.75,
+              0.82,
+              1.0
+            ],
+            "background": [
+              0.01,
+              0.01,
+              0.012
+            ],
+            "show_grid": false
+          },
+          "type": "scene.compose",
+          "ui": {
+            "x": 690.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "camera",
+          "params": {
+            "auto_orbit": 0.0,
+            "distance": 6.0,
+            "fov": 38.0,
+            "pitch": 5.0,
+            "shake": 0.0,
+            "shake_speed": 1.0,
+            "target_x": 0.0,
+            "target_y": 1.4,
+            "target_z": 0.0,
+            "yaw": -40.0
+          },
+          "type": "camera.orbit",
+          "ui": {
+            "x": 690.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "output",
+          "params": {},
+          "type": "render.output",
+          "ui": {
+            "x": 920.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "boombox",
+          "params": {
+            "position_x": 0.0,
+            "position_y": 1.6,
+            "position_z": 0.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 100.0,
+            "scale_y": 100.0,
+            "scale_z": 100.0,
+            "spin_speed": 0.0,
+            "visible": true
+          },
+          "type": "asset.boombox",
+          "ui": {
+            "x": 230.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "plinth",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 0.6,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.3,
+            "position_z": 0.0,
+            "radius": 1.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cylinder",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "plaster",
+          "params": {
+            "base_color": [
+              0.75,
+              0.74,
+              0.72
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.55,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "floor",
+          "params": {
+            "align": "center",
+            "depth": 60.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "plane",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 60.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "lacquer",
+          "params": {
+            "base_color": [
+              0.02,
+              0.02,
+              0.025
+            ],
+            "clearcoat": 1.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.12,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "key",
+          "params": {
+            "color": [
+              1.0,
+              0.9,
+              0.78
+            ],
+            "enabled": true,
+            "inner_angle": 14.0,
+            "intensity": 5000000.0,
+            "outer_angle": 24.0,
+            "position_x": 0.0,
+            "position_y": 9.0,
+            "position_z": 0.0,
+            "range": 30.0,
+            "rotation_x": -90.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": true
+          },
+          "type": "lighting.spot",
+          "ui": {
+            "x": 460.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "rim_left",
+          "params": {
+            "color": [
+              1.0,
+              0.2,
+              0.55
+            ],
+            "enabled": true,
+            "intensity": 900000.0,
+            "position_x": -4.0,
+            "position_y": 2.6,
+            "position_z": -3.5,
+            "radius": 0.05,
+            "range": 14.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": false
+          },
+          "type": "lighting.point",
+          "ui": {
+            "x": 460.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "rim_right",
+          "params": {
+            "color": [
+              0.2,
+              0.6,
+              1.0
+            ],
+            "enabled": true,
+            "intensity": 900000.0,
+            "position_x": 4.0,
+            "position_y": 2.0,
+            "position_z": -3.0,
+            "radius": 0.05,
+            "range": 14.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": false
+          },
+          "type": "lighting.point",
+          "ui": {
+            "x": 460.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "air",
+          "params": {
+            "fog": "exponential",
+            "fog_color": [
+              0.015,
+              0.015,
+              0.02
+            ],
+            "fog_density": 0.05,
+            "fog_end": 40.0,
+            "fog_start": 5.0,
+            "sky": false,
+            "sky_bottom": [
+              0.01,
+              0.01,
+              0.015
+            ],
+            "sky_horizon": [
+              0.16,
+              0.12,
+              0.2
+            ],
+            "sky_top": [
+              0.02,
+              0.03,
+              0.07
+            ],
+            "sun_glow": 0.4
+          },
+          "type": "environment.atmosphere",
+          "ui": {
+            "x": 460.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bloom",
+          "params": {
+            "amount": 0.15
+          },
+          "type": "fx.bloom",
+          "ui": {
+            "x": 920.0,
+            "y": 160.0
+          },
+          "version": 1
+        },
+        {
+          "id": "vignette",
+          "params": {
+            "amount": 0.5
+          },
+          "type": "fx.vignette",
+          "ui": {
+            "x": 920.0,
+            "y": 250.0
+          },
+          "version": 1
+        }
+      ],
+      "timeline": {
+        "duration": 16.0
+      },
+      "tracks": [
+        {
+          "interpolation": "smooth",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": -40.0
+            },
+            {
+              "time": 8.0,
+              "value": 55.0
+            },
+            {
+              "time": 16.0,
+              "value": -40.0
+            }
+          ],
+          "node": "camera",
+          "parameter": "yaw"
+        },
+        {
+          "interpolation": "smooth",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 5.0
+            },
+            {
+              "time": 8.0,
+              "value": 18.0
+            },
+            {
+              "time": 16.0,
+              "value": 5.0
+            }
+          ],
+          "node": "camera",
+          "parameter": "pitch"
+        },
+        {
+          "interpolation": "smooth",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 7.199999809265137
+            },
+            {
+              "time": 4.0,
+              "value": 5.800000190734863
+            },
+            {
+              "time": 8.0,
+              "value": 8.0
+            },
+            {
+              "time": 12.0,
+              "value": 5.800000190734863
+            },
+            {
+              "time": 16.0,
+              "value": 7.199999809265137
+            }
+          ],
+          "node": "camera",
+          "parameter": "distance"
+        }
+      ]
+    },
+    "slug": "showroom",
+    "title": "Showroom"
+  },
+  {
+    "document": {
+      "edges": [
+        {
+          "from": {
+            "node": "scene",
+            "port": "scene"
+          },
+          "to": {
+            "node": "output",
+            "port": "scene"
+          }
+        },
+        {
+          "from": {
+            "node": "camera",
+            "port": "camera"
+          },
+          "to": {
+            "node": "output",
+            "port": "camera"
+          }
+        },
+        {
+          "from": {
+            "node": "enamel",
+            "port": "material"
+          },
+          "to": {
+            "node": "cell",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "cell",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "block",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "burst",
+            "port": "effector"
+          },
+          "to": {
+            "node": "block",
+            "port": "effector"
+          }
+        },
+        {
+          "from": {
+            "node": "block",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "sun",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "bloom",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "vignette",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        }
+      ],
+      "format_version": 3,
+      "name": "Unfold",
+      "nodes": [
+        {
+          "id": "scene",
+          "params": {
+            "ambient_brightness": 80.0,
+            "ambient_color": [
+              0.75,
+              0.82,
+              1.0
+            ],
+            "background": [
+              0.012,
+              0.013,
+              0.018
+            ],
+            "show_grid": false
+          },
+          "type": "scene.compose",
+          "ui": {
+            "x": 690.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "camera",
+          "params": {
+            "auto_orbit": 0.0,
+            "distance": 9.0,
+            "fov": 42.0,
+            "pitch": 22.0,
+            "shake": 0.0,
+            "shake_speed": 1.0,
+            "target_x": 0.0,
+            "target_y": 1.3,
+            "target_z": 0.0,
+            "yaw": 30.0
+          },
+          "type": "camera.orbit",
+          "ui": {
+            "x": 690.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "output",
+          "params": {},
+          "type": "render.output",
+          "ui": {
+            "x": 920.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "cell",
+          "params": {
+            "align": "center",
+            "depth": 0.27,
+            "height": 0.27,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cube",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 0.27
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "enamel",
+          "params": {
+            "base_color": [
+              0.92,
+              0.93,
+              0.95
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              1.0,
+              0.45,
+              0.15
+            ],
+            "emissive_strength": 0.4,
+            "metallic": 0.1,
+            "opacity": 1.0,
+            "roughness": 0.35,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "burst",
+          "params": {
+            "jitter": 0.0,
+            "scale_variation": 0.2,
+            "seed": 11.0
+          },
+          "type": "effector.random",
+          "ui": {
+            "x": 0.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "block",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 8.0,
+            "count": 500.0,
+            "height": 4.0,
+            "layers": 8.0,
+            "layout": "grid",
+            "mode": "builtin",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 3.4,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 8.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "spacing": 0.3,
+            "turns": 4.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 230.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "sun",
+          "params": {
+            "color": [
+              1.0,
+              0.92,
+              0.82
+            ],
+            "enabled": true,
+            "intensity": 7000.0,
+            "position_x": 4.0,
+            "position_y": 7.0,
+            "position_z": 3.0,
+            "rotation_x": -54.0,
+            "rotation_y": 53.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": true
+          },
+          "type": "lighting.directional",
+          "ui": {
+            "x": 460.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bloom",
+          "params": {
+            "amount": 0.2
+          },
+          "type": "fx.bloom",
+          "ui": {
+            "x": 920.0,
+            "y": 160.0
+          },
+          "version": 1
+        },
+        {
+          "id": "vignette",
+          "params": {
+            "amount": 0.45
+          },
+          "type": "fx.vignette",
+          "ui": {
+            "x": 920.0,
+            "y": 250.0
+          },
+          "version": 1
+        }
+      ],
+      "timeline": {
+        "duration": 12.0
+      },
+      "tracks": [
+        {
+          "interpolation": "smooth",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 0.30000001192092896
+            },
+            {
+              "time": 1.5,
+              "value": 0.30000001192092896
+            },
+            {
+              "time": 4.0,
+              "value": 0.7799999713897705
+            },
+            {
+              "time": 9.5,
+              "value": 0.7799999713897705
+            },
+            {
+              "time": 12.0,
+              "value": 0.30000001192092896
+            }
+          ],
+          "node": "block",
+          "parameter": "spacing"
+        },
+        {
+          "interpolation": "smooth",
+          "keys": [
+            {
+              "time": 4.0,
+              "value": 0.0
+            },
+            {
+              "time": 6.5,
+              "value": 90.0
+            }
+          ],
+          "node": "block",
+          "parameter": "rotation_y"
+        },
+        {
+          "interpolation": "smooth",
+          "keys": [
+            {
+              "time": 6.5,
+              "value": 0.0
+            },
+            {
+              "time": 7.800000190734863,
+              "value": 2.200000047683716
+            },
+            {
+              "time": 9.0,
+              "value": 0.0
+            }
+          ],
+          "node": "burst",
+          "parameter": "jitter"
+        },
+        {
+          "interpolation": "smooth",
+          "keys": [
+            {
+              "time": 6.5,
+              "value": 0.4000000059604645
+            },
+            {
+              "time": 7.800000190734863,
+              "value": 6.0
+            },
+            {
+              "time": 9.0,
+              "value": 0.4000000059604645
+            }
+          ],
+          "node": "enamel",
+          "parameter": "emissive_strength"
+        },
+        {
+          "interpolation": "smooth",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 8.0
+            },
+            {
+              "time": 4.0,
+              "value": 12.5
+            },
+            {
+              "time": 9.5,
+              "value": 12.5
+            },
+            {
+              "time": 12.0,
+              "value": 8.0
+            }
+          ],
+          "node": "camera",
+          "parameter": "distance"
+        },
+        {
+          "interpolation": "smooth",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.2999999523162842
+            },
+            {
+              "time": 4.0,
+              "value": 3.200000047683716
+            },
+            {
+              "time": 9.5,
+              "value": 3.200000047683716
+            },
+            {
+              "time": 12.0,
+              "value": 1.2999999523162842
+            }
+          ],
+          "node": "camera",
+          "parameter": "target_y"
+        },
+        {
+          "interpolation": "smooth",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 30.0
+            },
+            {
+              "time": 6.0,
+              "value": 60.0
+            },
+            {
+              "time": 12.0,
+              "value": 30.0
+            }
+          ],
+          "node": "camera",
+          "parameter": "yaw"
+        }
+      ]
+    },
+    "slug": "unfold",
+    "title": "Unfold"
+  },
+  {
+    "document": {
+      "edges": [
+        {
+          "from": {
+            "node": "scene",
+            "port": "scene"
+          },
+          "to": {
+            "node": "output",
+            "port": "scene"
+          }
+        },
+        {
+          "from": {
+            "node": "camera",
+            "port": "camera"
+          },
+          "to": {
+            "node": "output",
+            "port": "camera"
+          }
+        },
+        {
+          "from": {
+            "node": "outer_glow",
+            "port": "material"
+          },
+          "to": {
+            "node": "outer_bar",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "outer_bar",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "outer",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "variety",
+            "port": "effector"
+          },
+          "to": {
+            "node": "outer",
+            "port": "effector"
+          }
+        },
+        {
+          "from": {
+            "node": "idle",
+            "port": "value"
+          },
+          "to": {
+            "node": "outer_lift",
+            "port": "a"
+          }
+        },
+        {
+          "from": {
+            "node": "bass",
+            "port": "value"
+          },
+          "to": {
+            "node": "outer_lift",
+            "port": "b"
+          }
+        },
+        {
+          "from": {
+            "node": "outer_lift",
+            "port": "value"
+          },
+          "to": {
+            "node": "outer",
+            "port": "scale_y"
+          }
+        },
+        {
+          "from": {
+            "node": "outer_turn",
+            "port": "value"
+          },
+          "to": {
+            "node": "outer",
+            "port": "rotation_y"
+          }
+        },
+        {
+          "from": {
+            "node": "outer",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "inner_glow",
+            "port": "material"
+          },
+          "to": {
+            "node": "inner_bar",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "inner_bar",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "inner",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "variety",
+            "port": "effector"
+          },
+          "to": {
+            "node": "inner",
+            "port": "effector"
+          }
+        },
+        {
+          "from": {
+            "node": "idle",
+            "port": "value"
+          },
+          "to": {
+            "node": "inner_lift",
+            "port": "a"
+          }
+        },
+        {
+          "from": {
+            "node": "treble",
+            "port": "value"
+          },
+          "to": {
+            "node": "inner_lift",
+            "port": "b"
+          }
+        },
+        {
+          "from": {
+            "node": "inner_lift",
+            "port": "value"
+          },
+          "to": {
+            "node": "inner",
+            "port": "scale_y"
+          }
+        },
+        {
+          "from": {
+            "node": "inner_turn",
+            "port": "value"
+          },
+          "to": {
+            "node": "inner",
+            "port": "rotation_y"
+          }
+        },
+        {
+          "from": {
+            "node": "inner",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "pearl",
+            "port": "material"
+          },
+          "to": {
+            "node": "core",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "core",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "level",
+            "port": "value"
+          },
+          "to": {
+            "node": "core",
+            "port": "scale_x"
+          }
+        },
+        {
+          "from": {
+            "node": "level",
+            "port": "value"
+          },
+          "to": {
+            "node": "core",
+            "port": "scale_y"
+          }
+        },
+        {
+          "from": {
+            "node": "level",
+            "port": "value"
+          },
+          "to": {
+            "node": "core",
+            "port": "scale_z"
+          }
+        },
+        {
+          "from": {
+            "node": "beat",
+            "port": "value"
+          },
+          "to": {
+            "node": "bloom",
+            "port": "amount"
+          }
+        },
+        {
+          "from": {
+            "node": "gloss",
+            "port": "material"
+          },
+          "to": {
+            "node": "floor",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "floor",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "glow_light",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "bloom",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "vignette",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        }
+      ],
+      "format_version": 3,
+      "name": "Pulse",
+      "nodes": [
+        {
+          "id": "scene",
+          "params": {
+            "ambient_brightness": 20.0,
+            "ambient_color": [
+              0.75,
+              0.82,
+              1.0
+            ],
+            "background": [
+              0.006,
+              0.005,
+              0.012
+            ],
+            "show_grid": false
+          },
+          "type": "scene.compose",
+          "ui": {
+            "x": 690.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "camera",
+          "params": {
+            "auto_orbit": 10.0,
+            "distance": 13.5,
+            "fov": 42.0,
+            "pitch": 34.0,
+            "shake": 0.0,
+            "shake_speed": 1.0,
+            "target_x": 0.0,
+            "target_y": 0.8,
+            "target_z": 0.0,
+            "yaw": 34.377
+          },
+          "type": "camera.orbit",
+          "ui": {
+            "x": 690.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "output",
+          "params": {},
+          "type": "render.output",
+          "ui": {
+            "x": 920.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "outer_bar",
+          "params": {
+            "align": "center",
+            "depth": 0.09,
+            "height": 2.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cube",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 0.09
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "outer_glow",
+          "params": {
+            "base_color": [
+              0.05,
+              0.05,
+              0.06
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              1.0,
+              0.2,
+              0.55
+            ],
+            "emissive_strength": 3.0,
+            "metallic": 0.35,
+            "opacity": 1.0,
+            "roughness": 0.3,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bass",
+          "label": "Bass",
+          "params": {
+            "band": "bass",
+            "gain": 1.0,
+            "maximum": 1.8,
+            "minimum": 0.0
+          },
+          "type": "input.audio",
+          "ui": {
+            "x": 0.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "outer_lift",
+          "label": "Outer lift",
+          "params": {
+            "a": 0.0,
+            "b": 0.0,
+            "operation": "add"
+          },
+          "type": "signal.math",
+          "ui": {
+            "x": 230.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "outer_turn",
+          "label": "Outer turn",
+          "params": {
+            "frequency": 0.05555555555555555,
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "phase": 0.0,
+            "shape": "saw"
+          },
+          "type": "animation.lfo",
+          "ui": {
+            "x": 230.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "outer",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 96.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "ring",
+            "mode": "custom",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 4.2,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "spacing": 0.7,
+            "turns": 4.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 460.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner_bar",
+          "params": {
+            "align": "center",
+            "depth": 0.09,
+            "height": 2.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cube",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 0.09
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner_glow",
+          "params": {
+            "base_color": [
+              0.05,
+              0.05,
+              0.06
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.2,
+              0.7,
+              1.0
+            ],
+            "emissive_strength": 3.0,
+            "metallic": 0.35,
+            "opacity": 1.0,
+            "roughness": 0.3,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "treble",
+          "label": "Treble",
+          "params": {
+            "band": "treble",
+            "gain": 1.0,
+            "maximum": 1.8,
+            "minimum": 0.0
+          },
+          "type": "input.audio",
+          "ui": {
+            "x": 0.0,
+            "y": 440.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner_lift",
+          "label": "Inner lift",
+          "params": {
+            "a": 0.0,
+            "b": 0.0,
+            "operation": "add"
+          },
+          "type": "signal.math",
+          "ui": {
+            "x": 230.0,
+            "y": 440.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner_turn",
+          "label": "Inner turn",
+          "params": {
+            "frequency": 0.08333333333333333,
+            "maximum": -180.0,
+            "minimum": 180.0,
+            "phase": 0.0,
+            "shape": "saw"
+          },
+          "type": "animation.lfo",
+          "ui": {
+            "x": 230.0,
+            "y": 550.0
+          },
+          "version": 1
+        },
+        {
+          "id": "inner",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 64.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "ring",
+            "mode": "custom",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 2.8,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "spacing": 0.7,
+            "turns": 4.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 460.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "idle",
+          "label": "Idle",
+          "params": {
+            "frequency": 0.25,
+            "maximum": 0.8,
+            "minimum": 0.3,
+            "phase": 0.0,
+            "shape": "sine"
+          },
+          "type": "animation.lfo",
+          "ui": {
+            "x": 0.0,
+            "y": 660.0
+          },
+          "version": 1
+        },
+        {
+          "id": "variety",
+          "params": {
+            "jitter": 0.0,
+            "scale_variation": 0.5,
+            "seed": 5.0
+          },
+          "type": "effector.random",
+          "ui": {
+            "x": 230.0,
+            "y": 660.0
+          },
+          "version": 1
+        },
+        {
+          "id": "core",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 1.3,
+            "position_z": 0.0,
+            "radius": 0.8,
+            "rings": 48.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 64.0,
+            "shape": "sphere",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 460.0,
+            "y": 660.0
+          },
+          "version": 1
+        },
+        {
+          "id": "pearl",
+          "params": {
+            "base_color": [
+              0.9,
+              0.9,
+              1.0
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.85,
+              0.6,
+              1.0
+            ],
+            "emissive_strength": 2.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.25,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 230.0,
+            "y": 770.0
+          },
+          "version": 1
+        },
+        {
+          "id": "level",
+          "label": "Level",
+          "params": {
+            "band": "level",
+            "gain": 1.0,
+            "maximum": 1.5,
+            "minimum": 1.0
+          },
+          "type": "input.audio",
+          "ui": {
+            "x": 0.0,
+            "y": 770.0
+          },
+          "version": 1
+        },
+        {
+          "id": "beat",
+          "label": "Beat",
+          "params": {
+            "band": "beat",
+            "gain": 1.0,
+            "maximum": 0.8,
+            "minimum": 0.25
+          },
+          "type": "input.audio",
+          "ui": {
+            "x": 0.0,
+            "y": 880.0
+          },
+          "version": 1
+        },
+        {
+          "id": "floor",
+          "params": {
+            "align": "center",
+            "depth": 40.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "plane",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 40.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 460.0,
+            "y": 880.0
+          },
+          "version": 1
+        },
+        {
+          "id": "gloss",
+          "params": {
+            "base_color": [
+              0.02,
+              0.02,
+              0.025
+            ],
+            "clearcoat": 1.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.15,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 230.0,
+            "y": 880.0
+          },
+          "version": 1
+        },
+        {
+          "id": "glow_light",
+          "params": {
+            "color": [
+              0.85,
+              0.55,
+              1.0
+            ],
+            "enabled": true,
+            "intensity": 1200000.0,
+            "position_x": 0.0,
+            "position_y": 1.3,
+            "position_z": 2.0,
+            "radius": 0.05,
+            "range": 14.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": false
+          },
+          "type": "lighting.point",
+          "ui": {
+            "x": 460.0,
+            "y": 990.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bloom",
+          "params": {
+            "amount": 0.25
+          },
+          "type": "fx.bloom",
+          "ui": {
+            "x": 920.0,
+            "y": 160.0
+          },
+          "version": 1
+        },
+        {
+          "id": "vignette",
+          "params": {
+            "amount": 0.5
+          },
+          "type": "fx.vignette",
+          "ui": {
+            "x": 920.0,
+            "y": 250.0
+          },
+          "version": 1
+        }
+      ],
+      "timeline": {
+        "duration": 36.0
+      }
+    },
+    "slug": "pulse",
+    "title": "Pulse"
+  },
+  {
+    "document": {
+      "edges": [
+        {
+          "from": {
+            "node": "scene",
+            "port": "scene"
+          },
+          "to": {
+            "node": "output",
+            "port": "scene"
+          }
+        },
+        {
+          "from": {
+            "node": "camera",
+            "port": "camera"
+          },
+          "to": {
+            "node": "output",
+            "port": "camera"
+          }
+        },
+        {
+          "from": {
+            "node": "streaks",
+            "port": "particles"
+          },
+          "to": {
+            "node": "scene",
+            "port": "particles"
+          }
+        },
+        {
+          "from": {
+            "node": "dust",
+            "port": "particles"
+          },
+          "to": {
+            "node": "scene",
+            "port": "particles"
+          }
+        },
+        {
+          "from": {
+            "node": "surge",
+            "port": "value"
+          },
+          "to": {
+            "node": "trails",
+            "port": "zoom"
+          }
+        },
+        {
+          "from": {
+            "node": "trails",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "bloom",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "aberration",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "vignette",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        }
+      ],
+      "format_version": 3,
+      "name": "Hyperspace",
+      "nodes": [
+        {
+          "id": "scene",
+          "params": {
+            "ambient_brightness": 0.0,
+            "ambient_color": [
+              0.75,
+              0.82,
+              1.0
+            ],
+            "background": [
+              0.0,
+              0.0,
+              0.01
+            ],
+            "show_grid": false
+          },
+          "type": "scene.compose",
+          "ui": {
+            "x": 690.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "camera",
+          "params": {
+            "auto_orbit": 20.0,
+            "distance": 4.0,
+            "fov": 70.0,
+            "pitch": 85.0,
+            "shake": 0.0,
+            "shake_speed": 1.0,
+            "target_x": 0.0,
+            "target_y": 0.0,
+            "target_z": 0.0,
+            "yaw": 0.0
+          },
+          "type": "camera.orbit",
+          "ui": {
+            "x": 690.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "output",
+          "params": {},
+          "type": "render.output",
+          "ui": {
+            "x": 920.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "streaks",
+          "params": {
+            "blend": "additive",
+            "brightness": 7.0,
+            "color": [
+              0.55,
+              0.75,
+              1.0
+            ],
+            "color_end": [
+              1.0,
+              0.45,
+              0.95
+            ],
+            "drag": 0.0,
+            "emitter_size": 3.5,
+            "gravity": 0.0,
+            "lifetime": 2.2,
+            "position_x": 0.0,
+            "position_y": -36.0,
+            "position_z": 0.0,
+            "rate": 5000.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "seed": 1.0,
+            "shape": "ring",
+            "size": 0.012,
+            "size_end": 0.03,
+            "speed": 20.0,
+            "spread": 4.0,
+            "turbulence": 0.4,
+            "turbulence_scale": 0.8,
+            "visible": true
+          },
+          "type": "particles.emitter",
+          "ui": {
+            "x": 230.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "dust",
+          "params": {
+            "blend": "additive",
+            "brightness": 5.0,
+            "color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "color_end": [
+              0.5,
+              0.8,
+              1.0
+            ],
+            "drag": 0.0,
+            "emitter_size": 6.0,
+            "gravity": 0.0,
+            "lifetime": 2.2,
+            "position_x": 0.0,
+            "position_y": -36.0,
+            "position_z": 0.0,
+            "rate": 1500.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "seed": 9.0,
+            "shape": "ring",
+            "size": 0.008,
+            "size_end": 0.02,
+            "speed": 18.0,
+            "spread": 2.0,
+            "turbulence": 0.0,
+            "turbulence_scale": 0.8,
+            "visible": true
+          },
+          "type": "particles.emitter",
+          "ui": {
+            "x": 230.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "surge",
+          "label": "Surge",
+          "params": {
+            "frequency": 0.16666666666666666,
+            "maximum": 1.06,
+            "minimum": 1.02,
+            "phase": 0.0,
+            "shape": "sine"
+          },
+          "type": "animation.lfo",
+          "ui": {
+            "x": 0.0,
+            "y": 200.0
+          },
+          "version": 1
+        },
+        {
+          "id": "trails",
+          "params": {
+            "amount": 0.75,
+            "hue_drift": 1.5,
+            "rotation": 0.5,
+            "zoom": 1.04
+          },
+          "type": "fx.feedback",
+          "ui": {
+            "x": 920.0,
+            "y": 160.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bloom",
+          "params": {
+            "amount": 0.25
+          },
+          "type": "fx.bloom",
+          "ui": {
+            "x": 920.0,
+            "y": 250.0
+          },
+          "version": 1
+        },
+        {
+          "id": "aberration",
+          "params": {
+            "amount": 0.006
+          },
+          "type": "fx.aberration",
+          "ui": {
+            "x": 920.0,
+            "y": 340.0
+          },
+          "version": 1
+        },
+        {
+          "id": "vignette",
+          "params": {
+            "amount": 0.6
+          },
+          "type": "fx.vignette",
+          "ui": {
+            "x": 920.0,
+            "y": 430.0
+          },
+          "version": 1
+        }
+      ],
+      "timeline": {
+        "duration": 18.0
+      }
+    },
+    "slug": "hyperspace",
+    "title": "Hyperspace"
+  },
+  {
+    "document": {
+      "edges": [
+        {
+          "from": {
+            "node": "scene",
+            "port": "scene"
+          },
+          "to": {
+            "node": "output",
+            "port": "scene"
+          }
+        },
+        {
+          "from": {
+            "node": "camera",
+            "port": "camera"
+          },
+          "to": {
+            "node": "output",
+            "port": "camera"
+          }
+        },
+        {
+          "from": {
+            "node": "cracks",
+            "port": "texture"
+          },
+          "to": {
+            "node": "lava",
+            "port": "emissive_texture"
+          }
+        },
+        {
+          "from": {
+            "node": "lava",
+            "port": "material"
+          },
+          "to": {
+            "node": "ball",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "ball",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "churn",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "churn",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "heat",
+            "port": "value"
+          },
+          "to": {
+            "node": "lava",
+            "port": "emissive_strength"
+          }
+        },
+        {
+          "from": {
+            "node": "embers",
+            "port": "particles"
+          },
+          "to": {
+            "node": "scene",
+            "port": "particles"
+          }
+        },
+        {
+          "from": {
+            "node": "glow",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "basalt",
+            "port": "material"
+          },
+          "to": {
+            "node": "ground",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "ground",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "smoke",
+            "port": "environment"
+          },
+          "to": {
+            "node": "scene",
+            "port": "environment"
+          }
+        },
+        {
+          "from": {
+            "node": "bloom",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "grade",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "vignette",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        }
+      ],
+      "format_version": 3,
+      "name": "Molten",
+      "nodes": [
+        {
+          "id": "scene",
+          "params": {
+            "ambient_brightness": 15.0,
+            "ambient_color": [
+              0.75,
+              0.82,
+              1.0
+            ],
+            "background": [
+              0.01,
+              0.005,
+              0.004
+            ],
+            "show_grid": false
+          },
+          "type": "scene.compose",
+          "ui": {
+            "x": 690.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "camera",
+          "params": {
+            "auto_orbit": 12.0,
+            "distance": 9.0,
+            "fov": 40.0,
+            "pitch": 10.0,
+            "shake": 0.0,
+            "shake_speed": 1.0,
+            "target_x": 0.0,
+            "target_y": 1.6,
+            "target_z": 0.0,
+            "yaw": 34.377
+          },
+          "type": "camera.orbit",
+          "ui": {
+            "x": 690.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "output",
+          "params": {},
+          "type": "render.output",
+          "ui": {
+            "x": 920.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "cracks",
+          "params": {
+            "color_a": [
+              1.0,
+              0.5,
+              0.1
+            ],
+            "color_b": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "pattern": "noise",
+            "repeat": 12.0
+          },
+          "type": "texture.pattern",
+          "ui": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "lava",
+          "params": {
+            "base_color": [
+              0.02,
+              0.015,
+              0.015
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              1.0,
+              0.6,
+              0.3
+            ],
+            "emissive_strength": 5.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.45,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 230.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "ball",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 1.6,
+            "position_z": 0.0,
+            "radius": 1.5,
+            "rings": 96.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 128.0,
+            "shape": "sphere",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 460.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "churn",
+          "params": {
+            "amplitude": 0.3,
+            "scale": 1.3,
+            "seed": 1.0,
+            "speed": 0.35
+          },
+          "type": "deform.noise",
+          "ui": {
+            "x": 690.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "heat",
+          "label": "Heat",
+          "params": {
+            "maximum": 4.0,
+            "minimum": 2.0,
+            "seed": 1.0,
+            "speed": 0.6
+          },
+          "type": "signal.noise",
+          "ui": {
+            "x": 0.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "embers",
+          "params": {
+            "blend": "additive",
+            "brightness": 6.0,
+            "color": [
+              1.0,
+              0.7,
+              0.3
+            ],
+            "color_end": [
+              1.0,
+              0.15,
+              0.05
+            ],
+            "drag": 0.6,
+            "emitter_size": 1.6,
+            "gravity": 0.9,
+            "lifetime": 3.5,
+            "position_x": 0.0,
+            "position_y": 1.6,
+            "position_z": 0.0,
+            "rate": 500.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "seed": 1.0,
+            "shape": "sphere",
+            "size": 0.035,
+            "size_end": 0.0,
+            "speed": 0.4,
+            "spread": 60.0,
+            "turbulence": 1.4,
+            "turbulence_scale": 0.8,
+            "visible": true
+          },
+          "type": "particles.emitter",
+          "ui": {
+            "x": 460.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "glow",
+          "params": {
+            "color": [
+              1.0,
+              0.45,
+              0.15
+            ],
+            "enabled": true,
+            "intensity": 1200000.0,
+            "position_x": 0.0,
+            "position_y": 1.6,
+            "position_z": 2.0,
+            "radius": 0.05,
+            "range": 14.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": false
+          },
+          "type": "lighting.point",
+          "ui": {
+            "x": 460.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "ground",
+          "params": {
+            "align": "center",
+            "depth": 40.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "plane",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 40.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 460.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "basalt",
+          "params": {
+            "base_color": [
+              0.05,
+              0.045,
+              0.045
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.75,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 230.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "smoke",
+          "params": {
+            "fog": "exponential",
+            "fog_color": [
+              0.06,
+              0.025,
+              0.015
+            ],
+            "fog_density": 0.06,
+            "fog_end": 40.0,
+            "fog_start": 5.0,
+            "sky": false,
+            "sky_bottom": [
+              0.01,
+              0.01,
+              0.015
+            ],
+            "sky_horizon": [
+              0.16,
+              0.12,
+              0.2
+            ],
+            "sky_top": [
+              0.02,
+              0.03,
+              0.07
+            ],
+            "sun_glow": 0.4
+          },
+          "type": "environment.atmosphere",
+          "ui": {
+            "x": 460.0,
+            "y": 440.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bloom",
+          "params": {
+            "amount": 0.3
+          },
+          "type": "fx.bloom",
+          "ui": {
+            "x": 920.0,
+            "y": 160.0
+          },
+          "version": 1
+        },
+        {
+          "id": "grade",
+          "params": {
+            "contrast": 1.15,
+            "exposure": 0.0,
+            "hue_shift": 0.0,
+            "saturation": 1.1,
+            "tint": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "type": "fx.grade",
+          "ui": {
+            "x": 920.0,
+            "y": 250.0
+          },
+          "version": 1
+        },
+        {
+          "id": "vignette",
+          "params": {
+            "amount": 0.55
+          },
+          "type": "fx.vignette",
+          "ui": {
+            "x": 920.0,
+            "y": 340.0
+          },
+          "version": 1
+        }
+      ],
+      "timeline": {
+        "duration": 30.0
+      }
+    },
+    "slug": "molten",
+    "title": "Molten"
+  },
+  {
+    "document": {
+      "edges": [
+        {
+          "from": {
+            "node": "scene",
+            "port": "scene"
+          },
+          "to": {
+            "node": "output",
+            "port": "scene"
+          }
+        },
+        {
+          "from": {
+            "node": "camera",
+            "port": "camera"
+          },
+          "to": {
+            "node": "output",
+            "port": "camera"
+          }
+        },
+        {
+          "from": {
             "node": "pulse",
             "port": "value"
           },
@@ -524,13 +5563,13 @@
           "id": "camera",
           "params": {
             "auto_orbit": 6.0,
-            "distance": 15.0,
+            "distance": 10.5,
             "fov": 45.0,
-            "pitch": 10.0,
+            "pitch": 8.0,
             "shake": 0.0,
             "shake_speed": 1.0,
             "target_x": 0.0,
-            "target_y": 2.5,
+            "target_y": 2.8,
             "target_z": 0.0,
             "yaw": 34.377
           },
@@ -793,931 +5832,6 @@
     },
     "slug": "particle-fountain",
     "title": "Particle Fountain"
-  },
-  {
-    "document": {
-      "edges": [
-        {
-          "from": {
-            "node": "scene",
-            "port": "scene"
-          },
-          "to": {
-            "node": "output",
-            "port": "scene"
-          }
-        },
-        {
-          "from": {
-            "node": "camera",
-            "port": "camera"
-          },
-          "to": {
-            "node": "output",
-            "port": "camera"
-          }
-        },
-        {
-          "from": {
-            "node": "skin",
-            "port": "material"
-          },
-          "to": {
-            "node": "cube",
-            "port": "material"
-          }
-        },
-        {
-          "from": {
-            "node": "cube",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "helix",
-            "port": "source"
-          }
-        },
-        {
-          "from": {
-            "node": "helix",
-            "port": "instances"
-          },
-          "to": {
-            "node": "scene",
-            "port": "clones"
-          }
-        },
-        {
-          "from": {
-            "node": "breath",
-            "port": "value"
-          },
-          "to": {
-            "node": "helix",
-            "port": "radius"
-          }
-        },
-        {
-          "from": {
-            "node": "turn",
-            "port": "value"
-          },
-          "to": {
-            "node": "helix",
-            "port": "rotation_y"
-          }
-        },
-        {
-          "from": {
-            "node": "wander",
-            "port": "value"
-          },
-          "to": {
-            "node": "glow",
-            "port": "a"
-          }
-        },
-        {
-          "from": {
-            "node": "glow",
-            "port": "value"
-          },
-          "to": {
-            "node": "skin",
-            "port": "emissive_strength"
-          }
-        },
-        {
-          "from": {
-            "node": "orbit_x",
-            "port": "value"
-          },
-          "to": {
-            "node": "lamp",
-            "port": "position_x"
-          }
-        },
-        {
-          "from": {
-            "node": "orbit_z",
-            "port": "value"
-          },
-          "to": {
-            "node": "lamp",
-            "port": "position_z"
-          }
-        },
-        {
-          "from": {
-            "node": "lamp",
-            "port": "light"
-          },
-          "to": {
-            "node": "scene",
-            "port": "light"
-          }
-        },
-        {
-          "from": {
-            "node": "sun",
-            "port": "light"
-          },
-          "to": {
-            "node": "scene",
-            "port": "light"
-          }
-        },
-        {
-          "from": {
-            "node": "bloom",
-            "port": "effect"
-          },
-          "to": {
-            "node": "output",
-            "port": "effects"
-          }
-        }
-      ],
-      "format_version": 3,
-      "name": "Signal Garden",
-      "nodes": [
-        {
-          "id": "scene",
-          "params": {
-            "ambient_brightness": 40.0,
-            "ambient_color": [
-              0.75,
-              0.82,
-              1.0
-            ],
-            "background": [
-              0.015,
-              0.017,
-              0.022
-            ],
-            "show_grid": false
-          },
-          "type": "scene.compose",
-          "ui": {
-            "x": 690.0,
-            "y": 40.0
-          },
-          "version": 1
-        },
-        {
-          "id": "camera",
-          "params": {
-            "auto_orbit": 0.0,
-            "distance": 13.0,
-            "fov": 45.0,
-            "pitch": 18.0,
-            "shake": 0.0,
-            "shake_speed": 1.0,
-            "target_x": 0.0,
-            "target_y": 1.0,
-            "target_z": 0.0,
-            "yaw": 34.377
-          },
-          "type": "camera.orbit",
-          "ui": {
-            "x": 690.0,
-            "y": 330.0
-          },
-          "version": 1
-        },
-        {
-          "id": "output",
-          "params": {},
-          "type": "render.output",
-          "ui": {
-            "x": 920.0,
-            "y": 40.0
-          },
-          "version": 1
-        },
-        {
-          "id": "cube",
-          "params": {
-            "align": "center",
-            "depth": 0.14,
-            "height": 0.14,
-            "inner_radius": 0.35,
-            "letter_spacing": 1.0,
-            "line_spacing": 1.0,
-            "outer_radius": 0.65,
-            "pixel_gap": 0.0,
-            "position_x": 0.0,
-            "position_y": 0.0,
-            "position_z": 0.0,
-            "radius": 0.5,
-            "rings": 20.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "segments": 32.0,
-            "shape": "cube",
-            "size": 1.0,
-            "text": "GRAFIX",
-            "visible": true,
-            "width": 0.14
-          },
-          "type": "geometry.shape",
-          "ui": {
-            "x": 0.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "skin",
-          "params": {
-            "base_color": [
-              0.15,
-              0.2,
-              0.25
-            ],
-            "clearcoat": 0.0,
-            "double_sided": false,
-            "emissive_color": [
-              0.2,
-              0.9,
-              0.8
-            ],
-            "emissive_strength": 0.0,
-            "metallic": 0.8,
-            "opacity": 1.0,
-            "roughness": 0.3,
-            "texture_scale": 1.0,
-            "unlit": false
-          },
-          "type": "material.pbr",
-          "ui": {
-            "x": 0.0,
-            "y": 96.0
-          },
-          "version": 1
-        },
-        {
-          "id": "helix",
-          "params": {
-            "animate": "off",
-            "auto_size": false,
-            "columns": 10.0,
-            "count": 420.0,
-            "height": 5.0,
-            "layers": 1.0,
-            "layout": "spiral",
-            "mode": "builtin",
-            "position_x": 0.0,
-            "position_y": 0.0,
-            "position_z": 0.0,
-            "radius": 2.5,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "rows": 10.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "spacing": 0.7,
-            "turns": 6.0
-          },
-          "type": "clone.cloner",
-          "ui": {
-            "x": 230.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "breath",
-          "label": "Breath",
-          "params": {
-            "frequency": 0.15,
-            "maximum": 3.5,
-            "minimum": 1.5,
-            "phase": 0.0,
-            "shape": "sine"
-          },
-          "type": "animation.lfo",
-          "ui": {
-            "x": 0.0,
-            "y": 200.0
-          },
-          "version": 1
-        },
-        {
-          "id": "turn",
-          "label": "Turn",
-          "params": {
-            "frequency": 0.05,
-            "maximum": 180.0,
-            "minimum": -180.0,
-            "phase": 0.0,
-            "shape": "saw"
-          },
-          "type": "animation.lfo",
-          "ui": {
-            "x": 0.0,
-            "y": 290.0
-          },
-          "version": 1
-        },
-        {
-          "id": "wander",
-          "label": "Wander",
-          "params": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "seed": 1.0,
-            "speed": 0.4
-          },
-          "type": "signal.noise",
-          "ui": {
-            "x": 0.0,
-            "y": 380.0
-          },
-          "version": 1
-        },
-        {
-          "id": "glow",
-          "label": "Glow",
-          "params": {
-            "a": 0.0,
-            "b": 6.0,
-            "operation": "multiply"
-          },
-          "type": "signal.math",
-          "ui": {
-            "x": 230.0,
-            "y": 380.0
-          },
-          "version": 1
-        },
-        {
-          "id": "orbit_x",
-          "label": "Orbit x",
-          "params": {
-            "frequency": 0.1,
-            "maximum": 4.0,
-            "minimum": -4.0,
-            "phase": 0.0,
-            "shape": "sine"
-          },
-          "type": "animation.lfo",
-          "ui": {
-            "x": 230.0,
-            "y": 200.0
-          },
-          "version": 1
-        },
-        {
-          "id": "orbit_z",
-          "label": "Orbit z",
-          "params": {
-            "frequency": 0.1,
-            "maximum": 4.0,
-            "minimum": -4.0,
-            "phase": 0.25,
-            "shape": "sine"
-          },
-          "type": "animation.lfo",
-          "ui": {
-            "x": 230.0,
-            "y": 290.0
-          },
-          "version": 1
-        },
-        {
-          "id": "lamp",
-          "params": {
-            "color": [
-              1.0,
-              0.45,
-              0.2
-            ],
-            "enabled": true,
-            "intensity": 900000.0,
-            "position_x": 0.0,
-            "position_y": 2.0,
-            "position_z": 2.0,
-            "radius": 0.05,
-            "range": 16.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "shadows": false
-          },
-          "type": "lighting.point",
-          "ui": {
-            "x": 460.0,
-            "y": 200.0
-          },
-          "version": 1
-        },
-        {
-          "id": "sun",
-          "params": {
-            "color": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "enabled": true,
-            "intensity": 2500.0,
-            "position_x": 4.0,
-            "position_y": 7.0,
-            "position_z": 3.0,
-            "rotation_x": -54.0,
-            "rotation_y": 53.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "shadows": true
-          },
-          "type": "lighting.directional",
-          "ui": {
-            "x": 460.0,
-            "y": 300.0
-          },
-          "version": 1
-        },
-        {
-          "id": "bloom",
-          "params": {
-            "amount": 0.25
-          },
-          "type": "fx.bloom",
-          "ui": {
-            "x": 920.0,
-            "y": 160.0
-          },
-          "version": 1
-        }
-      ],
-      "timeline": {
-        "duration": 20.0
-      }
-    },
-    "slug": "signal-garden",
-    "title": "Signal Garden"
-  },
-  {
-    "document": {
-      "edges": [
-        {
-          "from": {
-            "node": "scene",
-            "port": "scene"
-          },
-          "to": {
-            "node": "output",
-            "port": "scene"
-          }
-        },
-        {
-          "from": {
-            "node": "camera",
-            "port": "camera"
-          },
-          "to": {
-            "node": "output",
-            "port": "camera"
-          }
-        },
-        {
-          "from": {
-            "node": "skin",
-            "port": "material"
-          },
-          "to": {
-            "node": "bead",
-            "port": "material"
-          }
-        },
-        {
-          "from": {
-            "node": "bead",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "swarm",
-            "port": "source"
-          }
-        },
-        {
-          "from": {
-            "node": "flow",
-            "port": "effector"
-          },
-          "to": {
-            "node": "swarm",
-            "port": "effector"
-          }
-        },
-        {
-          "from": {
-            "node": "swarm",
-            "port": "instances"
-          },
-          "to": {
-            "node": "scene",
-            "port": "clones"
-          }
-        },
-        {
-          "from": {
-            "node": "bass",
-            "port": "value"
-          },
-          "to": {
-            "node": "flow",
-            "port": "amplitude"
-          }
-        },
-        {
-          "from": {
-            "node": "beat",
-            "port": "value"
-          },
-          "to": {
-            "node": "bloom",
-            "port": "amount"
-          }
-        },
-        {
-          "from": {
-            "node": "level",
-            "port": "value"
-          },
-          "to": {
-            "node": "ease",
-            "port": "value"
-          }
-        },
-        {
-          "from": {
-            "node": "ease",
-            "port": "value"
-          },
-          "to": {
-            "node": "swarm",
-            "port": "scale_x"
-          }
-        },
-        {
-          "from": {
-            "node": "ease",
-            "port": "value"
-          },
-          "to": {
-            "node": "swarm",
-            "port": "scale_y"
-          }
-        },
-        {
-          "from": {
-            "node": "ease",
-            "port": "value"
-          },
-          "to": {
-            "node": "swarm",
-            "port": "scale_z"
-          }
-        },
-        {
-          "from": {
-            "node": "treble",
-            "port": "value"
-          },
-          "to": {
-            "node": "skin",
-            "port": "emissive_strength"
-          }
-        },
-        {
-          "from": {
-            "node": "sun",
-            "port": "light"
-          },
-          "to": {
-            "node": "scene",
-            "port": "light"
-          }
-        },
-        {
-          "from": {
-            "node": "bloom",
-            "port": "effect"
-          },
-          "to": {
-            "node": "output",
-            "port": "effects"
-          }
-        }
-      ],
-      "format_version": 3,
-      "name": "Bass Bloom",
-      "nodes": [
-        {
-          "id": "scene",
-          "params": {
-            "ambient_brightness": 60.0,
-            "ambient_color": [
-              0.75,
-              0.82,
-              1.0
-            ],
-            "background": [
-              0.015,
-              0.017,
-              0.022
-            ],
-            "show_grid": false
-          },
-          "type": "scene.compose",
-          "ui": {
-            "x": 690.0,
-            "y": 40.0
-          },
-          "version": 1
-        },
-        {
-          "id": "camera",
-          "params": {
-            "auto_orbit": 8.0,
-            "distance": 12.0,
-            "fov": 45.0,
-            "pitch": 16.043,
-            "shake": 0.0,
-            "shake_speed": 1.0,
-            "target_x": 0.0,
-            "target_y": 1.0,
-            "target_z": 0.0,
-            "yaw": 34.377
-          },
-          "type": "camera.orbit",
-          "ui": {
-            "x": 690.0,
-            "y": 330.0
-          },
-          "version": 1
-        },
-        {
-          "id": "output",
-          "params": {},
-          "type": "render.output",
-          "ui": {
-            "x": 920.0,
-            "y": 40.0
-          },
-          "version": 1
-        },
-        {
-          "id": "bead",
-          "params": {
-            "align": "center",
-            "depth": 1.0,
-            "height": 1.0,
-            "inner_radius": 0.35,
-            "letter_spacing": 1.0,
-            "line_spacing": 1.0,
-            "outer_radius": 0.65,
-            "pixel_gap": 0.0,
-            "position_x": 0.0,
-            "position_y": 0.0,
-            "position_z": 0.0,
-            "radius": 0.5,
-            "rings": 8.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "segments": 12.0,
-            "shape": "sphere",
-            "size": 1.0,
-            "text": "GRAFIX",
-            "visible": true,
-            "width": 1.0
-          },
-          "type": "geometry.shape",
-          "ui": {
-            "x": 0.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "skin",
-          "params": {
-            "base_color": [
-              0.9,
-              0.35,
-              0.5
-            ],
-            "clearcoat": 0.0,
-            "double_sided": false,
-            "emissive_color": [
-              1.0,
-              0.3,
-              0.6
-            ],
-            "emissive_strength": 0.0,
-            "metallic": 0.2,
-            "opacity": 1.0,
-            "roughness": 0.4,
-            "texture_scale": 1.0,
-            "unlit": false
-          },
-          "type": "material.pbr",
-          "ui": {
-            "x": 0.0,
-            "y": 96.0
-          },
-          "version": 1
-        },
-        {
-          "id": "flow",
-          "params": {
-            "amplitude": 0.3,
-            "scale": 0.6,
-            "scale_amount": 0.5,
-            "speed": 0.8
-          },
-          "type": "effector.noise",
-          "ui": {
-            "x": 0.0,
-            "y": 200.0
-          },
-          "version": 1
-        },
-        {
-          "id": "swarm",
-          "params": {
-            "animate": "on",
-            "auto_size": true,
-            "columns": 10.0,
-            "count": 3000.0,
-            "height": 4.0,
-            "layers": 1.0,
-            "layout": "sphere",
-            "mode": "custom",
-            "position_x": 0.0,
-            "position_y": 0.0,
-            "position_z": 0.0,
-            "radius": 3.4,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "rows": 10.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "spacing": 0.7,
-            "turns": 4.0
-          },
-          "type": "clone.cloner",
-          "ui": {
-            "x": 230.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "bass",
-          "label": "Bass",
-          "params": {
-            "band": "bass",
-            "gain": 1.0,
-            "maximum": 1.4,
-            "minimum": 0.1
-          },
-          "type": "input.audio",
-          "ui": {
-            "x": 0.0,
-            "y": 300.0
-          },
-          "version": 1
-        },
-        {
-          "id": "beat",
-          "label": "Beat",
-          "params": {
-            "band": "beat",
-            "gain": 1.0,
-            "maximum": 0.7,
-            "minimum": 0.12
-          },
-          "type": "input.audio",
-          "ui": {
-            "x": 0.0,
-            "y": 390.0
-          },
-          "version": 1
-        },
-        {
-          "id": "level",
-          "label": "Level",
-          "params": {
-            "band": "level",
-            "gain": 1.0,
-            "maximum": 1.35,
-            "minimum": 1.0
-          },
-          "type": "input.audio",
-          "ui": {
-            "x": 0.0,
-            "y": 480.0
-          },
-          "version": 1
-        },
-        {
-          "id": "treble",
-          "label": "Treble",
-          "params": {
-            "band": "treble",
-            "gain": 1.0,
-            "maximum": 9.0,
-            "minimum": 0.5
-          },
-          "type": "input.audio",
-          "ui": {
-            "x": 230.0,
-            "y": 480.0
-          },
-          "version": 1
-        },
-        {
-          "id": "ease",
-          "label": "Ease",
-          "params": {
-            "fall": 0.35,
-            "rise": 0.03,
-            "value": 0.0
-          },
-          "type": "signal.smooth",
-          "ui": {
-            "x": 230.0,
-            "y": 390.0
-          },
-          "version": 1
-        },
-        {
-          "id": "sun",
-          "params": {
-            "color": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "enabled": true,
-            "intensity": 4000.0,
-            "position_x": 4.0,
-            "position_y": 7.0,
-            "position_z": 3.0,
-            "rotation_x": -54.0,
-            "rotation_y": 53.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "shadows": true
-          },
-          "type": "lighting.directional",
-          "ui": {
-            "x": 460.0,
-            "y": 300.0
-          },
-          "version": 1
-        },
-        {
-          "id": "bloom",
-          "params": {
-            "amount": 0.2
-          },
-          "type": "fx.bloom",
-          "ui": {
-            "x": 920.0,
-            "y": 160.0
-          },
-          "version": 1
-        }
-      ],
-      "timeline": {
-        "duration": 16.0
-      }
-    },
-    "slug": "bass-bloom",
-    "title": "Bass Bloom"
   },
   {
     "document": {
@@ -2326,1107 +6440,6 @@
     },
     "slug": "light-rig",
     "title": "Light Rig"
-  },
-  {
-    "document": {
-      "edges": [
-        {
-          "from": {
-            "node": "scene",
-            "port": "scene"
-          },
-          "to": {
-            "node": "output",
-            "port": "scene"
-          }
-        },
-        {
-          "from": {
-            "node": "camera",
-            "port": "camera"
-          },
-          "to": {
-            "node": "output",
-            "port": "camera"
-          }
-        },
-        {
-          "from": {
-            "node": "slab",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "ring_1",
-            "port": "source"
-          }
-        },
-        {
-          "from": {
-            "node": "ring_1",
-            "port": "instances"
-          },
-          "to": {
-            "node": "scene",
-            "port": "clones"
-          }
-        },
-        {
-          "from": {
-            "node": "slab",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "ring_2",
-            "port": "source"
-          }
-        },
-        {
-          "from": {
-            "node": "ring_2",
-            "port": "instances"
-          },
-          "to": {
-            "node": "scene",
-            "port": "clones"
-          }
-        },
-        {
-          "from": {
-            "node": "slab",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "ring_3",
-            "port": "source"
-          }
-        },
-        {
-          "from": {
-            "node": "ring_3",
-            "port": "instances"
-          },
-          "to": {
-            "node": "scene",
-            "port": "clones"
-          }
-        },
-        {
-          "from": {
-            "node": "slab",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "ring_4",
-            "port": "source"
-          }
-        },
-        {
-          "from": {
-            "node": "ring_4",
-            "port": "instances"
-          },
-          "to": {
-            "node": "scene",
-            "port": "clones"
-          }
-        },
-        {
-          "from": {
-            "node": "stone",
-            "port": "material"
-          },
-          "to": {
-            "node": "slab",
-            "port": "material"
-          }
-        },
-        {
-          "from": {
-            "node": "stone",
-            "port": "material"
-          },
-          "to": {
-            "node": "floor",
-            "port": "material"
-          }
-        },
-        {
-          "from": {
-            "node": "floor",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "scene",
-            "port": "geometry"
-          }
-        },
-        {
-          "from": {
-            "node": "sun",
-            "port": "light"
-          },
-          "to": {
-            "node": "scene",
-            "port": "light"
-          }
-        },
-        {
-          "from": {
-            "node": "air",
-            "port": "environment"
-          },
-          "to": {
-            "node": "scene",
-            "port": "environment"
-          }
-        }
-      ],
-      "format_version": 3,
-      "name": "Fog Field",
-      "nodes": [
-        {
-          "id": "scene",
-          "params": {
-            "ambient_brightness": 80.0,
-            "ambient_color": [
-              0.6,
-              0.65,
-              0.8
-            ],
-            "background": [
-              0.015,
-              0.017,
-              0.022
-            ],
-            "show_grid": false
-          },
-          "type": "scene.compose",
-          "ui": {
-            "x": 690.0,
-            "y": 40.0
-          },
-          "version": 1
-        },
-        {
-          "id": "camera",
-          "params": {
-            "auto_orbit": 4.0,
-            "distance": 28.0,
-            "fov": 45.0,
-            "pitch": 22.0,
-            "shake": 0.0,
-            "shake_speed": 1.0,
-            "target_x": 0.0,
-            "target_y": 1.5,
-            "target_z": 0.0,
-            "yaw": 34.377
-          },
-          "type": "camera.orbit",
-          "ui": {
-            "x": 690.0,
-            "y": 330.0
-          },
-          "version": 1
-        },
-        {
-          "id": "output",
-          "params": {},
-          "type": "render.output",
-          "ui": {
-            "x": 920.0,
-            "y": 40.0
-          },
-          "version": 1
-        },
-        {
-          "id": "slab",
-          "params": {
-            "align": "center",
-            "depth": 0.5,
-            "height": 4.0,
-            "inner_radius": 0.35,
-            "letter_spacing": 1.0,
-            "line_spacing": 1.0,
-            "outer_radius": 0.65,
-            "pixel_gap": 0.0,
-            "position_x": 0.0,
-            "position_y": 2.0,
-            "position_z": 0.0,
-            "radius": 0.5,
-            "rings": 20.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "segments": 32.0,
-            "shape": "cube",
-            "size": 1.0,
-            "text": "GRAFIX",
-            "visible": true,
-            "width": 0.5
-          },
-          "type": "geometry.shape",
-          "ui": {
-            "x": 0.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "stone",
-          "params": {
-            "base_color": [
-              0.32,
-              0.33,
-              0.36
-            ],
-            "clearcoat": 0.0,
-            "double_sided": false,
-            "emissive_color": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "emissive_strength": 0.0,
-            "metallic": 0.0,
-            "opacity": 1.0,
-            "roughness": 0.8,
-            "texture_scale": 1.0,
-            "unlit": false
-          },
-          "type": "material.pbr",
-          "ui": {
-            "x": 0.0,
-            "y": 96.0
-          },
-          "version": 1
-        },
-        {
-          "id": "ring_1",
-          "params": {
-            "animate": "off",
-            "auto_size": false,
-            "columns": 10.0,
-            "count": 10.0,
-            "height": 4.0,
-            "layers": 1.0,
-            "layout": "ring",
-            "mode": "builtin",
-            "position_x": 0.0,
-            "position_y": -1.0,
-            "position_z": 0.0,
-            "radius": 4.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "rows": 10.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "spacing": 0.7,
-            "turns": 4.0
-          },
-          "type": "clone.cloner",
-          "ui": {
-            "x": 230.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "ring_2",
-          "params": {
-            "animate": "off",
-            "auto_size": false,
-            "columns": 10.0,
-            "count": 20.0,
-            "height": 4.0,
-            "layers": 1.0,
-            "layout": "ring",
-            "mode": "builtin",
-            "position_x": 0.0,
-            "position_y": -1.0,
-            "position_z": 0.0,
-            "radius": 8.5,
-            "rotation_x": 0.0,
-            "rotation_y": 7.0,
-            "rotation_z": 0.0,
-            "rows": 10.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "spacing": 0.7,
-            "turns": 4.0
-          },
-          "type": "clone.cloner",
-          "ui": {
-            "x": 230.0,
-            "y": 96.0
-          },
-          "version": 1
-        },
-        {
-          "id": "ring_3",
-          "params": {
-            "animate": "off",
-            "auto_size": false,
-            "columns": 10.0,
-            "count": 30.0,
-            "height": 4.0,
-            "layers": 1.0,
-            "layout": "ring",
-            "mode": "builtin",
-            "position_x": 0.0,
-            "position_y": -1.0,
-            "position_z": 0.0,
-            "radius": 13.0,
-            "rotation_x": 0.0,
-            "rotation_y": 14.0,
-            "rotation_z": 0.0,
-            "rows": 10.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "spacing": 0.7,
-            "turns": 4.0
-          },
-          "type": "clone.cloner",
-          "ui": {
-            "x": 230.0,
-            "y": 192.0
-          },
-          "version": 1
-        },
-        {
-          "id": "ring_4",
-          "params": {
-            "animate": "off",
-            "auto_size": false,
-            "columns": 10.0,
-            "count": 40.0,
-            "height": 4.0,
-            "layers": 1.0,
-            "layout": "ring",
-            "mode": "builtin",
-            "position_x": 0.0,
-            "position_y": -1.0,
-            "position_z": 0.0,
-            "radius": 18.0,
-            "rotation_x": 0.0,
-            "rotation_y": 21.0,
-            "rotation_z": 0.0,
-            "rows": 10.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "spacing": 0.7,
-            "turns": 4.0
-          },
-          "type": "clone.cloner",
-          "ui": {
-            "x": 230.0,
-            "y": 288.0
-          },
-          "version": 1
-        },
-        {
-          "id": "floor",
-          "params": {
-            "align": "center",
-            "depth": 80.0,
-            "height": 1.0,
-            "inner_radius": 0.35,
-            "letter_spacing": 1.0,
-            "line_spacing": 1.0,
-            "outer_radius": 0.65,
-            "pixel_gap": 0.0,
-            "position_x": 0.0,
-            "position_y": 0.0,
-            "position_z": 0.0,
-            "radius": 0.5,
-            "rings": 20.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "segments": 32.0,
-            "shape": "plane",
-            "size": 1.0,
-            "text": "GRAFIX",
-            "visible": true,
-            "width": 80.0
-          },
-          "type": "geometry.shape",
-          "ui": {
-            "x": 230.0,
-            "y": 400.0
-          },
-          "version": 1
-        },
-        {
-          "id": "sun",
-          "params": {
-            "color": [
-              1.0,
-              0.85,
-              0.65
-            ],
-            "enabled": true,
-            "intensity": 9000.0,
-            "position_x": 4.0,
-            "position_y": 7.0,
-            "position_z": 3.0,
-            "rotation_x": -14.0,
-            "rotation_y": 140.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "shadows": true
-          },
-          "type": "lighting.directional",
-          "ui": {
-            "x": 460.0,
-            "y": 300.0
-          },
-          "version": 1
-        },
-        {
-          "id": "air",
-          "params": {
-            "fog": "exponential_squared",
-            "fog_color": [
-              0.55,
-              0.58,
-              0.66
-            ],
-            "fog_density": 0.042,
-            "fog_end": 40.0,
-            "fog_start": 5.0,
-            "sky": true,
-            "sky_bottom": [
-              0.4,
-              0.4,
-              0.44
-            ],
-            "sky_horizon": [
-              0.62,
-              0.6,
-              0.62
-            ],
-            "sky_top": [
-              0.18,
-              0.24,
-              0.38
-            ],
-            "sun_glow": 1.4
-          },
-          "type": "environment.atmosphere",
-          "ui": {
-            "x": 460.0,
-            "y": 400.0
-          },
-          "version": 1
-        }
-      ],
-      "timeline": {
-        "duration": 30.0
-      }
-    },
-    "slug": "fog-field",
-    "title": "Fog Field"
-  },
-  {
-    "document": {
-      "edges": [
-        {
-          "from": {
-            "node": "scene",
-            "port": "scene"
-          },
-          "to": {
-            "node": "output",
-            "port": "scene"
-          }
-        },
-        {
-          "from": {
-            "node": "camera",
-            "port": "camera"
-          },
-          "to": {
-            "node": "output",
-            "port": "camera"
-          }
-        },
-        {
-          "from": {
-            "node": "checker",
-            "port": "texture"
-          },
-          "to": {
-            "node": "boxed",
-            "port": "base_texture"
-          }
-        },
-        {
-          "from": {
-            "node": "dots",
-            "port": "texture"
-          },
-          "to": {
-            "node": "lamp_skin",
-            "port": "emissive_texture"
-          }
-        },
-        {
-          "from": {
-            "node": "stripes",
-            "port": "texture"
-          },
-          "to": {
-            "node": "ringed",
-            "port": "base_texture"
-          }
-        },
-        {
-          "from": {
-            "node": "camera_feed",
-            "port": "texture"
-          },
-          "to": {
-            "node": "screen_skin",
-            "port": "base_texture"
-          }
-        },
-        {
-          "from": {
-            "node": "boxed",
-            "port": "material"
-          },
-          "to": {
-            "node": "box",
-            "port": "material"
-          }
-        },
-        {
-          "from": {
-            "node": "lamp_skin",
-            "port": "material"
-          },
-          "to": {
-            "node": "ball",
-            "port": "material"
-          }
-        },
-        {
-          "from": {
-            "node": "ringed",
-            "port": "material"
-          },
-          "to": {
-            "node": "ring",
-            "port": "material"
-          }
-        },
-        {
-          "from": {
-            "node": "screen_skin",
-            "port": "material"
-          },
-          "to": {
-            "node": "screen",
-            "port": "material"
-          }
-        },
-        {
-          "from": {
-            "node": "box",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "scene",
-            "port": "geometry"
-          }
-        },
-        {
-          "from": {
-            "node": "ball",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "scene",
-            "port": "geometry"
-          }
-        },
-        {
-          "from": {
-            "node": "ring",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "scene",
-            "port": "geometry"
-          }
-        },
-        {
-          "from": {
-            "node": "screen",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "scene",
-            "port": "geometry"
-          }
-        },
-        {
-          "from": {
-            "node": "sun",
-            "port": "light"
-          },
-          "to": {
-            "node": "scene",
-            "port": "light"
-          }
-        }
-      ],
-      "format_version": 3,
-      "name": "Texture Lab",
-      "nodes": [
-        {
-          "id": "scene",
-          "params": {
-            "ambient_brightness": 200.0,
-            "ambient_color": [
-              0.75,
-              0.82,
-              1.0
-            ],
-            "background": [
-              0.015,
-              0.017,
-              0.022
-            ],
-            "show_grid": true
-          },
-          "type": "scene.compose",
-          "ui": {
-            "x": 690.0,
-            "y": 40.0
-          },
-          "version": 1
-        },
-        {
-          "id": "camera",
-          "params": {
-            "auto_orbit": 0.0,
-            "distance": 11.0,
-            "fov": 45.0,
-            "pitch": 14.0,
-            "shake": 0.0,
-            "shake_speed": 1.0,
-            "target_x": 0.0,
-            "target_y": 1.2,
-            "target_z": 0.0,
-            "yaw": 34.377
-          },
-          "type": "camera.orbit",
-          "ui": {
-            "x": 690.0,
-            "y": 330.0
-          },
-          "version": 1
-        },
-        {
-          "id": "output",
-          "params": {},
-          "type": "render.output",
-          "ui": {
-            "x": 920.0,
-            "y": 40.0
-          },
-          "version": 1
-        },
-        {
-          "id": "checker",
-          "params": {
-            "color_a": [
-              0.95,
-              0.92,
-              0.85
-            ],
-            "color_b": [
-              0.1,
-              0.1,
-              0.12
-            ],
-            "pattern": "checker",
-            "repeat": 6.0
-          },
-          "type": "texture.pattern",
-          "ui": {
-            "x": 0.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "dots",
-          "params": {
-            "color_a": [
-              1.0,
-              0.5,
-              0.15
-            ],
-            "color_b": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "pattern": "dots",
-            "repeat": 10.0
-          },
-          "type": "texture.pattern",
-          "ui": {
-            "x": 0.0,
-            "y": 96.0
-          },
-          "version": 1
-        },
-        {
-          "id": "stripes",
-          "params": {
-            "color_a": [
-              0.2,
-              0.6,
-              1.0
-            ],
-            "color_b": [
-              0.95,
-              0.95,
-              0.95
-            ],
-            "pattern": "stripes",
-            "repeat": 12.0
-          },
-          "type": "texture.pattern",
-          "ui": {
-            "x": 0.0,
-            "y": 192.0
-          },
-          "version": 1
-        },
-        {
-          "id": "camera_feed",
-          "params": {
-            "mirror": true
-          },
-          "type": "texture.webcam",
-          "ui": {
-            "x": 0.0,
-            "y": 288.0
-          },
-          "version": 1
-        },
-        {
-          "id": "boxed",
-          "params": {
-            "base_color": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "clearcoat": 0.0,
-            "double_sided": false,
-            "emissive_color": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "emissive_strength": 0.0,
-            "metallic": 0.35,
-            "opacity": 1.0,
-            "roughness": 0.5,
-            "texture_scale": 1.0,
-            "unlit": false
-          },
-          "type": "material.pbr",
-          "ui": {
-            "x": 230.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "lamp_skin",
-          "params": {
-            "base_color": [
-              0.1,
-              0.1,
-              0.1
-            ],
-            "clearcoat": 0.0,
-            "double_sided": false,
-            "emissive_color": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "emissive_strength": 4.0,
-            "metallic": 0.35,
-            "opacity": 1.0,
-            "roughness": 0.42,
-            "texture_scale": 1.0,
-            "unlit": false
-          },
-          "type": "material.pbr",
-          "ui": {
-            "x": 230.0,
-            "y": 96.0
-          },
-          "version": 1
-        },
-        {
-          "id": "ringed",
-          "params": {
-            "base_color": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "clearcoat": 0.0,
-            "double_sided": false,
-            "emissive_color": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "emissive_strength": 0.0,
-            "metallic": 0.6,
-            "opacity": 1.0,
-            "roughness": 0.25,
-            "texture_scale": 1.0,
-            "unlit": false
-          },
-          "type": "material.pbr",
-          "ui": {
-            "x": 230.0,
-            "y": 192.0
-          },
-          "version": 1
-        },
-        {
-          "id": "screen_skin",
-          "params": {
-            "base_color": [
-              0.9,
-              0.9,
-              0.9
-            ],
-            "clearcoat": 0.0,
-            "double_sided": true,
-            "emissive_color": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "emissive_strength": 0.0,
-            "metallic": 0.35,
-            "opacity": 1.0,
-            "roughness": 0.42,
-            "texture_scale": 1.0,
-            "unlit": true
-          },
-          "type": "material.pbr",
-          "ui": {
-            "x": 230.0,
-            "y": 288.0
-          },
-          "version": 1
-        },
-        {
-          "id": "box",
-          "params": {
-            "align": "center",
-            "depth": 1.2,
-            "height": 1.2,
-            "inner_radius": 0.35,
-            "letter_spacing": 1.0,
-            "line_spacing": 1.0,
-            "outer_radius": 0.65,
-            "pixel_gap": 0.0,
-            "position_x": -2.4,
-            "position_y": 0.6,
-            "position_z": 0.0,
-            "radius": 0.5,
-            "rings": 20.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "segments": 32.0,
-            "shape": "cube",
-            "size": 1.0,
-            "text": "GRAFIX",
-            "visible": true,
-            "width": 1.2
-          },
-          "type": "geometry.shape",
-          "ui": {
-            "x": 460.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "ball",
-          "params": {
-            "align": "center",
-            "depth": 1.0,
-            "height": 1.0,
-            "inner_radius": 0.35,
-            "letter_spacing": 1.0,
-            "line_spacing": 1.0,
-            "outer_radius": 0.65,
-            "pixel_gap": 0.0,
-            "position_x": 0.0,
-            "position_y": 0.8,
-            "position_z": 0.0,
-            "radius": 0.8,
-            "rings": 40.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "segments": 64.0,
-            "shape": "sphere",
-            "size": 1.0,
-            "text": "GRAFIX",
-            "visible": true,
-            "width": 1.0
-          },
-          "type": "geometry.shape",
-          "ui": {
-            "x": 460.0,
-            "y": 96.0
-          },
-          "version": 1
-        },
-        {
-          "id": "ring",
-          "params": {
-            "align": "center",
-            "depth": 1.0,
-            "height": 1.0,
-            "inner_radius": 0.35,
-            "letter_spacing": 1.0,
-            "line_spacing": 1.0,
-            "outer_radius": 0.65,
-            "pixel_gap": 0.0,
-            "position_x": 2.4,
-            "position_y": 0.8,
-            "position_z": 0.0,
-            "radius": 0.5,
-            "rings": 20.0,
-            "rotation_x": 70.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "segments": 32.0,
-            "shape": "torus",
-            "size": 1.0,
-            "text": "GRAFIX",
-            "visible": true,
-            "width": 1.0
-          },
-          "type": "geometry.shape",
-          "ui": {
-            "x": 460.0,
-            "y": 192.0
-          },
-          "version": 1
-        },
-        {
-          "id": "screen",
-          "params": {
-            "align": "center",
-            "depth": 3.6,
-            "height": 1.0,
-            "inner_radius": 0.35,
-            "letter_spacing": 1.0,
-            "line_spacing": 1.0,
-            "outer_radius": 0.65,
-            "pixel_gap": 0.0,
-            "position_x": 0.0,
-            "position_y": 3.4,
-            "position_z": -2.5,
-            "radius": 0.5,
-            "rings": 20.0,
-            "rotation_x": 90.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "segments": 32.0,
-            "shape": "plane",
-            "size": 1.0,
-            "text": "GRAFIX",
-            "visible": true,
-            "width": 6.4
-          },
-          "type": "geometry.shape",
-          "ui": {
-            "x": 460.0,
-            "y": 288.0
-          },
-          "version": 1
-        },
-        {
-          "id": "sun",
-          "params": {
-            "color": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "enabled": true,
-            "intensity": 6000.0,
-            "position_x": 4.0,
-            "position_y": 7.0,
-            "position_z": 3.0,
-            "rotation_x": -54.0,
-            "rotation_y": 53.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "shadows": true
-          },
-          "type": "lighting.directional",
-          "ui": {
-            "x": 460.0,
-            "y": 400.0
-          },
-          "version": 1
-        }
-      ],
-      "timeline": {
-        "duration": 12.0
-      }
-    },
-    "slug": "texture-lab",
-    "title": "Texture Lab"
   },
   {
     "document": {
@@ -4260,7 +7273,7 @@
         {
           "id": "grain",
           "params": {
-            "amount": 0.035,
+            "amount": 0.012,
             "size": 1.5
           },
           "type": "fx.grain",
@@ -4618,464 +7631,5 @@
     },
     "slug": "echoes",
     "title": "Echoes"
-  },
-  {
-    "document": {
-      "edges": [
-        {
-          "from": {
-            "node": "scene",
-            "port": "scene"
-          },
-          "to": {
-            "node": "output",
-            "port": "scene"
-          }
-        },
-        {
-          "from": {
-            "node": "camera",
-            "port": "camera"
-          },
-          "to": {
-            "node": "output",
-            "port": "camera"
-          }
-        },
-        {
-          "from": {
-            "node": "mercury",
-            "port": "material"
-          },
-          "to": {
-            "node": "blob",
-            "port": "material"
-          }
-        },
-        {
-          "from": {
-            "node": "blob",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "melt",
-            "port": "source"
-          }
-        },
-        {
-          "from": {
-            "node": "melt",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "scene",
-            "port": "geometry"
-          }
-        },
-        {
-          "from": {
-            "node": "grain",
-            "port": "geometry"
-          },
-          "to": {
-            "node": "dust",
-            "port": "source"
-          }
-        },
-        {
-          "from": {
-            "node": "drift",
-            "port": "effector"
-          },
-          "to": {
-            "node": "dust",
-            "port": "effector"
-          }
-        },
-        {
-          "from": {
-            "node": "dust",
-            "port": "instances"
-          },
-          "to": {
-            "node": "scene",
-            "port": "clones"
-          }
-        },
-        {
-          "from": {
-            "node": "air",
-            "port": "environment"
-          },
-          "to": {
-            "node": "scene",
-            "port": "environment"
-          }
-        },
-        {
-          "from": {
-            "node": "sun",
-            "port": "light"
-          },
-          "to": {
-            "node": "scene",
-            "port": "light"
-          }
-        },
-        {
-          "from": {
-            "node": "rim",
-            "port": "light"
-          },
-          "to": {
-            "node": "scene",
-            "port": "light"
-          }
-        },
-        {
-          "from": {
-            "node": "bloom",
-            "port": "effect"
-          },
-          "to": {
-            "node": "output",
-            "port": "effects"
-          }
-        }
-      ],
-      "format_version": 3,
-      "name": "Liquid Metal",
-      "nodes": [
-        {
-          "id": "scene",
-          "params": {
-            "ambient_brightness": 250.0,
-            "ambient_color": [
-              0.7,
-              0.75,
-              0.9
-            ],
-            "background": [
-              0.015,
-              0.017,
-              0.022
-            ],
-            "show_grid": false
-          },
-          "type": "scene.compose",
-          "ui": {
-            "x": 690.0,
-            "y": 40.0
-          },
-          "version": 1
-        },
-        {
-          "id": "camera",
-          "params": {
-            "auto_orbit": 10.0,
-            "distance": 10.0,
-            "fov": 45.0,
-            "pitch": 12.0,
-            "shake": 0.0,
-            "shake_speed": 1.0,
-            "target_x": 0.0,
-            "target_y": 1.0,
-            "target_z": 0.0,
-            "yaw": 34.377
-          },
-          "type": "camera.orbit",
-          "ui": {
-            "x": 690.0,
-            "y": 330.0
-          },
-          "version": 1
-        },
-        {
-          "id": "output",
-          "params": {},
-          "type": "render.output",
-          "ui": {
-            "x": 920.0,
-            "y": 40.0
-          },
-          "version": 1
-        },
-        {
-          "id": "blob",
-          "params": {
-            "align": "center",
-            "depth": 1.0,
-            "height": 1.0,
-            "inner_radius": 0.35,
-            "letter_spacing": 1.0,
-            "line_spacing": 1.0,
-            "outer_radius": 0.65,
-            "pixel_gap": 0.0,
-            "position_x": 0.0,
-            "position_y": 1.0,
-            "position_z": 0.0,
-            "radius": 1.5,
-            "rings": 96.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "segments": 128.0,
-            "shape": "sphere",
-            "size": 1.0,
-            "text": "GRAFIX",
-            "visible": true,
-            "width": 1.0
-          },
-          "type": "geometry.shape",
-          "ui": {
-            "x": 0.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "melt",
-          "params": {
-            "amplitude": 0.35,
-            "scale": 1.4,
-            "seed": 1.0,
-            "speed": 0.6
-          },
-          "type": "deform.noise",
-          "ui": {
-            "x": 230.0,
-            "y": 0.0
-          },
-          "version": 1
-        },
-        {
-          "id": "mercury",
-          "params": {
-            "base_color": [
-              0.85,
-              0.87,
-              0.9
-            ],
-            "clearcoat": 0.6,
-            "double_sided": false,
-            "emissive_color": [
-              0.0,
-              0.0,
-              0.0
-            ],
-            "emissive_strength": 0.0,
-            "metallic": 1.0,
-            "opacity": 1.0,
-            "roughness": 0.12,
-            "texture_scale": 1.0,
-            "unlit": false
-          },
-          "type": "material.pbr",
-          "ui": {
-            "x": 0.0,
-            "y": 110.0
-          },
-          "version": 1
-        },
-        {
-          "id": "grain",
-          "params": {
-            "align": "center",
-            "depth": 0.07,
-            "height": 0.07,
-            "inner_radius": 0.35,
-            "letter_spacing": 1.0,
-            "line_spacing": 1.0,
-            "outer_radius": 0.65,
-            "pixel_gap": 0.0,
-            "position_x": 0.0,
-            "position_y": 0.0,
-            "position_z": 0.0,
-            "radius": 0.5,
-            "rings": 20.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "segments": 32.0,
-            "shape": "cube",
-            "size": 1.0,
-            "text": "GRAFIX",
-            "visible": true,
-            "width": 0.07
-          },
-          "type": "geometry.shape",
-          "ui": {
-            "x": 0.0,
-            "y": 220.0
-          },
-          "version": 1
-        },
-        {
-          "id": "drift",
-          "params": {
-            "amplitude": 0.9,
-            "scale": 0.5,
-            "scale_amount": 0.8,
-            "speed": 0.35
-          },
-          "type": "effector.noise",
-          "ui": {
-            "x": 0.0,
-            "y": 320.0
-          },
-          "version": 1
-        },
-        {
-          "id": "dust",
-          "params": {
-            "animate": "off",
-            "auto_size": false,
-            "columns": 10.0,
-            "count": 1500.0,
-            "height": 4.0,
-            "layers": 1.0,
-            "layout": "sphere",
-            "mode": "custom",
-            "position_x": 0.0,
-            "position_y": 0.0,
-            "position_z": 0.0,
-            "radius": 4.4,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "rows": 10.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "spacing": 0.7,
-            "turns": 4.0
-          },
-          "type": "clone.cloner",
-          "ui": {
-            "x": 230.0,
-            "y": 220.0
-          },
-          "version": 1
-        },
-        {
-          "id": "air",
-          "params": {
-            "fog": "off",
-            "fog_color": [
-              0.07,
-              0.08,
-              0.11
-            ],
-            "fog_density": 0.06,
-            "fog_end": 40.0,
-            "fog_start": 5.0,
-            "sky": true,
-            "sky_bottom": [
-              0.06,
-              0.05,
-              0.05
-            ],
-            "sky_horizon": [
-              0.35,
-              0.3,
-              0.32
-            ],
-            "sky_top": [
-              0.05,
-              0.07,
-              0.12
-            ],
-            "sun_glow": 0.4
-          },
-          "type": "environment.atmosphere",
-          "ui": {
-            "x": 460.0,
-            "y": 420.0
-          },
-          "version": 1
-        },
-        {
-          "id": "sun",
-          "params": {
-            "color": [
-              1.0,
-              1.0,
-              1.0
-            ],
-            "enabled": true,
-            "intensity": 12000.0,
-            "position_x": 4.0,
-            "position_y": 7.0,
-            "position_z": 3.0,
-            "rotation_x": -54.0,
-            "rotation_y": 53.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "shadows": true
-          },
-          "type": "lighting.directional",
-          "ui": {
-            "x": 460.0,
-            "y": 220.0
-          },
-          "version": 1
-        },
-        {
-          "id": "rim",
-          "params": {
-            "color": [
-              0.3,
-              0.6,
-              1.0
-            ],
-            "enabled": true,
-            "intensity": 1500000.0,
-            "position_x": -3.0,
-            "position_y": 3.0,
-            "position_z": -3.0,
-            "radius": 0.05,
-            "range": 18.0,
-            "rotation_x": 0.0,
-            "rotation_y": 0.0,
-            "rotation_z": 0.0,
-            "scale_x": 1.0,
-            "scale_y": 1.0,
-            "scale_z": 1.0,
-            "shadows": false
-          },
-          "type": "lighting.point",
-          "ui": {
-            "x": 460.0,
-            "y": 320.0
-          },
-          "version": 1
-        },
-        {
-          "id": "bloom",
-          "params": {
-            "amount": 0.12
-          },
-          "type": "fx.bloom",
-          "ui": {
-            "x": 920.0,
-            "y": 160.0
-          },
-          "version": 1
-        }
-      ],
-      "timeline": {
-        "duration": 20.0
-      }
-    },
-    "slug": "liquid-metal",
-    "title": "Liquid Metal"
   }
 ]
