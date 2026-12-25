@@ -16,6 +16,14 @@ function freeInputs(document: GraphDocument, node: GraphNode, spec: NodeSpec): P
     !document.edges.some((e) => e.to.node === node.id && e.to.port === input.name));
 }
 
+/**
+ * Sockets a new node is never wired into on its own: what a Cloner copies
+ * (another cloner's set) or scatters over (a surface or model) is a
+ * deliberate choice, made by dragging a cable.
+ */
+const DELIBERATE: Record<string, string[]> = { 'clone.cloner': ['clones', 'surface', 'model'] };
+const automatic = (type: string) => (port: PortSpec) => !DELIBERATE[type]?.includes(port.name);
+
 /** The end of a cable dragged out of a socket and let go over empty canvas. */
 export interface LooseCable {
   node: string;
@@ -93,7 +101,7 @@ export function autoWire(
   const selectedSpec = selected && selected.id !== added.id ? getSpec(selected.type) : undefined;
 
   if (selected && selectedSpec) {
-    for (const input of freeInputs(document, selected, selectedSpec)) {
+    for (const input of freeInputs(document, selected, selectedSpec).filter(automatic(selected.type))) {
       const output = addedSpec.outputs.find((o) => o.data_type === input.data_type);
       if (output) {
         return {
@@ -104,7 +112,8 @@ export function autoWire(
       }
     }
     for (const output of selectedSpec.outputs) {
-      const input = addedSpec.inputs.find((i) => i.data_type === output.data_type);
+      const input = addedSpec.inputs.filter(automatic(added.type))
+        .find((i) => i.data_type === output.data_type);
       if (!input) continue;
       const wire: AutoWire = {
         add: [{ from: { node: selected.id, port: output.name }, to: { node: added.id, port: input.name } }],

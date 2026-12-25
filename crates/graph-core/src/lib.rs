@@ -340,8 +340,18 @@ pub fn execution_status(doc: &Document) -> Result<Vec<NodeExecutionStatus>, Grap
                 && empty_asset(node)
             {
                 ("incomplete", "Import a file to assign this texture")
-            } else if needs_source && input(doc, &node.id, "source").is_none() {
-                ("incomplete", "Connect geometry to the source input")
+            } else if needs_source
+                && input(doc, &node.id, "source").is_none()
+                && input(doc, &node.id, "clones").is_none()
+            {
+                if node.type_id.starts_with("clone.") {
+                    (
+                        "incomplete",
+                        "Connect geometry to the source input, or a cloner to clones",
+                    )
+                } else {
+                    ("incomplete", "Connect geometry to the source input")
+                }
             } else if approximate_materials.contains(node.id.as_str()) {
                 (
                     "partial",

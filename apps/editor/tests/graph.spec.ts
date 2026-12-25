@@ -1339,3 +1339,24 @@ test('the curve view shows a setting over time and its keys drag in value as wel
   // The curve is drawn through the keys.
   await expect(graph.locator('path.curve')).toHaveAttribute('d', /^M.+L/);
 });
+
+test('the Cloner offers line, path, surface and scatter layouts, each with its own settings', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="clones"]').click();
+  const layout = page.getByRole('combobox', { name: 'Layout' });
+  await expect(layout.locator('option')).toHaveText(
+    ['Sphere', 'Grid', 'Ring', 'Spiral', 'Line', 'Path', 'Surface', 'Scatter']);
+  await layout.selectOption({ label: 'Path' });
+  await expect(page.locator('.inspector textarea')).toHaveValue('-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0');
+  await layout.selectOption({ label: 'Scatter' });
+  for (const name of ['width', 'height', 'depth', 'seed', 'count']) {
+    await expect(page.getByRole('spinbutton', { name: 'Exact ' + name })).toBeVisible();
+  }
+  await expect(page.getByRole('spinbutton', { name: 'Exact radius' })).toHaveCount(0);
+  // Every layout can turn and grow each copy a step more than the last.
+  await expect(page.getByRole('spinbutton', { name: 'Exact step_rotation' })).toHaveValue('0');
+  await expect(page.getByRole('spinbutton', { name: 'Exact step_scale' })).toHaveValue('0');
+  // Another cloner, a surface shape or a model can be plugged in.
+  for (const socket of ['clones', 'surface', 'model']) {
+    await expect(page.locator(`.svelte-flow__handle[data-nodeid="clones"][data-handleid="${socket}"]`)).toHaveCount(1);
+  }
+});

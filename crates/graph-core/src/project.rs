@@ -3,10 +3,12 @@
 //! renderer diffs them against what it already shows.
 
 use serde::Serialize;
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 use crate::{
-    Document, GraphError, Node, Validated, color, flag, input, inputs, number, option, validate,
+    DEFAULT_PATH, Document, GraphError, Node, Validated, color, flag, input, inputs, number,
+    option, validate,
 };
 
 /// Editable transform in world units, rotation in degrees (YXZ order).
@@ -438,6 +440,22 @@ pub enum CloneDistribution {
     Grid,
     Radial,
     Spiral,
+    Line,
+    Path,
+    Surface,
+    Scatter,
+}
+
+/// What a surface layout scatters copies over.
+#[derive(Clone, Debug, PartialEq)]
+pub enum CloneSurface {
+    /// A procedural shape, placed by its own transform.
+    Shape {
+        shape: ShapeDesc,
+        transform: Spatial,
+    },
+    /// A model in the scene, by node id; its meshes are read once loaded.
+    Model(String),
 }
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq)]
@@ -470,6 +488,24 @@ pub struct CloneSetDesc {
     pub spacing: f32,
     /// Grid columns (x), rows (y) and layers (z).
     pub grid: [u32; 3],
+    /// Line length along x.
+    pub length: f32,
+    /// Points a path layout passes through.
+    pub points: Vec<[f32; 3]>,
+    /// Scatter box width and depth (its height is `height`).
+    pub width: f32,
+    pub depth: f32,
+    /// Seed for the surface and scatter layouts.
+    pub seed: u32,
+    /// `None` scatters a surface layout over a sphere of `radius`.
+    pub surface: Option<CloneSurface>,
+    /// Each copy turns (degrees, about the cloner's up axis) and grows by
+    /// this much more than the one before.
+    pub step_rotation: f32,
+    pub step_scale: f32,
+    /// Another Cloner's set, placed whole at each copy of this one. Its
+    /// shape and material are the ones drawn.
+    pub nested: Option<Box<CloneSetDesc>>,
     pub height: f32,
     pub turns: f32,
     pub transform: Spatial,
@@ -686,14 +722,61 @@ fn light_for(node: &Node) -> Option<LightDesc> {
     })
 }
 
+/// Parses "x y z, x y z, ..." into points; malformed entries are skipped.
+pub fn parse_points(text: &str) -> Vec<[f32; 3]> {
+    text.split([',', ';', '\n'])
+        .filter_map(|point| {
+            let v: Vec<f32> = point
+                .split_whitespace()
+                .map(str::parse::<f32>)
+                .collect::<Result<_, _>>()
+                .ok()?;
+            (v.len() == 3 && v.iter().all(|c| c.is_finite())).then(|| [v[0], v[1], v[2]])
+        })
+        .collect()
+}
+
+/// A Cloner nested inside another this many deep at most.
+const MAX_NESTING: usize = 4;
+
 fn clone_set_for(
     doc: &Document,
     cloner: &Node,
     time: f32,
     textures: &mut Vec<TextureDesc>,
 ) -> Option<CloneSetDesc> {
-    let source = input(doc, &cloner.id, "source")?;
-    let (base, shape) = resolve_shape(doc, source, time)?;
+    clone_set_at(doc, cloner, time, textures, 0)
+}
+
+fn clone_set_at(
+    doc: &Document,
+    cloner: &Node,
+    time: f32,
+    textures: &mut Vec<TextureDesc>,
+    depth: usize,
+) -> Option<CloneSetDesc> {
+    let nested = (depth < MAX_NESTING)
+        .then(|| input(doc, &cloner.id, "clones"))
+        .flatten()
+        .filter(|inner| inner.type_id == "clone.cloner")
+        .and_then(|inner| clone_set_at(doc, inner, time, textures, depth + 1))
+        .map(Box::new);
+    // The source shape wins; the nested set's is used only with no source.
+    let resolved =
+        input(doc, &cloner.id, "source").and_then(|source| resolve_shape(doc, source, time));
+    let (shape, source_transform, material) = match (&resolved, &nested) {
+        (Some((base, shape)), _) => (
+            shape.clone(),
+            spatial(base, Spatial::default()),
+            material_for(doc, base, textures),
+        ),
+        (None, Some(inner)) => (
+            inner.shape.clone(),
+            inner.source_transform,
+            inner.material.clone(),
+        ),
+        (None, None) => return None,
+    };
     let mut random = None;
     let mut noise = None;
     for effector in inputs(doc, &cloner.id, "effector") {
@@ -720,6 +803,10 @@ fn clone_set_for(
         "grid" => CloneDistribution::Grid,
         "ring" => CloneDistribution::Radial,
         "spiral" => CloneDistribution::Spiral,
+        "line" => CloneDistribution::Line,
+        "path" => CloneDistribution::Path,
+        "surface" => CloneDistribution::Surface,
+        "scatter" => CloneDistribution::Scatter,
         _ => CloneDistribution::Fibonacci,
     };
     let grid = [
@@ -731,6 +818,30 @@ fn clone_set_for(
         CloneDistribution::Grid => grid.iter().product(),
         _ => number(cloner, "count", 500.0) as u32,
     };
+    let surface = match distribution {
+        CloneDistribution::Surface => input(doc, &cloner.id, "model")
+            .filter(|model| scene_kind(model) == Some(SceneKind::Model))
+            .map(|model| CloneSurface::Model(model.id.clone()))
+            .or_else(|| {
+                let node = input(doc, &cloner.id, "surface")?;
+                let (base, shape) = resolve_shape(doc, node, time)?;
+                Some(CloneSurface::Shape {
+                    shape,
+                    transform: spatial(base, Spatial::default()),
+                })
+            }),
+        _ => None,
+    };
+    let points = match distribution {
+        CloneDistribution::Path => parse_points(
+            cloner
+                .params
+                .get("points")
+                .and_then(Value::as_str)
+                .unwrap_or(DEFAULT_PATH),
+        ),
+        _ => Vec::new(),
+    };
     Some(CloneSetDesc {
         id: cloner.id.clone(),
         distribution,
@@ -741,15 +852,59 @@ fn clone_set_for(
         radius: number(cloner, "radius", 3.4),
         spacing: number(cloner, "spacing", 0.7),
         grid,
+        length: number(cloner, "length", 8.0),
+        points,
+        width: number(cloner, "width", 8.0),
+        depth: number(cloner, "depth", 8.0),
+        seed: number(cloner, "seed", 1.0) as u32,
+        surface,
+        step_rotation: number(cloner, "step_rotation", 0.0),
+        step_scale: number(cloner, "step_scale", 0.0),
+        nested,
         height: number(cloner, "height", 4.0),
         turns: number(cloner, "turns", 4.0),
         transform: spatial(cloner, Spatial::default()),
-        source_transform: spatial(base, Spatial::default()),
+        source_transform,
         shape,
-        material: material_for(doc, base, textures),
+        material,
         random,
         noise,
     })
+}
+
+/// A Cloner's set with every setting at its registry default (a sphere of
+/// 500 cubes).
+impl Default for CloneSetDesc {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            distribution: CloneDistribution::Fibonacci,
+            count: 500,
+            mode: "custom".into(),
+            animate: false,
+            auto_size: false,
+            radius: 3.4,
+            spacing: 0.7,
+            grid: [10, 10, 1],
+            length: 8.0,
+            points: parse_points(DEFAULT_PATH),
+            width: 8.0,
+            depth: 8.0,
+            seed: 1,
+            surface: None,
+            step_rotation: 0.0,
+            step_scale: 0.0,
+            nested: None,
+            height: 4.0,
+            turns: 4.0,
+            transform: Spatial::default(),
+            source_transform: Spatial::default(),
+            shape: ShapeDesc::cube(),
+            material: None,
+            random: None,
+            noise: None,
+        }
+    }
 }
 
 fn particles_for(node: &Node) -> ParticleDesc {

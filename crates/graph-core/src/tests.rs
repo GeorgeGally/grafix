@@ -1226,3 +1226,175 @@ fn format_two_grids_become_the_nearest_complete_grid() {
     assert_eq!(number(doc.node("lopsided").unwrap(), "spacing", 0.0), 0.4);
     assert!(doc.node("ball").unwrap().params.get("columns").is_none());
 }
+
+/// The demo with its cloner switched to `layout` and `params` set.
+fn demo_cloner(layout: &str, params: &[(&str, Value)]) -> (Document, CloneSetDesc) {
+    let mut doc = Document::demo();
+    set(&mut doc, "clones", "layout", json!(layout));
+    for (name, value) in params {
+        set(&mut doc, "clones", name, value.clone());
+    }
+    let set = compile(&doc).unwrap().clone_sets.remove(0);
+    (doc, set)
+}
+
+#[test]
+fn line_path_and_scatter_layouts_compile_their_settings() {
+    let (_, line) = demo_cloner("line", &[("count", json!(12)), ("length", json!(5.5))]);
+    assert_eq!(
+        (line.distribution, line.count, line.length),
+        (CloneDistribution::Line, 12, 5.5)
+    );
+    let (_, path) = demo_cloner(
+        "path",
+        &[("points", json!("0 1 0, 2 3 4;5 5 5\n bad, 1 2"))],
+    );
+    assert_eq!(path.distribution, CloneDistribution::Path);
+    // Malformed points are skipped, not fatal.
+    assert_eq!(
+        path.points,
+        vec![[0.0, 1.0, 0.0], [2.0, 3.0, 4.0], [5.0, 5.0, 5.0]]
+    );
+    let (_, unset) = demo_cloner("path", &[]);
+    assert_eq!(unset.points, parse_points(DEFAULT_PATH));
+    assert_eq!(unset.points.len(), 5);
+    let (_, scatter) = demo_cloner(
+        "scatter",
+        &[
+            ("width", json!(3)),
+            ("height", json!(2)),
+            ("depth", json!(1)),
+            ("seed", json!(7)),
+        ],
+    );
+    assert_eq!(
+        (
+            scatter.distribution,
+            scatter.width,
+            scatter.height,
+            scatter.depth,
+            scatter.seed
+        ),
+        (CloneDistribution::Scatter, 3.0, 2.0, 1.0, 7)
+    );
+}
+
+#[test]
+fn a_surface_layout_covers_the_connected_shape_or_model() {
+    let (mut doc, bare) = demo_cloner("surface", &[]);
+    assert_eq!(bare.surface, None);
+    doc.nodes.push(
+        Node::new("donut", "geometry.shape", 0.0, 500.0)
+            .with("shape", json!("torus"))
+            .with("position_y", json!(2.0)),
+    );
+    link(&mut doc, "donut", "geometry", "clones", "surface");
+    let set = compile(&doc).unwrap().clone_sets.remove(0);
+    match set.surface {
+        Some(CloneSurface::Shape { shape, transform }) => {
+            assert_eq!(shape.kind, SceneKind::Torus);
+            assert_eq!(transform.position, [0.0, 2.0, 0.0]);
+        }
+        other => panic!("{other:?}"),
+    }
+    // A model wins over a shape when both are connected.
+    link(&mut doc, "model", "object", "clones", "model");
+    let set = compile(&doc).unwrap().clone_sets.remove(0);
+    assert_eq!(set.surface, Some(CloneSurface::Model("model".into())));
+    // Other layouts ignore what is connected for the surface.
+    set_layout_and_check_no_surface(&mut doc);
+}
+
+fn set_layout_and_check_no_surface(doc: &mut Document) {
+    set(doc, "clones", "layout", json!("ring"));
+    assert_eq!(compile(doc).unwrap().clone_sets[0].surface, None);
+}
+
+#[test]
+fn a_cloner_can_copy_another_cloner_whole() {
+    let mut doc = Document::demo();
+    doc.nodes.push(
+        Node::new("outer", "clone.cloner", 400.0, 600.0)
+            .with("layout", json!("ring"))
+            .with("count", json!(6))
+            .with("step_rotation", json!(60)),
+    );
+    // The demo cloner now feeds the outer one instead of the Scene.
+    unlink(&mut doc, "scene", "clones");
+    link(&mut doc, "clones", "instances", "outer", "clones");
+    link(&mut doc, "outer", "instances", "scene", "clones");
+    let sets = compile(&doc).unwrap().clone_sets;
+    assert_eq!(sets.len(), 1);
+    let outer = &sets[0];
+    assert_eq!(
+        (outer.id.as_str(), outer.count, outer.step_rotation),
+        ("outer", 6, 60.0)
+    );
+    let inner = outer.nested.as_deref().expect("nested set");
+    assert_eq!(inner.id, "clones");
+    // With no source of its own, the outer cloner draws the inner one's shape.
+    assert_eq!(outer.shape, inner.shape);
+    assert_eq!(outer.material, inner.material);
+    let status = execution_status(&doc).unwrap();
+    let state = |id: &str| status.iter().find(|s| s.id == id).unwrap().state;
+    assert_ne!(state("outer"), "incomplete");
+    assert_ne!(state("clones"), "inactive");
+    // A source of its own wins over the inner set's shape and material, and
+    // the inner layout is still placed by each copy.
+    doc.nodes.push(
+        Node::new("ball", "geometry.shape", 400.0, 700.0)
+            .with("shape", json!("sphere"))
+            .with("radius", json!(0.7)),
+    );
+    link(&mut doc, "ball", "geometry", "outer", "source");
+    let sets = compile(&doc).unwrap().clone_sets;
+    let outer = &sets[0];
+    assert_eq!(outer.shape.kind, SceneKind::Sphere);
+    assert_eq!(outer.shape.geometry.radius, 0.7);
+    assert!(outer.material.is_none());
+    let inner = outer.nested.as_deref().expect("nested set kept");
+    assert_eq!(inner.id, "clones");
+    assert_ne!(inner.shape.kind, SceneKind::Sphere);
+    assert!(inner.material.is_some());
+    // A cloner with neither a source nor clones says what to connect.
+    doc.nodes
+        .push(Node::new("empty", "clone.cloner", 400.0, 800.0));
+    link(&mut doc, "empty", "instances", "scene", "clones");
+    let status = execution_status(&doc).unwrap();
+    let empty = status.iter().find(|s| s.id == "empty").unwrap();
+    assert_eq!(empty.state, "incomplete");
+    assert!(empty.message.contains("clones"), "{}", empty.message);
+}
+
+/// Saved projects keep looking the same: a cloner saved before these
+/// settings existed compiles with no steps, nesting or surface.
+#[test]
+fn an_existing_cloner_compiles_as_before() {
+    let set = compile(&Document::demo()).unwrap().clone_sets.remove(0);
+    assert_eq!(set.distribution, CloneDistribution::Fibonacci);
+    assert_eq!((set.step_rotation, set.step_scale), (0.0, 0.0));
+    assert!(set.nested.is_none() && set.surface.is_none());
+}
+
+#[test]
+fn the_clone_garden_example_uses_every_new_layout() {
+    let garden = examples()
+        .into_iter()
+        .find(|e| e.slug == "clone-garden")
+        .unwrap()
+        .document;
+    let sets = compile(&garden).unwrap().clone_sets;
+    let layout = |id: &str| sets.iter().find(|s| s.id == id).unwrap();
+    assert_eq!(layout("sparks").distribution, CloneDistribution::Surface);
+    assert!(matches!(
+        layout("sparks").surface,
+        Some(CloneSurface::Shape { .. })
+    ));
+    assert_eq!(layout("trail").distribution, CloneDistribution::Path);
+    assert_eq!(layout("motes").distribution, CloneDistribution::Scatter);
+    let crown = layout("crown");
+    assert_eq!(
+        crown.nested.as_deref().unwrap().distribution,
+        CloneDistribution::Line
+    );
+}
