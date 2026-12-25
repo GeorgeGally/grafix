@@ -1001,11 +1001,13 @@ fn each_capability_has_an_example_that_uses_it() {
             .any(|n| n.type_id == type_id)
     };
     assert!(uses("particle-fountain", "particles.emitter"));
-    assert!(uses("signal-garden", "signal.math") && uses("signal-garden", "signal.noise"));
-    assert!(uses("bass-bloom", "input.audio"));
+    assert!(uses("orrery", "animation.lfo") && uses("orrery", "effector.random"));
+    assert!(uses("pulse", "input.audio") && uses("pulse", "signal.math"));
     assert!(uses("light-rig", "lighting.spot") && uses("light-rig", "lighting.point"));
-    assert!(uses("fog-field", "environment.atmosphere"));
-    assert!(uses("texture-lab", "texture.pattern") && uses("texture-lab", "texture.webcam"));
+    assert!(uses("firefly-forest", "environment.atmosphere"));
+    assert!(uses("firefly-forest", "signal.noise"));
+    assert!(uses("molten", "texture.pattern") && uses("molten", "deform.noise"));
+    assert!(uses("showroom", "asset.boombox"));
     assert!(examples.iter().any(|e| {
         e.slug == "type-specimen"
             && e.document
@@ -1016,8 +1018,19 @@ fn each_capability_has_an_example_that_uses_it() {
     for effect in ["fx.grade", "fx.grain", "fx.kaleido", "fx.pixelate"] {
         assert!(uses("kaleido-grade", effect), "{effect}");
     }
-    assert!(uses("echoes", "fx.feedback"));
-    assert!(uses("liquid-metal", "deform.noise") && uses("liquid-metal", "effector.noise"));
+    assert!(uses("echoes", "fx.feedback") && uses("hyperspace", "fx.feedback"));
+    assert!(uses("vortex", "effector.noise"));
+    // Timeline keys: the camera moves in Showroom, and Unfold keys a
+    // cloner, an effector, a material and the camera.
+    let keyed = |slug: &str| {
+        let doc = &examples.iter().find(|e| e.slug == slug).unwrap().document;
+        doc.tracks
+            .iter()
+            .map(|t| t.node.as_str())
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    assert!(keyed("showroom").contains("camera"));
+    assert!(keyed("unfold").is_superset(&["block", "burst", "enamel", "camera"].into()));
 }
 
 #[test]

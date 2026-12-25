@@ -1,11 +1,11 @@
-//! Example projects, one per capability, shipped with the editor. Built
-//! here rather than as JSON files so every example is validated and
-//! projected by the test suite whenever the schema changes.
+//! Example projects shipped with the editor, each showing off a different
+//! part of the engine. Built here rather than as JSON files so every example
+//! is validated and projected by the test suite whenever the schema changes.
 
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::{Document, Edge, FORMAT_VERSION, Node};
+use crate::{AnimationKey, AnimationTrack, Document, Edge, FORMAT_VERSION, Node};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Example {
@@ -17,6 +17,7 @@ pub struct Example {
 struct Build {
     nodes: Vec<Node>,
     edges: Vec<Edge>,
+    tracks: Vec<AnimationTrack>,
 }
 
 impl Build {
@@ -25,6 +26,7 @@ impl Build {
         let mut build = Self {
             nodes: Vec::new(),
             edges: Vec::new(),
+            tracks: Vec::new(),
         };
         build
             .add("scene", "scene.compose", 690.0, 40.0, scene)
@@ -61,6 +63,20 @@ impl Build {
         self.wire(from, "value", to, parameter)
     }
 
+    /// Keyframes for one number setting, eased in and out.
+    fn keys(&mut self, node: &str, parameter: &str, keys: &[(f32, f32)]) -> &mut Self {
+        self.tracks.push(AnimationTrack {
+            node: node.into(),
+            parameter: parameter.into(),
+            interpolation: "smooth".into(),
+            keys: keys
+                .iter()
+                .map(|&(time, value)| AnimationKey { time, value })
+                .collect(),
+        });
+        self
+    }
+
     fn effect(&mut self, id: &str) -> &mut Self {
         self.wire(id, "effect", "output", "effects")
     }
@@ -85,7 +101,7 @@ impl Build {
             name: name.into(),
             nodes: std::mem::take(&mut self.nodes),
             edges: std::mem::take(&mut self.edges),
-            tracks: Vec::new(),
+            tracks: std::mem::take(&mut self.tracks),
             timeline: Some(crate::Timeline { duration }),
         }
     }
@@ -94,9 +110,9 @@ impl Build {
 fn particle_fountain() -> Document {
     let mut b = Build::new(
         &[
-            ("distance", json!(15.0)),
-            ("pitch", json!(10.0)),
-            ("target_y", json!(2.5)),
+            ("distance", json!(10.5)),
+            ("pitch", json!(8.0)),
+            ("target_y", json!(2.8)),
             ("auto_orbit", json!(6.0)),
         ],
         &[
@@ -215,278 +231,6 @@ fn particle_fountain() -> Document {
     .effect("bloom")
     .effect("vignette");
     b.finish("Particle Fountain", 12.0)
-}
-
-fn signal_garden() -> Document {
-    let mut b = Build::new(
-        &[
-            ("distance", json!(13.0)),
-            ("pitch", json!(18.0)),
-            ("target_y", json!(1.0)),
-        ],
-        &[("ambient_brightness", json!(40.0))],
-    );
-    b.add(
-        "cube",
-        "geometry.shape",
-        0.0,
-        0.0,
-        &[
-            ("shape", json!("cube")),
-            ("width", json!(0.14)),
-            ("height", json!(0.14)),
-            ("depth", json!(0.14)),
-        ],
-    )
-    .add(
-        "skin",
-        "material.pbr",
-        0.0,
-        96.0,
-        &[
-            ("base_color", json!([0.15, 0.2, 0.25])),
-            ("emissive_color", json!([0.2, 0.9, 0.8])),
-            ("metallic", json!(0.8)),
-            ("roughness", json!(0.3)),
-        ],
-    )
-    .add(
-        "helix",
-        "clone.cloner",
-        230.0,
-        0.0,
-        &[
-            ("layout", json!("spiral")),
-            ("count", json!(420.0)),
-            ("radius", json!(2.5)),
-            ("height", json!(5.0)),
-            ("turns", json!(6.0)),
-            ("mode", json!("builtin")),
-        ],
-    )
-    .add(
-        "breath",
-        "animation.lfo",
-        0.0,
-        200.0,
-        &[
-            ("frequency", json!(0.15)),
-            ("minimum", json!(1.5)),
-            ("maximum", json!(3.5)),
-        ],
-    )
-    .add(
-        "turn",
-        "animation.lfo",
-        0.0,
-        290.0,
-        &[
-            ("shape", json!("saw")),
-            ("frequency", json!(0.05)),
-            ("minimum", json!(-180.0)),
-            ("maximum", json!(180.0)),
-        ],
-    )
-    .add(
-        "wander",
-        "signal.noise",
-        0.0,
-        380.0,
-        &[("speed", json!(0.4))],
-    )
-    .add(
-        "glow",
-        "signal.math",
-        230.0,
-        380.0,
-        &[("operation", json!("multiply")), ("b", json!(6.0))],
-    )
-    .add(
-        "orbit_x",
-        "animation.lfo",
-        230.0,
-        200.0,
-        &[
-            ("frequency", json!(0.1)),
-            ("minimum", json!(-4.0)),
-            ("maximum", json!(4.0)),
-        ],
-    )
-    .add(
-        "orbit_z",
-        "animation.lfo",
-        230.0,
-        290.0,
-        &[
-            ("frequency", json!(0.1)),
-            ("phase", json!(0.25)),
-            ("minimum", json!(-4.0)),
-            ("maximum", json!(4.0)),
-        ],
-    )
-    .add(
-        "lamp",
-        "lighting.point",
-        460.0,
-        200.0,
-        &[
-            ("color", json!([1.0, 0.45, 0.2])),
-            ("intensity", json!(900000.0)),
-            ("range", json!(16.0)),
-            ("position_y", json!(2.0)),
-        ],
-    )
-    .add(
-        "sun",
-        "lighting.directional",
-        460.0,
-        300.0,
-        &[("intensity", json!(2500.0))],
-    )
-    .add(
-        "bloom",
-        "fx.bloom",
-        920.0,
-        160.0,
-        &[("amount", json!(0.25))],
-    )
-    .wire("skin", "material", "cube", "material")
-    .wire("cube", "geometry", "helix", "source")
-    .wire("helix", "instances", "scene", "clones")
-    .drive("breath", "helix", "radius")
-    .drive("turn", "helix", "rotation_y")
-    .drive("wander", "glow", "a")
-    .drive("glow", "skin", "emissive_strength")
-    .drive("orbit_x", "lamp", "position_x")
-    .drive("orbit_z", "lamp", "position_z")
-    .wire("lamp", "light", "scene", "light")
-    .wire("sun", "light", "scene", "light")
-    .effect("bloom");
-    b.finish("Signal Garden", 20.0)
-}
-
-fn bass_bloom() -> Document {
-    let mut b = Build::new(
-        &[("distance", json!(12.0)), ("auto_orbit", json!(8.0))],
-        &[("ambient_brightness", json!(60.0))],
-    );
-    b.add(
-        "bead",
-        "geometry.shape",
-        0.0,
-        0.0,
-        &[
-            ("shape", json!("sphere")),
-            ("radius", json!(0.5)),
-            ("segments", json!(12.0)),
-            ("rings", json!(8.0)),
-        ],
-    )
-    .add(
-        "skin",
-        "material.pbr",
-        0.0,
-        96.0,
-        &[
-            ("base_color", json!([0.9, 0.35, 0.5])),
-            ("emissive_color", json!([1.0, 0.3, 0.6])),
-            ("metallic", json!(0.2)),
-            ("roughness", json!(0.4)),
-        ],
-    )
-    .add(
-        "flow",
-        "effector.noise",
-        0.0,
-        200.0,
-        &[("amplitude", json!(0.3)), ("speed", json!(0.8))],
-    )
-    .add(
-        "swarm",
-        "clone.cloner",
-        230.0,
-        0.0,
-        &[
-            ("layout", json!("sphere")),
-            ("animate", json!("on")),
-            ("count", json!(3000.0)),
-            ("radius", json!(3.4)),
-            ("auto_size", json!(true)),
-        ],
-    )
-    .add(
-        "bass",
-        "input.audio",
-        0.0,
-        300.0,
-        &[
-            ("band", json!("bass")),
-            ("minimum", json!(0.1)),
-            ("maximum", json!(1.4)),
-        ],
-    )
-    .add(
-        "beat",
-        "input.audio",
-        0.0,
-        390.0,
-        &[
-            ("band", json!("beat")),
-            ("minimum", json!(0.12)),
-            ("maximum", json!(0.7)),
-        ],
-    )
-    .add(
-        "level",
-        "input.audio",
-        0.0,
-        480.0,
-        &[
-            ("band", json!("level")),
-            ("minimum", json!(1.0)),
-            ("maximum", json!(1.35)),
-        ],
-    )
-    .add(
-        "treble",
-        "input.audio",
-        230.0,
-        480.0,
-        &[
-            ("band", json!("treble")),
-            ("minimum", json!(0.5)),
-            ("maximum", json!(9.0)),
-        ],
-    )
-    .add(
-        "ease",
-        "signal.smooth",
-        230.0,
-        390.0,
-        &[("rise", json!(0.03)), ("fall", json!(0.35))],
-    )
-    .add(
-        "sun",
-        "lighting.directional",
-        460.0,
-        300.0,
-        &[("intensity", json!(4000.0))],
-    )
-    .add("bloom", "fx.bloom", 920.0, 160.0, &[("amount", json!(0.2))])
-    .wire("skin", "material", "bead", "material")
-    .wire("bead", "geometry", "swarm", "source")
-    .wire("flow", "effector", "swarm", "effector")
-    .wire("swarm", "instances", "scene", "clones")
-    .drive("bass", "flow", "amplitude")
-    .drive("beat", "bloom", "amount")
-    .drive("level", "ease", "value")
-    .drive("ease", "swarm", "scale_x")
-    .drive("ease", "swarm", "scale_y")
-    .drive("ease", "swarm", "scale_z")
-    .drive("treble", "skin", "emissive_strength")
-    .wire("sun", "light", "scene", "light")
-    .effect("bloom");
-    b.finish("Bass Bloom", 16.0)
 }
 
 fn light_rig() -> Document {
@@ -683,281 +427,6 @@ fn light_rig() -> Document {
     .drive("blue_z", "blue", "position_z")
     .effect("bloom");
     b.finish("Light Rig", 16.0)
-}
-
-fn fog_field() -> Document {
-    let mut b = Build::new(
-        &[
-            // Outside the outer ring, looking down across the field, so no
-            // slab ever fills the frame as the camera circles.
-            ("distance", json!(28.0)),
-            ("pitch", json!(22.0)),
-            ("target_y", json!(1.5)),
-            ("auto_orbit", json!(4.0)),
-        ],
-        &[
-            ("ambient_brightness", json!(80.0)),
-            ("ambient_color", json!([0.6, 0.65, 0.8])),
-        ],
-    );
-    b.add(
-        "slab",
-        "geometry.shape",
-        0.0,
-        0.0,
-        &[
-            ("shape", json!("cube")),
-            ("width", json!(0.5)),
-            ("height", json!(4.0)),
-            ("depth", json!(0.5)),
-            ("position_y", json!(2.0)),
-        ],
-    )
-    .add(
-        "stone",
-        "material.pbr",
-        0.0,
-        96.0,
-        &[
-            ("base_color", json!([0.32, 0.33, 0.36])),
-            ("roughness", json!(0.8)),
-            ("metallic", json!(0.0)),
-        ],
-    );
-    for (i, (radius, count)) in [(4.0, 10.0), (8.5, 20.0), (13.0, 30.0), (18.0, 40.0)]
-        .into_iter()
-        .enumerate()
-    {
-        let id = format!("ring_{}", i + 1);
-        b.add(
-            &id,
-            "clone.cloner",
-            230.0,
-            i as f32 * 96.0,
-            &[
-                ("layout", json!("ring")),
-                ("count", json!(count)),
-                ("radius", json!(radius)),
-                ("mode", json!("builtin")),
-                ("position_y", json!(-1.0)),
-                ("rotation_y", json!(i as f64 * 7.0)),
-            ],
-        )
-        .wire("slab", "geometry", &id, "source")
-        .wire(&id, "instances", "scene", "clones");
-    }
-    b.add(
-        "floor",
-        "geometry.shape",
-        230.0,
-        400.0,
-        &[
-            ("shape", json!("plane")),
-            ("width", json!(80.0)),
-            ("depth", json!(80.0)),
-        ],
-    )
-    .add(
-        "sun",
-        "lighting.directional",
-        460.0,
-        300.0,
-        &[
-            ("intensity", json!(9000.0)),
-            ("color", json!([1.0, 0.85, 0.65])),
-            ("rotation_x", json!(-14.0)),
-            ("rotation_y", json!(140.0)),
-        ],
-    )
-    .add(
-        "air",
-        "environment.atmosphere",
-        460.0,
-        400.0,
-        &[
-            ("fog", json!("exponential_squared")),
-            ("fog_density", json!(0.042)),
-            ("fog_color", json!([0.55, 0.58, 0.66])),
-            ("sun_glow", json!(1.4)),
-            ("sky_top", json!([0.18, 0.24, 0.38])),
-            ("sky_horizon", json!([0.62, 0.6, 0.62])),
-            ("sky_bottom", json!([0.4, 0.4, 0.44])),
-        ],
-    )
-    .wire("stone", "material", "slab", "material")
-    .wire("stone", "material", "floor", "material")
-    .wire("floor", "geometry", "scene", "geometry")
-    .wire("sun", "light", "scene", "light")
-    .wire("air", "environment", "scene", "environment");
-    b.finish("Fog Field", 30.0)
-}
-
-fn texture_lab() -> Document {
-    let mut b = Build::new(
-        &[
-            ("distance", json!(11.0)),
-            ("pitch", json!(14.0)),
-            ("target_y", json!(1.2)),
-        ],
-        &[
-            ("ambient_brightness", json!(200.0)),
-            ("show_grid", json!(true)),
-        ],
-    );
-    b.add(
-        "checker",
-        "texture.pattern",
-        0.0,
-        0.0,
-        &[
-            ("pattern", json!("checker")),
-            ("repeat", json!(6.0)),
-            ("color_a", json!([0.95, 0.92, 0.85])),
-            ("color_b", json!([0.1, 0.1, 0.12])),
-        ],
-    )
-    .add(
-        "dots",
-        "texture.pattern",
-        0.0,
-        96.0,
-        &[
-            ("pattern", json!("dots")),
-            ("repeat", json!(10.0)),
-            ("color_a", json!([1.0, 0.5, 0.15])),
-            ("color_b", json!([0.0, 0.0, 0.0])),
-        ],
-    )
-    .add(
-        "stripes",
-        "texture.pattern",
-        0.0,
-        192.0,
-        &[
-            ("pattern", json!("stripes")),
-            ("repeat", json!(12.0)),
-            ("color_a", json!([0.2, 0.6, 1.0])),
-            ("color_b", json!([0.95, 0.95, 0.95])),
-        ],
-    )
-    .add("camera_feed", "texture.webcam", 0.0, 288.0, &[])
-    .add(
-        "boxed",
-        "material.pbr",
-        230.0,
-        0.0,
-        &[
-            ("base_color", json!([1.0, 1.0, 1.0])),
-            ("roughness", json!(0.5)),
-        ],
-    )
-    .add(
-        "lamp_skin",
-        "material.pbr",
-        230.0,
-        96.0,
-        &[
-            ("base_color", json!([0.1, 0.1, 0.1])),
-            ("emissive_color", json!([1.0, 1.0, 1.0])),
-            ("emissive_strength", json!(4.0)),
-        ],
-    )
-    .add(
-        "ringed",
-        "material.pbr",
-        230.0,
-        192.0,
-        &[
-            ("base_color", json!([1.0, 1.0, 1.0])),
-            ("metallic", json!(0.6)),
-            ("roughness", json!(0.25)),
-        ],
-    )
-    .add(
-        "screen_skin",
-        "material.pbr",
-        230.0,
-        288.0,
-        &[
-            ("base_color", json!([0.9, 0.9, 0.9])),
-            ("unlit", json!(true)),
-            ("double_sided", json!(true)),
-        ],
-    )
-    .add(
-        "box",
-        "geometry.shape",
-        460.0,
-        0.0,
-        &[
-            ("shape", json!("cube")),
-            ("position_x", json!(-2.4)),
-            ("position_y", json!(0.6)),
-            ("width", json!(1.2)),
-            ("height", json!(1.2)),
-            ("depth", json!(1.2)),
-        ],
-    )
-    .add(
-        "ball",
-        "geometry.shape",
-        460.0,
-        96.0,
-        &[
-            ("shape", json!("sphere")),
-            ("position_y", json!(0.8)),
-            ("radius", json!(0.8)),
-            ("segments", json!(64.0)),
-            ("rings", json!(40.0)),
-        ],
-    )
-    .add(
-        "ring",
-        "geometry.shape",
-        460.0,
-        192.0,
-        &[
-            ("shape", json!("torus")),
-            ("position_x", json!(2.4)),
-            ("position_y", json!(0.8)),
-            ("rotation_x", json!(70.0)),
-        ],
-    )
-    .add(
-        "screen",
-        "geometry.shape",
-        460.0,
-        288.0,
-        &[
-            ("shape", json!("plane")),
-            ("width", json!(6.4)),
-            ("depth", json!(3.6)),
-            ("position_y", json!(3.4)),
-            ("position_z", json!(-2.5)),
-            ("rotation_x", json!(90.0)),
-        ],
-    )
-    .add(
-        "sun",
-        "lighting.directional",
-        460.0,
-        400.0,
-        &[("intensity", json!(6000.0))],
-    )
-    .wire("checker", "texture", "boxed", "base_texture")
-    .wire("dots", "texture", "lamp_skin", "emissive_texture")
-    .wire("stripes", "texture", "ringed", "base_texture")
-    .wire("camera_feed", "texture", "screen_skin", "base_texture")
-    .wire("boxed", "material", "box", "material")
-    .wire("lamp_skin", "material", "ball", "material")
-    .wire("ringed", "material", "ring", "material")
-    .wire("screen_skin", "material", "screen", "material")
-    .wire("box", "geometry", "scene", "geometry")
-    .wire("ball", "geometry", "scene", "geometry")
-    .wire("ring", "geometry", "scene", "geometry")
-    .wire("screen", "geometry", "scene", "geometry")
-    .wire("sun", "light", "scene", "light");
-    b.finish("Texture Lab", 12.0)
 }
 
 fn type_specimen() -> Document {
@@ -1179,7 +648,7 @@ fn kaleido_grade() -> Document {
         "fx.grain",
         1150.0,
         160.0,
-        &[("amount", json!(0.035))],
+        &[("amount", json!(0.012))],
     )
     .add(
         "vignette",
@@ -1304,121 +773,527 @@ fn echoes() -> Document {
     b.finish("Echoes", 30.0)
 }
 
-fn liquid_metal() -> Document {
+/// A star, three rings of planets and a belt of rock, each ring
+/// turned by its own LFO. Every period divides the 40 s loop, so it is
+/// seamless; the camera's auto-orbit makes one full turn per loop.
+fn orrery() -> Document {
     let mut b = Build::new(
         &[
-            ("distance", json!(10.0)),
-            ("pitch", json!(12.0)),
-            ("auto_orbit", json!(10.0)),
+            ("distance", json!(14.5)),
+            ("pitch", json!(26.0)),
+            ("target_y", json!(0.6)),
+            ("fov", json!(40.0)),
+            ("auto_orbit", json!(9.0)),
         ],
         &[
-            ("ambient_brightness", json!(250.0)),
-            ("ambient_color", json!([0.7, 0.75, 0.9])),
+            ("ambient_brightness", json!(12.0)),
+            ("ambient_color", json!([0.5, 0.6, 1.0])),
+            ("background", json!([0.004, 0.005, 0.012])),
         ],
     );
     b.add(
-        "blob",
+        "star",
         "geometry.shape",
-        0.0,
+        230.0,
         0.0,
         &[
             ("shape", json!("sphere")),
-            ("radius", json!(1.5)),
-            ("segments", json!(128.0)),
-            ("rings", json!(96.0)),
+            ("radius", json!(1.1)),
+            ("segments", json!(64.0)),
+            ("rings", json!(48.0)),
             ("position_y", json!(1.0)),
         ],
     )
     .add(
-        "melt",
-        "deform.noise",
+        "corona",
+        "material.pbr",
+        0.0,
+        0.0,
+        &[
+            ("base_color", json!([1.0, 0.55, 0.2])),
+            ("emissive_color", json!([1.0, 0.5, 0.16])),
+            ("emissive_strength", json!(14.0)),
+            ("unlit", json!(true)),
+        ],
+    )
+    .add(
+        "starlight",
+        "lighting.point",
+        460.0,
+        0.0,
+        &[
+            ("color", json!([1.0, 0.72, 0.45])),
+            ("intensity", json!(6000000.0)),
+            ("range", json!(40.0)),
+            ("radius", json!(1.0)),
+            ("position_x", json!(0.0)),
+            ("position_y", json!(1.0)),
+            ("position_z", json!(0.0)),
+        ],
+    );
+    // (id, shape, size, colour, roughness, count, radius, seconds per orbit)
+    let bodies: [(&str, &str, f64, [f64; 3], f64, f64, f64, f64); 4] = [
+        (
+            "inner",
+            "sphere",
+            0.2,
+            [0.75, 0.32, 0.18],
+            0.8,
+            3.0,
+            2.6,
+            10.0,
+        ),
+        (
+            "ocean",
+            "sphere",
+            0.36,
+            [0.12, 0.42, 0.75],
+            0.35,
+            2.0,
+            4.0,
+            20.0,
+        ),
+        (
+            "belt",
+            "cube",
+            0.07,
+            [0.55, 0.5, 0.46],
+            0.9,
+            700.0,
+            6.0,
+            40.0,
+        ),
+        (
+            "giant",
+            "sphere",
+            0.75,
+            [0.85, 0.7, 0.48],
+            0.6,
+            1.0,
+            8.6,
+            -40.0,
+        ),
+    ];
+    for (i, (id, shape, size, color, roughness, count, radius, period)) in
+        bodies.into_iter().enumerate()
+    {
+        let y = 110.0 + i as f32 * 110.0;
+        let body = format!("{id}_body");
+        let surface = format!("{id}_surface");
+        let orbit = format!("{id}_orbit");
+        let mut shape_params = vec![("shape", json!(shape))];
+        if shape == "cube" {
+            shape_params.extend([
+                ("width", json!(size)),
+                ("height", json!(size)),
+                ("depth", json!(size)),
+            ]);
+        } else {
+            shape_params.extend([
+                ("radius", json!(size)),
+                ("segments", json!(48.0)),
+                ("rings", json!(32.0)),
+            ]);
+        }
+        let (low, high) = if period > 0.0 {
+            (-180.0, 180.0)
+        } else {
+            (180.0, -180.0)
+        };
+        b.add(
+            &surface,
+            "material.pbr",
+            0.0,
+            y,
+            &[
+                ("base_color", json!(color)),
+                ("roughness", json!(roughness)),
+                ("metallic", json!(0.0)),
+            ],
+        )
+        .add(&body, "geometry.shape", 230.0, y, &shape_params)
+        .add(
+            &orbit,
+            "animation.lfo",
+            230.0,
+            y + 55.0,
+            &[
+                ("shape", json!("saw")),
+                ("frequency", json!(1.0 / period.abs())),
+                ("minimum", json!(low)),
+                ("maximum", json!(high)),
+            ],
+        )
+        .add(
+            id,
+            "clone.cloner",
+            460.0,
+            y,
+            &[
+                ("layout", json!("ring")),
+                ("count", json!(count)),
+                ("radius", json!(radius)),
+                ("mode", json!("builtin")),
+            ],
+        )
+        .wire(&surface, "material", &body, "material")
+        .wire(&body, "geometry", id, "source")
+        .drive(&orbit, id, "rotation_y")
+        .wire(id, "instances", "scene", "clones");
+    }
+    b.add(
+        "rubble",
+        "effector.random",
+        230.0,
+        550.0,
+        &[("jitter", json!(0.45)), ("scale_variation", json!(0.7))],
+    )
+    .add(
+        "speck",
+        "geometry.shape",
+        0.0,
+        550.0,
+        &[
+            ("shape", json!("cube")),
+            ("width", json!(0.08)),
+            ("height", json!(0.08)),
+            ("depth", json!(0.08)),
+        ],
+    )
+    .add(
+        "scatter",
+        "effector.random",
+        230.0,
+        650.0,
+        &[("jitter", json!(9.0)), ("scale_variation", json!(0.6))],
+    )
+    .add(
+        "starfield",
+        "clone.cloner",
+        460.0,
+        550.0,
+        &[
+            ("layout", json!("sphere")),
+            ("count", json!(1800.0)),
+            ("radius", json!(30.0)),
+            ("scale_x", json!(1.5)),
+            ("scale_y", json!(1.5)),
+            ("scale_z", json!(1.5)),
+        ],
+    )
+    .add(
+        "starshine",
+        "material.pbr",
+        0.0,
+        650.0,
+        &[
+            ("base_color", json!([0.0, 0.0, 0.0])),
+            ("emissive_color", json!([0.75, 0.82, 1.0])),
+            ("emissive_strength", json!(3.0)),
+        ],
+    )
+    .add("bloom", "fx.bloom", 920.0, 160.0, &[("amount", json!(0.3))])
+    .add(
+        "vignette",
+        "fx.vignette",
+        920.0,
+        250.0,
+        &[("amount", json!(0.5))],
+    )
+    .wire("corona", "material", "star", "material")
+    .wire("star", "geometry", "scene", "geometry")
+    .wire("starlight", "light", "scene", "light")
+    .wire("rubble", "effector", "belt", "effector")
+    .wire("starshine", "material", "speck", "material")
+    .wire("speck", "geometry", "starfield", "source")
+    .wire("scatter", "effector", "starfield", "effector")
+    .wire("starfield", "instances", "scene", "clones")
+    .effect("bloom")
+    .effect("vignette");
+    b.finish("Orrery", 40.0)
+}
+
+/// Streaks rushing past a camera that looks straight down a ring of
+/// particles, smeared outwards by zooming feedback.
+fn hyperspace() -> Document {
+    let mut b = Build::new(
+        &[
+            ("distance", json!(4.0)),
+            ("pitch", json!(85.0)),
+            ("yaw", json!(0.0)),
+            ("target_y", json!(0.0)),
+            ("fov", json!(70.0)),
+            ("auto_orbit", json!(20.0)),
+        ],
+        &[
+            ("ambient_brightness", json!(0.0)),
+            ("background", json!([0.0, 0.0, 0.01])),
+        ],
+    );
+    b.add(
+        "streaks",
+        "particles.emitter",
         230.0,
         0.0,
         &[
-            ("amplitude", json!(0.35)),
-            ("scale", json!(1.4)),
-            ("speed", json!(0.6)),
-        ],
-    )
-    .add(
-        "mercury",
-        "material.pbr",
-        0.0,
-        110.0,
-        &[
-            ("base_color", json!([0.85, 0.87, 0.9])),
-            ("metallic", json!(1.0)),
-            ("roughness", json!(0.12)),
-            ("clearcoat", json!(0.6)),
-        ],
-    )
-    .add(
-        "grain",
-        "geometry.shape",
-        0.0,
-        220.0,
-        &[
-            ("shape", json!("cube")),
-            ("width", json!(0.07)),
-            ("height", json!(0.07)),
-            ("depth", json!(0.07)),
-        ],
-    )
-    .add(
-        "drift",
-        "effector.noise",
-        0.0,
-        320.0,
-        &[
-            ("amplitude", json!(0.9)),
-            ("scale", json!(0.5)),
-            ("speed", json!(0.35)),
-            ("scale_amount", json!(0.8)),
+            ("rate", json!(5000.0)),
+            ("lifetime", json!(2.2)),
+            ("shape", json!("ring")),
+            ("emitter_size", json!(3.5)),
+            ("speed", json!(20.0)),
+            ("spread", json!(4.0)),
+            ("gravity", json!(0.0)),
+            ("drag", json!(0.0)),
+            ("turbulence", json!(0.4)),
+            ("size", json!(0.012)),
+            ("size_end", json!(0.03)),
+            ("color", json!([0.55, 0.75, 1.0])),
+            ("color_end", json!([1.0, 0.45, 0.95])),
+            ("brightness", json!(7.0)),
+            ("position_y", json!(-36.0)),
         ],
     )
     .add(
         "dust",
+        "particles.emitter",
+        230.0,
+        110.0,
+        &[
+            ("rate", json!(1500.0)),
+            ("lifetime", json!(2.2)),
+            ("shape", json!("ring")),
+            ("emitter_size", json!(6.0)),
+            ("speed", json!(18.0)),
+            ("spread", json!(2.0)),
+            ("gravity", json!(0.0)),
+            ("drag", json!(0.0)),
+            ("turbulence", json!(0.0)),
+            ("size", json!(0.008)),
+            ("size_end", json!(0.02)),
+            ("color", json!([1.0, 1.0, 1.0])),
+            ("color_end", json!([0.5, 0.8, 1.0])),
+            ("brightness", json!(5.0)),
+            ("position_y", json!(-36.0)),
+            ("seed", json!(9.0)),
+        ],
+    )
+    .add(
+        "surge",
+        "animation.lfo",
+        0.0,
+        200.0,
+        &[
+            ("frequency", json!(1.0 / 6.0)),
+            ("minimum", json!(1.02)),
+            ("maximum", json!(1.06)),
+        ],
+    )
+    .add(
+        "trails",
+        "fx.feedback",
+        920.0,
+        160.0,
+        &[
+            ("amount", json!(0.75)),
+            ("zoom", json!(1.04)),
+            ("rotation", json!(0.5)),
+            ("hue_drift", json!(1.5)),
+        ],
+    )
+    .add(
+        "bloom",
+        "fx.bloom",
+        920.0,
+        250.0,
+        &[("amount", json!(0.25))],
+    )
+    .add(
+        "aberration",
+        "fx.aberration",
+        920.0,
+        340.0,
+        &[("amount", json!(0.006))],
+    )
+    .add(
+        "vignette",
+        "fx.vignette",
+        920.0,
+        430.0,
+        &[("amount", json!(0.6))],
+    )
+    .wire("streaks", "particles", "scene", "particles")
+    .wire("dust", "particles", "scene", "particles")
+    .drive("surge", "trails", "zoom")
+    .effect("trails")
+    .effect("bloom")
+    .effect("aberration")
+    .effect("vignette");
+    b.finish("Hyperspace", 18.0)
+}
+
+/// A night wood: a scattered grid of trunks in blue fog, fireflies drifting
+/// between them and one warm lantern.
+fn firefly_forest() -> Document {
+    let mut b = Build::new(
+        &[
+            ("distance", json!(15.0)),
+            ("pitch", json!(7.0)),
+            ("target_y", json!(1.8)),
+            ("fov", json!(50.0)),
+            ("auto_orbit", json!(6.0)),
+        ],
+        &[
+            ("ambient_brightness", json!(40.0)),
+            ("ambient_color", json!([0.35, 0.5, 0.8])),
+        ],
+    );
+    b.add(
+        "trunk",
+        "geometry.shape",
+        230.0,
+        0.0,
+        &[
+            ("shape", json!("cylinder")),
+            ("radius", json!(0.14)),
+            ("height", json!(7.0)),
+            ("position_y", json!(3.5)),
+        ],
+    )
+    .add(
+        "bark",
+        "material.pbr",
+        0.0,
+        0.0,
+        &[
+            ("base_color", json!([0.12, 0.1, 0.09])),
+            ("roughness", json!(0.9)),
+            ("metallic", json!(0.0)),
+        ],
+    )
+    .add(
+        "wild",
+        "effector.random",
+        0.0,
+        110.0,
+        &[
+            ("seed", json!(4.0)),
+            ("jitter", json!(0.9)),
+            ("scale_variation", json!(0.4)),
+        ],
+    )
+    .add(
+        "trees",
         "clone.cloner",
+        460.0,
+        0.0,
+        &[
+            ("layout", json!("grid")),
+            ("columns", json!(9.0)),
+            ("rows", json!(1.0)),
+            ("layers", json!(9.0)),
+            ("spacing", json!(2.4)),
+            ("mode", json!("builtin")),
+            ("position_y", json!(-2.4)),
+        ],
+    )
+    .add(
+        "ground",
+        "geometry.shape",
         230.0,
         220.0,
         &[
-            ("layout", json!("sphere")),
-            ("count", json!(1500.0)),
-            ("radius", json!(4.4)),
-            ("animate", json!("off")),
+            ("shape", json!("plane")),
+            ("width", json!(80.0)),
+            ("depth", json!(80.0)),
+        ],
+    )
+    .add(
+        "moss",
+        "material.pbr",
+        0.0,
+        220.0,
+        &[
+            ("base_color", json!([0.05, 0.07, 0.05])),
+            ("roughness", json!(0.95)),
+            ("metallic", json!(0.0)),
+        ],
+    )
+    .add(
+        "fireflies",
+        "particles.emitter",
+        230.0,
+        330.0,
+        &[
+            ("rate", json!(90.0)),
+            ("lifetime", json!(6.0)),
+            ("shape", json!("box")),
+            ("emitter_size", json!(16.0)),
+            ("speed", json!(0.15)),
+            ("spread", json!(180.0)),
+            ("gravity", json!(0.05)),
+            ("drag", json!(0.5)),
+            ("turbulence", json!(1.6)),
+            ("turbulence_scale", json!(0.4)),
+            ("size", json!(0.07)),
+            ("size_end", json!(0.03)),
+            ("color", json!([1.0, 0.85, 0.35])),
+            ("color_end", json!([0.55, 1.0, 0.3])),
+            ("brightness", json!(12.0)),
+            ("position_y", json!(1.6)),
+            ("scale_y", json!(0.18)),
+        ],
+    )
+    .add(
+        "moon",
+        "lighting.directional",
+        460.0,
+        220.0,
+        &[
+            ("intensity", json!(4000.0)),
+            ("color", json!([0.55, 0.7, 1.0])),
+            ("rotation_x", json!(-35.0)),
+            ("rotation_y", json!(-120.0)),
+        ],
+    )
+    .add(
+        "lantern",
+        "lighting.point",
+        460.0,
+        330.0,
+        &[
+            ("color", json!([1.0, 0.6, 0.25])),
+            ("intensity", json!(500000.0)),
+            ("range", json!(12.0)),
+            ("position_x", json!(0.0)),
+            ("position_y", json!(1.2)),
+            ("position_z", json!(0.0)),
+            ("shadows", json!(true)),
+        ],
+    )
+    .add(
+        "flicker",
+        "signal.noise",
+        230.0,
+        440.0,
+        &[
+            ("speed", json!(3.0)),
+            ("minimum", json!(8.0)),
+            ("maximum", json!(13.0)),
         ],
     )
     .add(
         "air",
         "environment.atmosphere",
         460.0,
-        420.0,
+        440.0,
         &[
-            ("fog", json!("off")),
-            ("sky_top", json!([0.05, 0.07, 0.12])),
-            ("sky_horizon", json!([0.35, 0.3, 0.32])),
-            ("sky_bottom", json!([0.06, 0.05, 0.05])),
-        ],
-    )
-    .add(
-        "sun",
-        "lighting.directional",
-        460.0,
-        220.0,
-        &[("intensity", json!(12000.0))],
-    )
-    .add(
-        "rim",
-        "lighting.point",
-        460.0,
-        320.0,
-        &[
-            ("position_x", json!(-3.0)),
-            ("position_y", json!(3.0)),
-            ("position_z", json!(-3.0)),
-            ("color", json!([0.3, 0.6, 1.0])),
-            ("intensity", json!(1500000.0)),
-            ("range", json!(18.0)),
+            ("fog", json!("exponential_squared")),
+            ("fog_density", json!(0.07)),
+            ("fog_color", json!([0.05, 0.08, 0.12])),
+            ("sun_glow", json!(0.6)),
+            ("sky_top", json!([0.01, 0.015, 0.04])),
+            ("sky_horizon", json!([0.06, 0.09, 0.14])),
+            ("sky_bottom", json!([0.02, 0.03, 0.04])),
         ],
     )
     .add(
@@ -1426,19 +1301,891 @@ fn liquid_metal() -> Document {
         "fx.bloom",
         920.0,
         160.0,
-        &[("amount", json!(0.12))],
+        &[("amount", json!(0.35))],
     )
-    .wire("mercury", "material", "blob", "material")
-    .wire("blob", "geometry", "melt", "source")
-    .wire("melt", "geometry", "scene", "geometry")
-    .wire("grain", "geometry", "dust", "source")
-    .wire("drift", "effector", "dust", "effector")
-    .wire("dust", "instances", "scene", "clones")
+    .add(
+        "grade",
+        "fx.grade",
+        920.0,
+        250.0,
+        &[
+            ("contrast", json!(1.1)),
+            ("saturation", json!(1.1)),
+            ("tint", json!([0.92, 1.0, 1.0])),
+        ],
+    )
+    .add(
+        "vignette",
+        "fx.vignette",
+        920.0,
+        340.0,
+        &[("amount", json!(0.5))],
+    )
+    .wire("bark", "material", "trunk", "material")
+    .wire("trunk", "geometry", "trees", "source")
+    .wire("wild", "effector", "trees", "effector")
+    .wire("trees", "instances", "scene", "clones")
+    .wire("moss", "material", "ground", "material")
+    .wire("ground", "geometry", "scene", "geometry")
+    .wire("fireflies", "particles", "scene", "particles")
+    .wire("moon", "light", "scene", "light")
+    .wire("lantern", "light", "scene", "light")
+    .drive("flicker", "lantern", "range")
     .wire("air", "environment", "scene", "environment")
+    .effect("bloom")
+    .effect("grade")
+    .effect("vignette");
+    b.finish("Firefly Forest", 60.0)
+}
+
+/// The bundled model on a plinth under a spot light, filmed by a keyframed
+/// camera that swings round and back on a 16 s loop.
+fn showroom() -> Document {
+    let mut b = Build::new(
+        &[
+            ("distance", json!(6.0)),
+            ("pitch", json!(5.0)),
+            ("yaw", json!(-40.0)),
+            ("target_y", json!(1.4)),
+            ("fov", json!(38.0)),
+        ],
+        &[
+            ("ambient_brightness", json!(20.0)),
+            ("background", json!([0.01, 0.01, 0.012])),
+        ],
+    );
+    b.add(
+        "boombox",
+        "asset.boombox",
+        230.0,
+        0.0,
+        &[("spin_speed", json!(0.0)), ("position_y", json!(1.6))],
+    )
+    .add(
+        "plinth",
+        "geometry.shape",
+        230.0,
+        110.0,
+        &[
+            ("shape", json!("cylinder")),
+            ("radius", json!(1.5)),
+            ("height", json!(0.6)),
+            ("position_y", json!(0.3)),
+        ],
+    )
+    .add(
+        "plaster",
+        "material.pbr",
+        0.0,
+        110.0,
+        &[
+            ("base_color", json!([0.75, 0.74, 0.72])),
+            ("roughness", json!(0.55)),
+            ("metallic", json!(0.0)),
+        ],
+    )
+    .add(
+        "floor",
+        "geometry.shape",
+        230.0,
+        220.0,
+        &[
+            ("shape", json!("plane")),
+            ("width", json!(60.0)),
+            ("depth", json!(60.0)),
+        ],
+    )
+    .add(
+        "lacquer",
+        "material.pbr",
+        0.0,
+        220.0,
+        &[
+            ("base_color", json!([0.02, 0.02, 0.025])),
+            ("roughness", json!(0.12)),
+            ("metallic", json!(0.0)),
+            ("clearcoat", json!(1.0)),
+        ],
+    )
+    .add(
+        "key",
+        "lighting.spot",
+        460.0,
+        0.0,
+        &[
+            ("intensity", json!(5000000.0)),
+            ("color", json!([1.0, 0.9, 0.78])),
+            ("inner_angle", json!(14.0)),
+            ("outer_angle", json!(24.0)),
+            ("range", json!(30.0)),
+            ("position_y", json!(9.0)),
+        ],
+    )
+    .add(
+        "rim_left",
+        "lighting.point",
+        460.0,
+        110.0,
+        &[
+            ("color", json!([1.0, 0.2, 0.55])),
+            ("intensity", json!(900000.0)),
+            ("range", json!(14.0)),
+            ("position_x", json!(-4.0)),
+            ("position_y", json!(2.6)),
+            ("position_z", json!(-3.5)),
+        ],
+    )
+    .add(
+        "rim_right",
+        "lighting.point",
+        460.0,
+        220.0,
+        &[
+            ("color", json!([0.2, 0.6, 1.0])),
+            ("intensity", json!(900000.0)),
+            ("range", json!(14.0)),
+            ("position_x", json!(4.0)),
+            ("position_y", json!(2.0)),
+            ("position_z", json!(-3.0)),
+        ],
+    )
+    .add(
+        "air",
+        "environment.atmosphere",
+        460.0,
+        330.0,
+        &[
+            ("fog_density", json!(0.05)),
+            ("fog_color", json!([0.015, 0.015, 0.02])),
+            ("sky", json!(false)),
+        ],
+    )
+    .add(
+        "bloom",
+        "fx.bloom",
+        920.0,
+        160.0,
+        &[("amount", json!(0.15))],
+    )
+    .add(
+        "vignette",
+        "fx.vignette",
+        920.0,
+        250.0,
+        &[("amount", json!(0.5))],
+    )
+    .wire("boombox", "object", "scene", "model")
+    .wire("plaster", "material", "plinth", "material")
+    .wire("plinth", "geometry", "scene", "geometry")
+    .wire("lacquer", "material", "floor", "material")
+    .wire("floor", "geometry", "scene", "geometry")
+    .wire("key", "light", "scene", "light")
+    .wire("rim_left", "light", "scene", "light")
+    .wire("rim_right", "light", "scene", "light")
+    .wire("air", "environment", "scene", "environment")
+    .effect("bloom")
+    .effect("vignette")
+    .keys("camera", "yaw", &[(0.0, -40.0), (8.0, 55.0), (16.0, -40.0)])
+    .keys("camera", "pitch", &[(0.0, 5.0), (8.0, 18.0), (16.0, 5.0)])
+    .keys(
+        "camera",
+        "distance",
+        &[(0.0, 7.2), (4.0, 5.8), (8.0, 8.0), (12.0, 5.8), (16.0, 7.2)],
+    );
+    b.finish("Showroom", 16.0)
+}
+
+/// A solid block of 512 cubes opens into a lattice, turns, bursts
+/// and folds back, all on the timeline: select the Cloner, the Random
+/// Effector or the camera to see their keys.
+fn unfold() -> Document {
+    let mut b = Build::new(
+        &[
+            ("distance", json!(9.0)),
+            ("pitch", json!(22.0)),
+            ("yaw", json!(30.0)),
+            ("target_y", json!(1.3)),
+            ("fov", json!(42.0)),
+        ],
+        &[
+            ("ambient_brightness", json!(80.0)),
+            ("background", json!([0.012, 0.013, 0.018])),
+        ],
+    );
+    b.add(
+        "cell",
+        "geometry.shape",
+        0.0,
+        0.0,
+        &[
+            ("shape", json!("cube")),
+            ("width", json!(0.27)),
+            ("height", json!(0.27)),
+            ("depth", json!(0.27)),
+        ],
+    )
+    .add(
+        "enamel",
+        "material.pbr",
+        0.0,
+        110.0,
+        &[
+            ("base_color", json!([0.92, 0.93, 0.95])),
+            ("metallic", json!(0.1)),
+            ("roughness", json!(0.35)),
+            ("emissive_color", json!([1.0, 0.45, 0.15])),
+            ("emissive_strength", json!(0.4)),
+        ],
+    )
+    .add(
+        "burst",
+        "effector.random",
+        0.0,
+        220.0,
+        &[("seed", json!(11.0)), ("jitter", json!(0.0))],
+    )
+    .add(
+        "block",
+        "clone.cloner",
+        230.0,
+        0.0,
+        &[
+            ("layout", json!("grid")),
+            ("columns", json!(8.0)),
+            ("rows", json!(8.0)),
+            ("layers", json!(8.0)),
+            ("spacing", json!(0.3)),
+            ("mode", json!("builtin")),
+        ],
+    )
+    .add(
+        "sun",
+        "lighting.directional",
+        460.0,
+        220.0,
+        &[
+            ("intensity", json!(7000.0)),
+            ("color", json!([1.0, 0.92, 0.82])),
+        ],
+    )
+    .add("bloom", "fx.bloom", 920.0, 160.0, &[("amount", json!(0.2))])
+    .add(
+        "vignette",
+        "fx.vignette",
+        920.0,
+        250.0,
+        &[("amount", json!(0.45))],
+    )
+    .wire("enamel", "material", "cell", "material")
+    .wire("cell", "geometry", "block", "source")
+    .wire("burst", "effector", "block", "effector")
+    .wire("block", "instances", "scene", "clones")
     .wire("sun", "light", "scene", "light")
-    .wire("rim", "light", "scene", "light")
-    .effect("bloom");
-    b.finish("Liquid Metal", 20.0)
+    .effect("bloom")
+    .effect("vignette")
+    .keys(
+        "block",
+        "spacing",
+        &[
+            (0.0, 0.3),
+            (1.5, 0.3),
+            (4.0, 0.78),
+            (9.5, 0.78),
+            (12.0, 0.3),
+        ],
+    )
+    .keys("block", "rotation_y", &[(4.0, 0.0), (6.5, 90.0)])
+    .keys("burst", "jitter", &[(6.5, 0.0), (7.8, 2.2), (9.0, 0.0)])
+    .keys(
+        "enamel",
+        "emissive_strength",
+        &[(6.5, 0.4), (7.8, 6.0), (9.0, 0.4)],
+    )
+    .keys(
+        "camera",
+        "distance",
+        &[(0.0, 8.0), (4.0, 12.5), (9.5, 12.5), (12.0, 8.0)],
+    )
+    .keys(
+        "camera",
+        "target_y",
+        &[(0.0, 1.3), (4.0, 3.2), (9.5, 3.2), (12.0, 1.3)],
+    )
+    .keys("camera", "yaw", &[(0.0, 30.0), (6.0, 60.0), (12.0, 30.0)]);
+    b.finish("Unfold", 12.0)
+}
+
+/// Two counter-turning helices of light seen from inside, so they read as
+/// an endless tunnel falling away into fog.
+fn vortex() -> Document {
+    let mut b = Build::new(
+        &[
+            ("distance", json!(14.0)),
+            ("pitch", json!(85.0)),
+            ("target_y", json!(-12.0)),
+            ("fov", json!(75.0)),
+            ("auto_orbit", json!(30.0)),
+        ],
+        &[
+            ("ambient_brightness", json!(0.0)),
+            ("background", json!([0.0, 0.0, 0.0])),
+        ],
+    );
+    for (i, (id, radius, emissive, spin)) in [
+        ("outer", 2.6, [1.0, 0.18, 0.6], (-180.0, 180.0)),
+        ("inner", 1.9, [0.15, 0.65, 1.0], (180.0, -180.0)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = i as f32 * 220.0;
+        let streak = format!("{id}_streak");
+        let glow = format!("{id}_glow");
+        let turn = format!("{id}_turn");
+        b.add(
+            &streak,
+            "geometry.shape",
+            0.0,
+            y,
+            &[
+                ("shape", json!("cube")),
+                ("width", json!(0.05)),
+                ("height", json!(0.5)),
+                ("depth", json!(0.05)),
+            ],
+        )
+        .add(
+            &glow,
+            "material.pbr",
+            0.0,
+            y + 110.0,
+            &[
+                ("base_color", json!([0.0, 0.0, 0.0])),
+                ("emissive_color", json!(emissive)),
+                ("emissive_strength", json!(3.5)),
+            ],
+        )
+        .add(
+            &turn,
+            "animation.lfo",
+            230.0,
+            y + 110.0,
+            &[
+                ("shape", json!("saw")),
+                ("frequency", json!(0.25)),
+                ("minimum", json!(spin.0)),
+                ("maximum", json!(spin.1)),
+            ],
+        )
+        .add(
+            id,
+            "clone.cloner",
+            230.0,
+            y,
+            &[
+                ("layout", json!("spiral")),
+                ("count", json!(3000.0)),
+                ("radius", json!(radius)),
+                ("height", json!(60.0)),
+                ("turns", json!(48.0)),
+            ],
+        )
+        .wire(&glow, "material", &streak, "material")
+        .wire(&streak, "geometry", id, "source")
+        .wire("ripple", "effector", id, "effector")
+        .drive(&turn, id, "rotation_y")
+        .wire(id, "instances", "scene", "clones");
+    }
+    b.add(
+        "ripple",
+        "effector.noise",
+        0.0,
+        440.0,
+        &[
+            ("amplitude", json!(0.25)),
+            ("scale", json!(0.35)),
+            ("speed", json!(0.8)),
+            ("scale_amount", json!(0.6)),
+        ],
+    )
+    .add(
+        "air",
+        "environment.atmosphere",
+        460.0,
+        300.0,
+        &[
+            ("fog_density", json!(0.05)),
+            ("fog_color", json!([0.01, 0.0, 0.03])),
+            ("sky", json!(false)),
+        ],
+    )
+    .add(
+        "trails",
+        "fx.feedback",
+        920.0,
+        160.0,
+        &[
+            ("amount", json!(0.6)),
+            ("zoom", json!(0.985)),
+            ("rotation", json!(-1.5)),
+        ],
+    )
+    .add(
+        "bloom",
+        "fx.bloom",
+        920.0,
+        250.0,
+        &[("amount", json!(0.35))],
+    )
+    .add(
+        "aberration",
+        "fx.aberration",
+        920.0,
+        340.0,
+        &[("amount", json!(0.01))],
+    )
+    .add(
+        "vignette",
+        "fx.vignette",
+        920.0,
+        430.0,
+        &[("amount", json!(0.55))],
+    )
+    .wire("air", "environment", "scene", "environment")
+    .effect("trails")
+    .effect("bloom")
+    .effect("aberration")
+    .effect("vignette");
+    b.finish("Vortex", 12.0)
+}
+
+/// Two rings of bars and a core that dance to sound: bass lifts the outer
+/// ring, treble the inner one, the level swells the core and each beat
+/// flares the bloom. A slow idle wave keeps it moving with no sound: pick
+/// a source (Test beat, a file or the microphone) in the transport.
+fn pulse() -> Document {
+    let mut b = Build::new(
+        &[
+            ("distance", json!(13.5)),
+            ("pitch", json!(34.0)),
+            ("target_y", json!(0.8)),
+            ("fov", json!(42.0)),
+            ("auto_orbit", json!(10.0)),
+        ],
+        &[
+            ("ambient_brightness", json!(20.0)),
+            ("background", json!([0.006, 0.005, 0.012])),
+        ],
+    );
+    for (i, (id, count, radius, emissive, spin, band, period)) in [
+        (
+            "outer",
+            96.0,
+            4.2,
+            [1.0, 0.2, 0.55],
+            (-180.0, 180.0),
+            "bass",
+            18.0,
+        ),
+        (
+            "inner",
+            64.0,
+            2.8,
+            [0.2, 0.7, 1.0],
+            (180.0, -180.0),
+            "treble",
+            12.0,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = i as f32 * 330.0;
+        let bar = format!("{id}_bar");
+        let glow = format!("{id}_glow");
+        let turn = format!("{id}_turn");
+        let lift = format!("{id}_lift");
+        b.add(
+            &bar,
+            "geometry.shape",
+            230.0,
+            y,
+            &[
+                ("shape", json!("cube")),
+                ("width", json!(0.09)),
+                ("height", json!(2.0)),
+                ("depth", json!(0.09)),
+            ],
+        )
+        .add(
+            &glow,
+            "material.pbr",
+            0.0,
+            y,
+            &[
+                ("base_color", json!([0.05, 0.05, 0.06])),
+                ("emissive_color", json!(emissive)),
+                ("emissive_strength", json!(3.0)),
+                ("roughness", json!(0.3)),
+            ],
+        )
+        .add(
+            band,
+            "input.audio",
+            0.0,
+            y + 110.0,
+            &[
+                ("band", json!(band)),
+                ("minimum", json!(0.0)),
+                ("maximum", json!(1.8)),
+            ],
+        )
+        .add(
+            &lift,
+            "signal.math",
+            230.0,
+            y + 110.0,
+            &[("operation", json!("add"))],
+        )
+        .add(
+            &turn,
+            "animation.lfo",
+            230.0,
+            y + 220.0,
+            &[
+                ("shape", json!("saw")),
+                ("frequency", json!(1.0 / period)),
+                ("minimum", json!(spin.0)),
+                ("maximum", json!(spin.1)),
+            ],
+        )
+        .add(
+            id,
+            "clone.cloner",
+            460.0,
+            y,
+            &[
+                ("layout", json!("ring")),
+                ("count", json!(count)),
+                ("radius", json!(radius)),
+                ("position_y", json!(0.0)),
+            ],
+        )
+        .wire(&glow, "material", &bar, "material")
+        .wire(&bar, "geometry", id, "source")
+        .wire("variety", "effector", id, "effector")
+        .drive("idle", &lift, "a")
+        .drive(band, &lift, "b")
+        .drive(&lift, id, "scale_y")
+        .drive(&turn, id, "rotation_y")
+        .wire(id, "instances", "scene", "clones");
+    }
+    b.add(
+        "idle",
+        "animation.lfo",
+        0.0,
+        660.0,
+        &[
+            ("frequency", json!(0.25)),
+            ("minimum", json!(0.3)),
+            ("maximum", json!(0.8)),
+        ],
+    )
+    .add(
+        "variety",
+        "effector.random",
+        230.0,
+        660.0,
+        &[
+            ("seed", json!(5.0)),
+            ("jitter", json!(0.0)),
+            ("scale_variation", json!(0.5)),
+        ],
+    )
+    .add(
+        "core",
+        "geometry.shape",
+        460.0,
+        660.0,
+        &[
+            ("shape", json!("sphere")),
+            ("radius", json!(0.8)),
+            ("segments", json!(64.0)),
+            ("rings", json!(48.0)),
+            ("position_y", json!(1.3)),
+        ],
+    )
+    .add(
+        "pearl",
+        "material.pbr",
+        230.0,
+        770.0,
+        &[
+            ("base_color", json!([0.9, 0.9, 1.0])),
+            ("emissive_color", json!([0.85, 0.6, 1.0])),
+            ("emissive_strength", json!(2.0)),
+            ("metallic", json!(0.0)),
+            ("roughness", json!(0.25)),
+        ],
+    )
+    .add(
+        "level",
+        "input.audio",
+        0.0,
+        770.0,
+        &[
+            ("band", json!("level")),
+            ("minimum", json!(1.0)),
+            ("maximum", json!(1.5)),
+        ],
+    )
+    .add(
+        "beat",
+        "input.audio",
+        0.0,
+        880.0,
+        &[
+            ("band", json!("beat")),
+            ("minimum", json!(0.25)),
+            ("maximum", json!(0.8)),
+        ],
+    )
+    .add(
+        "floor",
+        "geometry.shape",
+        460.0,
+        880.0,
+        &[
+            ("shape", json!("plane")),
+            ("width", json!(40.0)),
+            ("depth", json!(40.0)),
+        ],
+    )
+    .add(
+        "gloss",
+        "material.pbr",
+        230.0,
+        880.0,
+        &[
+            ("base_color", json!([0.02, 0.02, 0.025])),
+            ("roughness", json!(0.15)),
+            ("metallic", json!(0.0)),
+            ("clearcoat", json!(1.0)),
+        ],
+    )
+    .add(
+        "glow_light",
+        "lighting.point",
+        460.0,
+        990.0,
+        &[
+            ("color", json!([0.85, 0.55, 1.0])),
+            ("intensity", json!(1200000.0)),
+            ("range", json!(14.0)),
+            ("position_y", json!(1.3)),
+        ],
+    )
+    .add(
+        "bloom",
+        "fx.bloom",
+        920.0,
+        160.0,
+        &[("amount", json!(0.25))],
+    )
+    .add(
+        "vignette",
+        "fx.vignette",
+        920.0,
+        250.0,
+        &[("amount", json!(0.5))],
+    )
+    .wire("pearl", "material", "core", "material")
+    .wire("core", "geometry", "scene", "geometry")
+    .drive("level", "core", "scale_x")
+    .drive("level", "core", "scale_y")
+    .drive("level", "core", "scale_z")
+    .drive("beat", "bloom", "amount")
+    .wire("gloss", "material", "floor", "material")
+    .wire("floor", "geometry", "scene", "geometry")
+    .wire("glow_light", "light", "scene", "light")
+    .effect("bloom")
+    .effect("vignette");
+    b.finish("Pulse", 36.0)
+}
+
+/// A slowly churning ball of lava: a noise pattern on the emissive channel
+/// glows through a noise-deformed crust, and embers rise off it.
+fn molten() -> Document {
+    let mut b = Build::new(
+        &[
+            ("distance", json!(9.0)),
+            ("pitch", json!(10.0)),
+            ("target_y", json!(1.6)),
+            ("fov", json!(40.0)),
+            ("auto_orbit", json!(12.0)),
+        ],
+        &[
+            ("ambient_brightness", json!(15.0)),
+            ("background", json!([0.01, 0.005, 0.004])),
+        ],
+    );
+    b.add(
+        "cracks",
+        "texture.pattern",
+        0.0,
+        0.0,
+        &[
+            ("pattern", json!("noise")),
+            ("repeat", json!(12.0)),
+            ("color_a", json!([1.0, 0.5, 0.1])),
+            ("color_b", json!([0.0, 0.0, 0.0])),
+        ],
+    )
+    .add(
+        "lava",
+        "material.pbr",
+        230.0,
+        0.0,
+        &[
+            ("base_color", json!([0.02, 0.015, 0.015])),
+            ("metallic", json!(0.0)),
+            ("roughness", json!(0.45)),
+            ("emissive_color", json!([1.0, 0.6, 0.3])),
+            ("emissive_strength", json!(5.0)),
+        ],
+    )
+    .add(
+        "ball",
+        "geometry.shape",
+        460.0,
+        0.0,
+        &[
+            ("shape", json!("sphere")),
+            ("radius", json!(1.5)),
+            ("segments", json!(128.0)),
+            ("rings", json!(96.0)),
+            ("position_y", json!(1.6)),
+        ],
+    )
+    .add(
+        "churn",
+        "deform.noise",
+        690.0,
+        0.0,
+        &[
+            ("amplitude", json!(0.3)),
+            ("scale", json!(1.3)),
+            ("speed", json!(0.35)),
+        ],
+    )
+    .add(
+        "heat",
+        "signal.noise",
+        0.0,
+        110.0,
+        &[
+            ("speed", json!(0.6)),
+            ("minimum", json!(2.0)),
+            ("maximum", json!(4.0)),
+        ],
+    )
+    .add(
+        "embers",
+        "particles.emitter",
+        460.0,
+        110.0,
+        &[
+            ("rate", json!(500.0)),
+            ("lifetime", json!(3.5)),
+            ("shape", json!("sphere")),
+            ("emitter_size", json!(1.6)),
+            ("speed", json!(0.4)),
+            ("spread", json!(60.0)),
+            ("gravity", json!(0.9)),
+            ("drag", json!(0.6)),
+            ("turbulence", json!(1.4)),
+            ("size", json!(0.035)),
+            ("size_end", json!(0.0)),
+            ("color", json!([1.0, 0.7, 0.3])),
+            ("color_end", json!([1.0, 0.15, 0.05])),
+            ("brightness", json!(6.0)),
+            ("position_y", json!(1.6)),
+        ],
+    )
+    .add(
+        "glow",
+        "lighting.point",
+        460.0,
+        220.0,
+        &[
+            ("color", json!([1.0, 0.45, 0.15])),
+            ("intensity", json!(1200000.0)),
+            ("range", json!(14.0)),
+            ("position_y", json!(1.6)),
+        ],
+    )
+    .add(
+        "ground",
+        "geometry.shape",
+        460.0,
+        330.0,
+        &[
+            ("shape", json!("plane")),
+            ("width", json!(40.0)),
+            ("depth", json!(40.0)),
+        ],
+    )
+    .add(
+        "basalt",
+        "material.pbr",
+        230.0,
+        330.0,
+        &[
+            ("base_color", json!([0.05, 0.045, 0.045])),
+            ("roughness", json!(0.75)),
+            ("metallic", json!(0.0)),
+        ],
+    )
+    .add(
+        "smoke",
+        "environment.atmosphere",
+        460.0,
+        440.0,
+        &[
+            ("fog_density", json!(0.06)),
+            ("fog_color", json!([0.06, 0.025, 0.015])),
+            ("sky", json!(false)),
+        ],
+    )
+    .add("bloom", "fx.bloom", 920.0, 160.0, &[("amount", json!(0.3))])
+    .add(
+        "grade",
+        "fx.grade",
+        920.0,
+        250.0,
+        &[("contrast", json!(1.15)), ("saturation", json!(1.1))],
+    )
+    .add(
+        "vignette",
+        "fx.vignette",
+        920.0,
+        340.0,
+        &[("amount", json!(0.55))],
+    )
+    .wire("cracks", "texture", "lava", "emissive_texture")
+    .wire("lava", "material", "ball", "material")
+    .wire("ball", "geometry", "churn", "source")
+    .wire("churn", "geometry", "scene", "geometry")
+    .drive("heat", "lava", "emissive_strength")
+    .wire("embers", "particles", "scene", "particles")
+    .wire("glow", "light", "scene", "light")
+    .wire("basalt", "material", "ground", "material")
+    .wire("ground", "geometry", "scene", "geometry")
+    .wire("smoke", "environment", "scene", "environment")
+    .effect("bloom")
+    .effect("grade")
+    .effect("vignette");
+    b.finish("Molten", 30.0)
 }
 
 /// The shipped examples, in gallery order. The first is the default
@@ -1451,34 +2198,54 @@ pub fn examples() -> Vec<Example> {
             document: Document::demo(),
         },
         Example {
+            slug: "vortex",
+            title: "Vortex",
+            document: vortex(),
+        },
+        Example {
+            slug: "orrery",
+            title: "Orrery",
+            document: orrery(),
+        },
+        Example {
+            slug: "firefly-forest",
+            title: "Firefly Forest",
+            document: firefly_forest(),
+        },
+        Example {
+            slug: "showroom",
+            title: "Showroom",
+            document: showroom(),
+        },
+        Example {
+            slug: "unfold",
+            title: "Unfold",
+            document: unfold(),
+        },
+        Example {
+            slug: "pulse",
+            title: "Pulse",
+            document: pulse(),
+        },
+        Example {
+            slug: "hyperspace",
+            title: "Hyperspace",
+            document: hyperspace(),
+        },
+        Example {
+            slug: "molten",
+            title: "Molten",
+            document: molten(),
+        },
+        Example {
             slug: "particle-fountain",
             title: "Particle Fountain",
             document: particle_fountain(),
         },
         Example {
-            slug: "signal-garden",
-            title: "Signal Garden",
-            document: signal_garden(),
-        },
-        Example {
-            slug: "bass-bloom",
-            title: "Bass Bloom",
-            document: bass_bloom(),
-        },
-        Example {
             slug: "light-rig",
             title: "Light Rig",
             document: light_rig(),
-        },
-        Example {
-            slug: "fog-field",
-            title: "Fog Field",
-            document: fog_field(),
-        },
-        Example {
-            slug: "texture-lab",
-            title: "Texture Lab",
-            document: texture_lab(),
         },
         Example {
             slug: "type-specimen",
@@ -1494,11 +2261,6 @@ pub fn examples() -> Vec<Example> {
             slug: "echoes",
             title: "Echoes",
             document: echoes(),
-        },
-        Example {
-            slug: "liquid-metal",
-            title: "Liquid Metal",
-            document: liquid_metal(),
         },
     ]
 }
