@@ -101,14 +101,15 @@
     align-items: center;
     gap: 8px;
     padding: 0 12px;
-    background: #1d1e23;
-    border-bottom: 1px solid #25272d;
+    /* Each card's header carries the colour of the data it makes. */
+    background: color-mix(in srgb, var(--type-color) 13%, #1b1c21);
+    border-bottom: 1px solid color-mix(in srgb, var(--type-color) 18%, #25272d);
     border-radius: calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0 0;
   }
   .type {
     flex: none;
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: var(--type-color);
   }
@@ -130,6 +131,7 @@
     font-size: 11px;
   }
   .node.inactive .status { background: var(--active); color: var(--muted); }
+  .node.inactive .head { background: #1b1c21; border-bottom-color: #25272d; }
   .ports { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 12px; }
   .port { height: 24px; display: flex; align-items: center; color: var(--muted); white-space: nowrap; }
   .output { justify-content: flex-end; color: var(--text-2); }

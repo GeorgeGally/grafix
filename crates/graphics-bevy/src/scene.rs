@@ -190,8 +190,8 @@ fn setup(
         Mesh3d(meshes.add(Plane3d::default().mesh().size(40.0, 40.0))),
         MeshMaterial3d(floor_materials.add(GridFloorMaterial {
             base: StandardMaterial {
-                base_color: Color::srgb(0.035, 0.038, 0.045),
-                perceptual_roughness: 0.85,
+                base_color: Color::srgb(0.02, 0.022, 0.027),
+                perceptual_roughness: 0.6,
                 ..default()
             },
             extension: GridFloor::default(),

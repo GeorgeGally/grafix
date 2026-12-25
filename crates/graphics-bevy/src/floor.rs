@@ -27,9 +27,9 @@ pub struct GridFloor {
 impl Default for GridFloor {
     fn default() -> Self {
         Self {
-            line_color: LinearRgba::rgb(0.09, 0.11, 0.14),
-            cell_size: 0.5,
-            line_width: 1.0,
+            line_color: LinearRgba::rgb(0.05, 0.06, 0.08),
+            cell_size: 1.0,
+            line_width: 0.8,
             _pad0: 0.0,
             _pad1: 0.0,
         }

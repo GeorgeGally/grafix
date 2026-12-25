@@ -328,10 +328,6 @@
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
       </button>
     {/if}
-    <button class="diagnostics-toggle" aria-pressed={showDiagnostics}
-      onclick={() => (showDiagnostics = !showDiagnostics)}>
-      {showDiagnostics ? 'Hide stats' : 'Stats'}
-    </button>
     <div class="transport" aria-label="Animation transport">
       <button aria-label={playback.playing ? 'Pause animation' : 'Play animation'}
         onclick={() => applyPlayback({playing: !playback.playing})}>
@@ -341,7 +337,7 @@
         </svg>
       </button>
       <span class="transport-time">{playback.seconds.toFixed(1)}s</span>
-      <div class="scrub">
+      <div class="scrub" style:--ticks={Math.max(1, Math.round(playback.duration))}>
         <input type="range" aria-label="Scrub animation timeline"
           style:--fill={Math.min(100, playback.seconds / Math.max(playback.duration, 0.01) * 100) + '%'}
           min="0" max={playback.duration} step="0.01" value={playback.seconds}
@@ -381,16 +377,11 @@
             }}/>
         </span>
       {/if}
+      <button class="diagnostics-toggle" aria-pressed={showDiagnostics}
+        onclick={() => (showDiagnostics = !showDiagnostics)}>
+        {showDiagnostics ? 'Hide stats' : 'Stats'}
+      </button>
     </div>
-    {#if telemetry && showDiagnostics}
-      <div class="hud">
-        <span>{telemetry.fps.toFixed(0)} fps</span>
-        <span>{telemetry.frame_ms.toFixed(1)} ms</span>
-        <span>cpu {telemetry.cpu_ms.toFixed(2)} ms</span>
-        <span>{drawsPerFrame.toFixed(0)} draws</span>
-        <span>{telemetry.window.physical_width}×{telemetry.window.physical_height} @{telemetry.window.scale_factor}x</span>
-      </div>
-    {/if}
     {#if notice}
       <p class="notice" role="status">{notice}</p>
     {/if}
@@ -466,6 +457,20 @@
       lastMidi={live?.lastMidi ?? null}
       onPlay={enterPlay}/>
   </SvelteFlowProvider>
+  <footer class="status-bar" aria-label="Engine status">
+    {#if telemetry}
+      <span><i class="live" aria-hidden="true"></i>{telemetry.fps.toFixed(0)} fps</span>
+      <span>{telemetry.frame_ms.toFixed(1)} ms</span>
+      <span>CPU {telemetry.cpu_ms.toFixed(2)} ms</span>
+      <span>{drawsPerFrame.toFixed(0)} draws</span>
+      <span>{telemetry.instances.toLocaleString()} instances</span>
+      <span class="grow"></span>
+      <span>{telemetry.window.physical_width} × {telemetry.window.physical_height}</span>
+      <span>{telemetry.render?.backend ?? 'WebGPU'}</span>
+    {:else}
+      <span>{engineFailed ? 'Engine not running' : 'Starting engine…'}</span>
+    {/if}
+  </footer>
 
   {#if showDiagnostics && !playing}
   <aside class="panel" aria-label="Debug diagnostics">
@@ -536,15 +541,26 @@
   .shell {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 24px;
     height: 100%;
   }
   .shell.show-diagnostics { grid-template-columns: minmax(0, 1fr) 300px; }
+  .shell.show-diagnostics .panel { grid-row: 1 / -1; grid-column: 2; }
+  .shell.playing { grid-template-rows: minmax(0, 1fr); }
+  .shell.playing .status-bar { display: none; }
+  .status-bar {
+    grid-column: 1; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 12px;
+    overflow: hidden; white-space: nowrap; color: var(--muted); background: var(--panel);
+    border-top: 1px solid var(--line); font: 11px var(--mono); font-variant-numeric: tabular-nums;
+  }
+  .status-bar .grow { flex: 1; }
+  .status-bar .live { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
   .shell.playing .stage-divider,
   .shell.playing .viewport > :not(canvas):not(.exit-play):not(.errors):not(.overlay) { display: none; }
   .shell.play-idle { cursor: none; }
 
   /* Everything that floats over the render shares one surface. */
-  .exit-play, .transport, .diagnostics-toggle, .viewport-transform, .hud, .notice {
+  .exit-play, .viewport-transform, .notice {
     background: rgb(19 20 24 / 0.8);
     backdrop-filter: blur(12px) saturate(1.2);
     -webkit-backdrop-filter: blur(12px) saturate(1.2);
@@ -563,32 +579,38 @@
     color: var(--muted); pointer-events: none;
   }
 
+  /* The timeline is docked under the render, full width, like a real transport. */
   .transport {
-    position: absolute; z-index: 4; bottom: 12px; left: 50%; transform: translateX(-50%);
-    display: flex; align-items: center; gap: 8px; width: min(560px, calc(100% - 200px)); height: 40px;
-    padding: 0 12px 0 6px; border-radius: var(--r-lg); color: var(--text-2);
+    position: relative; z-index: 4;
+    display: flex; align-items: center; gap: 8px; height: 40px;
+    padding: 0 8px 0 6px; color: var(--text-2);
+    background: var(--panel); border-top: 1px solid var(--line);
   }
   .transport button {
     flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
     color: var(--text); background: transparent; border: 0; border-radius: var(--r-md);
   }
   .transport button:hover:not(:disabled) { background: rgb(255 255 255 / 0.08); }
-  .scrub { position: relative; flex: 1; min-width: 40px; display: flex; align-items: center; }
-  .transport input[type=range] { width: 100%; margin: 0; }
-  .transport select, .transport input[type=number] {
-    height: 24px; font-size: 11px; background-color: rgb(0 0 0 / 0.25); border-color: rgb(255 255 255 / 0.08);
+  .scrub { position: relative; flex: 1; min-width: 40px; height: 28px; display: flex; align-items: center; }
+  /* One tick a second under the scrub track. */
+  .scrub::before {
+    content: ''; position: absolute; left: 6px; right: 6px; bottom: 2px; height: 5px; pointer-events: none;
+    background: repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px calc(100% / var(--ticks)));
+    border-right: 1px solid var(--line-strong);
   }
+  .transport input[type=range] { width: 100%; margin: 0; }
+  .transport select, .transport input[type=number] { height: 24px; font-size: 11px; }
   .transport select { padding: 0 20px 0 6px; background-position: right 5px center; }
   .transport-length { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
   .transport input[type=number] { width: 40px; padding: 0 4px; text-align: right; font-family: var(--mono); }
   .transport-time { min-width: 40px; color: var(--text); font: 11px var(--mono); font-variant-numeric: tabular-nums; }
   .audio-source { display: flex; align-items: center; gap: 6px; }
   .audio-level { width: 3px; height: 16px; border-radius: 2px; background: linear-gradient(to top, var(--accent) calc(var(--level) * 100%), var(--active) 0); }
-  .diagnostics-toggle {
-    position: absolute; z-index: 4; left: 12px; bottom: 12px; height: 28px; padding: 0 10px;
-    border-radius: var(--r-md); color: var(--text-2); font-size: 11px;
+  .transport .diagnostics-toggle {
+    width: auto; height: 24px; margin-left: 4px; padding: 0 8px;
+    color: var(--muted); font-size: 11px; border: 1px solid var(--line-strong);
   }
-  .diagnostics-toggle:hover:not(:disabled) { color: var(--text); background: rgb(30 31 36 / 0.9); border-color: rgb(255 255 255 / 0.12); }
+  .transport .diagnostics-toggle:hover:not(:disabled), .transport .diagnostics-toggle[aria-pressed="true"] { color: var(--text); background: var(--hover); }
   .stage-divider {
     position: relative; z-index: 6; display: grid; place-items: center; padding: 0;
     border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0;
@@ -625,14 +647,13 @@
   .viewport-axis:disabled { cursor: not-allowed; opacity: 0.4; }
   @media (max-width: 700px) {
     .transport select, .transport-length { display: none; }
-    .transport { width: calc(100% - 24px); }
-    .hud { top: 52px; }
     .viewport-transform { width: 200px; padding: 8px; }
     .viewport-tools label { padding: 0 4px; }
-    .diagnostics-toggle { top: 12px; bottom: auto; }
   }
   .viewport {
     position: relative;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
     min-width: 0;
     min-height: 0;
     background: #000;
@@ -641,29 +662,15 @@
     display: block;
     width: 100%;
     height: 100%;
+    min-height: 0;
     outline: none;
-  }
-  .hud {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    display: flex;
-    gap: 12px;
-    height: 28px;
-    align-items: center;
-    padding: 0 10px;
-    font: 11px var(--mono);
-    font-variant-numeric: tabular-nums;
-    color: var(--text-2);
-    border-radius: var(--r-md);
-    pointer-events: none;
   }
   .errors {
     position: absolute;
     z-index: 5;
     left: 12px;
     right: 12px;
-    bottom: 64px;
+    bottom: 52px;
     display: flex;
     align-items: flex-start;
     gap: 16px;
