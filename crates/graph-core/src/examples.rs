@@ -2190,6 +2190,167 @@ fn molten() -> Document {
 
 /// The shipped examples, in gallery order. The first is the default
 /// composition.
+/// Every way the Cloner lays copies out beyond the basic shapes: sparks on
+/// a torus's surface, a winding path of turning tiles, a scattered cloud of
+/// motes, and a ring whose every copy is a whole line of cubes.
+fn clone_garden() -> Document {
+    let mut b = Build::new(
+        &[
+            ("distance", json!(16.0)),
+            ("pitch", json!(24.0)),
+            ("target_y", json!(1.5)),
+            ("auto_orbit", json!(5.0)),
+        ],
+        &[("ambient_brightness", json!(120.0))],
+    );
+    b.add(
+        "donut",
+        "geometry.shape",
+        0.0,
+        0.0,
+        &[
+            ("shape", json!("torus")),
+            ("position_y", json!(1.5)),
+            ("rotation_x", json!(70.0)),
+            ("scale_x", json!(1.6)),
+            ("scale_y", json!(1.6)),
+            ("scale_z", json!(1.6)),
+        ],
+    )
+    .add(
+        "spark",
+        "geometry.shape",
+        0.0,
+        110.0,
+        &[
+            ("shape", json!("sphere")),
+            ("scale_x", json!(0.07)),
+            ("scale_y", json!(0.07)),
+            ("scale_z", json!(0.07)),
+        ],
+    )
+    .add(
+        "glow",
+        "material.pbr",
+        0.0,
+        220.0,
+        &[
+            ("base_color", json!([0.0, 0.0, 0.0])),
+            ("emissive_color", json!([0.3, 0.8, 1.0])),
+            ("emissive_strength", json!(6.0)),
+        ],
+    )
+    .add(
+        "sparks",
+        "clone.cloner",
+        230.0,
+        0.0,
+        &[("layout", json!("surface")), ("count", json!(900.0))],
+    )
+    .add(
+        "tile",
+        "geometry.shape",
+        0.0,
+        330.0,
+        &[
+            ("shape", json!("cube")),
+            ("width", json!(0.5)),
+            ("height", json!(0.08)),
+            ("depth", json!(0.5)),
+        ],
+    )
+    .add(
+        "trail",
+        "clone.cloner",
+        230.0,
+        200.0,
+        &[
+            ("layout", json!("path")),
+            ("count", json!(40.0)),
+            (
+                "points",
+                json!("-6 0.5 -4, -3 2 -5, 0 0.5 -4, 3 2 -5, 6 0.5 -4"),
+            ),
+            ("step_rotation", json!(9.0)),
+        ],
+    )
+    .add(
+        "mote",
+        "geometry.shape",
+        0.0,
+        440.0,
+        &[
+            ("shape", json!("cone")),
+            ("scale_x", json!(0.12)),
+            ("scale_y", json!(0.12)),
+            ("scale_z", json!(0.12)),
+        ],
+    )
+    .add(
+        "motes",
+        "clone.cloner",
+        230.0,
+        400.0,
+        &[
+            ("layout", json!("scatter")),
+            ("count", json!(300.0)),
+            ("width", json!(14.0)),
+            ("height", json!(5.0)),
+            ("depth", json!(10.0)),
+        ],
+    )
+    .add(
+        "block",
+        "geometry.shape",
+        0.0,
+        550.0,
+        &[
+            ("shape", json!("cube")),
+            ("width", json!(0.22)),
+            ("height", json!(0.22)),
+            ("depth", json!(0.22)),
+        ],
+    )
+    .add(
+        "bar",
+        "clone.cloner",
+        230.0,
+        600.0,
+        &[
+            ("layout", json!("line")),
+            ("count", json!(5.0)),
+            ("length", json!(1.2)),
+            ("step_scale", json!(0.1)),
+        ],
+    )
+    .add(
+        "crown",
+        "clone.cloner",
+        460.0,
+        600.0,
+        &[
+            ("layout", json!("ring")),
+            ("count", json!(16.0)),
+            ("radius", json!(5.5)),
+            ("step_rotation", json!(22.5)),
+            ("position_y", json!(-0.6)),
+        ],
+    )
+    .wire("donut", "geometry", "scene", "geometry")
+    .wire("glow", "material", "spark", "material")
+    .wire("spark", "geometry", "sparks", "source")
+    .wire("donut", "geometry", "sparks", "surface")
+    .wire("sparks", "instances", "scene", "clones")
+    .wire("tile", "geometry", "trail", "source")
+    .wire("trail", "instances", "scene", "clones")
+    .wire("mote", "geometry", "motes", "source")
+    .wire("motes", "instances", "scene", "clones")
+    .wire("block", "geometry", "bar", "source")
+    .wire("bar", "instances", "crown", "clones")
+    .wire("crown", "instances", "scene", "clones");
+    b.finish("Clone Garden", 30.0)
+}
+
 pub fn examples() -> Vec<Example> {
     vec![
         Example {
@@ -2261,6 +2422,11 @@ pub fn examples() -> Vec<Example> {
             slug: "echoes",
             title: "Echoes",
             document: echoes(),
+        },
+        Example {
+            slug: "clone-garden",
+            title: "Clone Garden",
+            document: clone_garden(),
         },
     ]
 }

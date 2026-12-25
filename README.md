@@ -100,8 +100,14 @@ visits, and search still finds nodes in folded categories.
 One **Geometry** node makes every primitive: pick its **Shape** (cube,
 sphere, cylinder, cone, plane, torus or text) in the inspector, which then
 shows that shape's own settings. Changing the shape keeps the node's cables
-and the settings shapes share. One **Cloner** does the same for layouts
-(sphere, grid, ring, spiral). A grid is set by its **Columns**, **Rows** and
+and the settings shapes share. One **Cloner** does the same for layouts:
+sphere, grid, ring, spiral, **line**, **path** (through points you type as
+`x y z, x y z, ...`), **surface** (scattered over a shape plugged into its
+*surface* socket or a model plugged into *model*) and **scatter** (at random
+through a box standing on the floor). Plug another Cloner into *clones* to
+copy its whole set at every copy (up to 100,000 copies in all), and use
+**Step rotation** and **Step scale** to turn and grow each copy a little more
+than the last. The **Clone Garden** example shows them all. A grid is set by its **Columns**, **Rows** and
 **Layers**, so it is always complete; a new one is a flat 10 x 10 square
 standing on the floor, and grids saved before open as the flat square nearest
 their old count (64 copies become 8 x 8). Searching the palette for a shape or layout,

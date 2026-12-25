@@ -242,10 +242,13 @@
             "auto_size": true,
             "columns": 10.0,
             "count": 2000,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "sphere",
+            "length": 8.0,
             "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -257,8 +260,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -710,10 +717,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 3000.0,
+            "depth": 8.0,
             "height": 60.0,
             "layers": 1.0,
             "layout": "spiral",
+            "length": 8.0,
             "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -725,8 +735,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 48.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 48.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -824,10 +838,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 3000.0,
+            "depth": 8.0,
             "height": 60.0,
             "layers": 1.0,
             "layout": "spiral",
+            "length": 8.0,
             "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -839,8 +856,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 48.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 48.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -1485,10 +1506,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 3.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "ring",
+            "length": 8.0,
             "mode": "builtin",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -1500,8 +1524,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -1599,10 +1627,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 2.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "ring",
+            "length": 8.0,
             "mode": "builtin",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -1614,8 +1645,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -1713,10 +1748,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 700.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "ring",
+            "length": 8.0,
             "mode": "builtin",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -1728,8 +1766,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -1827,10 +1869,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 1.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "ring",
+            "length": 8.0,
             "mode": "builtin",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -1842,8 +1887,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -1923,10 +1972,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 1800.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "sphere",
+            "length": 8.0,
             "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -1938,8 +1990,12 @@
             "scale_x": 1.5,
             "scale_y": 1.5,
             "scale_z": 1.5,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -2316,10 +2372,13 @@
             "auto_size": false,
             "columns": 9.0,
             "count": 500.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 9.0,
             "layout": "grid",
+            "length": 8.0,
             "mode": "builtin",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": -2.4,
             "position_z": 0.0,
@@ -2331,8 +2390,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 2.4,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -3422,10 +3485,13 @@
             "auto_size": false,
             "columns": 8.0,
             "count": 500.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 8.0,
             "layout": "grid",
+            "length": 8.0,
             "mode": "builtin",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -3437,8 +3503,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.3,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -4125,10 +4195,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 96.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "ring",
+            "length": 8.0,
             "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -4140,8 +4213,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -4270,10 +4347,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 64.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "ring",
+            "length": 8.0,
             "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -4285,8 +4365,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -6172,10 +6256,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 10.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "ring",
+            "length": 8.0,
             "mode": "builtin",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": -1.0,
             "position_z": 0.0,
@@ -6187,8 +6274,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -7120,10 +7211,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 1500.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "sphere",
+            "length": 8.0,
             "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -7135,8 +7229,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -7538,10 +7636,13 @@
             "auto_size": false,
             "columns": 10.0,
             "count": 12.0,
+            "depth": 8.0,
             "height": 4.0,
             "layers": 1.0,
             "layout": "ring",
+            "length": 8.0,
             "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
             "position_x": 0.0,
             "position_y": 0.0,
             "position_z": 0.0,
@@ -7553,8 +7654,12 @@
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
+            "seed": 1.0,
             "spacing": 0.7,
-            "turns": 4.0
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
           },
           "type": "clone.cloner",
           "ui": {
@@ -7631,5 +7736,618 @@
     },
     "slug": "echoes",
     "title": "Echoes"
+  },
+  {
+    "document": {
+      "edges": [
+        {
+          "from": {
+            "node": "scene",
+            "port": "scene"
+          },
+          "to": {
+            "node": "output",
+            "port": "scene"
+          }
+        },
+        {
+          "from": {
+            "node": "camera",
+            "port": "camera"
+          },
+          "to": {
+            "node": "output",
+            "port": "camera"
+          }
+        },
+        {
+          "from": {
+            "node": "donut",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "glow",
+            "port": "material"
+          },
+          "to": {
+            "node": "spark",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "spark",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "sparks",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "donut",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "sparks",
+            "port": "surface"
+          }
+        },
+        {
+          "from": {
+            "node": "sparks",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "tile",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "trail",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "trail",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "mote",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "motes",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "motes",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "block",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "bar",
+            "port": "source"
+          }
+        },
+        {
+          "from": {
+            "node": "bar",
+            "port": "instances"
+          },
+          "to": {
+            "node": "crown",
+            "port": "clones"
+          }
+        },
+        {
+          "from": {
+            "node": "crown",
+            "port": "instances"
+          },
+          "to": {
+            "node": "scene",
+            "port": "clones"
+          }
+        }
+      ],
+      "format_version": 3,
+      "name": "Clone Garden",
+      "nodes": [
+        {
+          "id": "scene",
+          "params": {
+            "ambient_brightness": 120.0,
+            "ambient_color": [
+              0.75,
+              0.82,
+              1.0
+            ],
+            "background": [
+              0.015,
+              0.017,
+              0.022
+            ],
+            "show_grid": false
+          },
+          "type": "scene.compose",
+          "ui": {
+            "x": 690.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "camera",
+          "params": {
+            "auto_orbit": 5.0,
+            "distance": 16.0,
+            "fov": 45.0,
+            "pitch": 24.0,
+            "shake": 0.0,
+            "shake_speed": 1.0,
+            "target_x": 0.0,
+            "target_y": 1.5,
+            "target_z": 0.0,
+            "yaw": 34.377
+          },
+          "type": "camera.orbit",
+          "ui": {
+            "x": 690.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "output",
+          "params": {},
+          "type": "render.output",
+          "ui": {
+            "x": 920.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "donut",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 1.5,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 70.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.6,
+            "scale_y": 1.6,
+            "scale_z": 1.6,
+            "segments": 32.0,
+            "shape": "torus",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "spark",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 0.07,
+            "scale_y": 0.07,
+            "scale_z": 0.07,
+            "segments": 32.0,
+            "shape": "sphere",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 0.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "glow",
+          "params": {
+            "base_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.3,
+              0.8,
+              1.0
+            ],
+            "emissive_strength": 6.0,
+            "metallic": 0.35,
+            "opacity": 1.0,
+            "roughness": 0.42,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "sparks",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 900.0,
+            "depth": 8.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "surface",
+            "length": 8.0,
+            "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 3.4,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "seed": 1.0,
+            "spacing": 0.7,
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 230.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "tile",
+          "params": {
+            "align": "center",
+            "depth": 0.5,
+            "height": 0.08,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cube",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 0.5
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 0.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "trail",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 40.0,
+            "depth": 8.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "path",
+            "length": 8.0,
+            "mode": "custom",
+            "points": "-6 0.5 -4, -3 2 -5, 0 0.5 -4, 3 2 -5, 6 0.5 -4",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 3.4,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "seed": 1.0,
+            "spacing": 0.7,
+            "step_rotation": 9.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 230.0,
+            "y": 200.0
+          },
+          "version": 1
+        },
+        {
+          "id": "mote",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 0.12,
+            "scale_y": 0.12,
+            "scale_z": 0.12,
+            "segments": 32.0,
+            "shape": "cone",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 0.0,
+            "y": 440.0
+          },
+          "version": 1
+        },
+        {
+          "id": "motes",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 300.0,
+            "depth": 10.0,
+            "height": 5.0,
+            "layers": 1.0,
+            "layout": "scatter",
+            "length": 8.0,
+            "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 3.4,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "seed": 1.0,
+            "spacing": 0.7,
+            "step_rotation": 0.0,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 14.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 230.0,
+            "y": 400.0
+          },
+          "version": 1
+        },
+        {
+          "id": "block",
+          "params": {
+            "align": "center",
+            "depth": 0.22,
+            "height": 0.22,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "cube",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 0.22
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 0.0,
+            "y": 550.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bar",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 5.0,
+            "depth": 8.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "line",
+            "length": 1.2,
+            "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 3.4,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "seed": 1.0,
+            "spacing": 0.7,
+            "step_rotation": 0.0,
+            "step_scale": 0.1,
+            "turns": 4.0,
+            "width": 8.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 230.0,
+            "y": 600.0
+          },
+          "version": 1
+        },
+        {
+          "id": "crown",
+          "params": {
+            "animate": "off",
+            "auto_size": false,
+            "columns": 10.0,
+            "count": 16.0,
+            "depth": 8.0,
+            "height": 4.0,
+            "layers": 1.0,
+            "layout": "ring",
+            "length": 8.0,
+            "mode": "custom",
+            "points": "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0",
+            "position_x": 0.0,
+            "position_y": -0.6,
+            "position_z": 0.0,
+            "radius": 5.5,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "rows": 10.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "seed": 1.0,
+            "spacing": 0.7,
+            "step_rotation": 22.5,
+            "step_scale": 0.0,
+            "turns": 4.0,
+            "width": 8.0
+          },
+          "type": "clone.cloner",
+          "ui": {
+            "x": 460.0,
+            "y": 600.0
+          },
+          "version": 1
+        }
+      ],
+      "timeline": {
+        "duration": 30.0
+      }
+    },
+    "slug": "clone-garden",
+    "title": "Clone Garden"
   }
 ]

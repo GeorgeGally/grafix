@@ -340,23 +340,37 @@ fn geometry() -> NodeSpec {
     spec
 }
 
-const LAYOUTS: [&str; 4] = ["sphere", "grid", "ring", "spiral"];
+const LAYOUTS: [&str; 8] = [
+    "sphere", "grid", "ring", "spiral", "line", "path", "surface", "scatter",
+];
+/// Layouts that take a plain count of copies (a grid's is its size).
+const COUNTED: &[&str] = &[
+    "sphere", "ring", "spiral", "line", "path", "surface", "scatter",
+];
 
-/// One Cloner for every layout: copies of a source shape over a sphere's
-/// surface, a grid, a ring or a rising spiral.
+/// One Cloner for every layout: copies of a source shape (or of another
+/// Cloner's whole set) over a sphere, a grid, a ring, a spiral, a line, a
+/// path through points, the surface of a shape or model, or scattered at
+/// random through a box.
 fn cloner() -> NodeSpec {
     let mut spec = node(
         "clone.cloner",
         "Cloner",
         "Cloners",
-        "Copies a shape over a sphere, a grid, a ring or a spiral.",
+        "Copies a shape, or another cloner's copies, over a sphere, a grid, a ring, a spiral, \
+         a line, a path, a surface or a random volume.",
     )
     .input("source", DataType::Geometry)
+    // Another Cloner's copies: each copy here places that whole set.
+    .input("clones", DataType::InstanceSet)
+    // What the surface layout scatters over: a shape, or a model.
+    .input("surface", DataType::Geometry)
+    .input("model", DataType::SceneObject)
     .inputs_many("effector", DataType::Effector)
     .output("instances", DataType::InstanceSet)
     .with([
         choice("layout", "sphere", LAYOUTS.to_vec()),
-        int("count", 500.0, 0.0, 100_000.0).only(&["sphere", "ring", "spiral"]),
+        int("count", 500.0, 0.0, 100_000.0).only(COUNTED),
         // A grid is always complete: its count is columns x rows x layers.
         // New grids are a flat square wall facing the default camera.
         int("columns", 10.0, 1.0, 100.0).only(&["grid"]),
@@ -364,11 +378,22 @@ fn cloner() -> NodeSpec {
         int("layers", 1.0, 1.0, 100.0).only(&["grid"]),
         num("radius", 3.4, 0.1, 30.0).only(&["sphere", "ring", "spiral"]),
         num("spacing", 0.7, 0.05, 10.0).only(&["grid"]),
-        num("height", 4.0, 0.0, 60.0).only(&["spiral"]),
+        num("length", 8.0, 0.1, 200.0).only(&["line"]),
+        // Points the path passes through, as "x y z" separated by commas.
+        text("points", DEFAULT_PATH).only(&["path"]),
+        num("width", 8.0, 0.1, 200.0).only(&["scatter"]),
+        num("height", 4.0, 0.0, 60.0).only(&["spiral", "scatter"]),
+        num("depth", 8.0, 0.1, 200.0).only(&["scatter"]),
         num("turns", 4.0, 0.1, 64.0).only(&["spiral"]),
+        int("seed", 1.0, 0.0, 9999.0).only(&["surface", "scatter"]),
         // Off keeps every copy at its source's size; on shrinks copies as
         // the count grows, as format 1 always did.
         toggle("auto_size", false),
+        // Each copy turns and grows by this much more than the one before.
+        num("step_rotation", 0.0, -360.0, 360.0)
+            .unit("°")
+            .group("Step"),
+        num("step_scale", 0.0, -0.1, 0.1).group("Step"),
         choice("mode", "custom", vec!["custom", "builtin", "unbatched"]).group("Rendering"),
         choice("animate", "off", vec!["on", "off"]).group("Rendering"),
     ])
@@ -376,6 +401,9 @@ fn cloner() -> NodeSpec {
     spec.variant = Some("layout");
     spec
 }
+
+/// A gentle S through five points, lifted off the floor.
+pub const DEFAULT_PATH: &str = "-4 1 0, -2 2.5 1.5, 0 1 0, 2 2.5 -1.5, 4 1 0";
 
 fn effect(type_id: &'static str, title: &'static str, description: &'static str) -> NodeSpec {
     node(type_id, title, "Post FX", description).output("effect", DataType::Effect)

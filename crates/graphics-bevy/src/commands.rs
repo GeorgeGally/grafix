@@ -14,9 +14,9 @@ use std::{
 
 use bevy::{asset::io::memory::Dir, ecs::system::SystemParam, prelude::*};
 use graph_core::{
-    AudioBands, CameraDesc, CloneDistribution, CloneSetDesc, Controls, Document, EnvironmentDesc,
-    Evaluation, Frame, GraphError, LightDesc, LiveInputs, ParticleDesc, PostDesc, SceneItemDesc,
-    ShapeDesc, SignalState, Spatial, TextureDesc, Validated,
+    AudioBands, CameraDesc, CloneSetDesc, Controls, Document, EnvironmentDesc, Evaluation, Frame,
+    GraphError, LightDesc, LiveInputs, ParticleDesc, PostDesc, SceneItemDesc, SignalState, Spatial,
+    TextureDesc, Validated,
 };
 use serde::Serialize;
 
@@ -533,22 +533,11 @@ fn bench_clones(request: InstancingRequest, graph: Vec<CloneSetDesc>) -> Vec<Clo
     };
     let base = graph.into_iter().next().unwrap_or_else(|| CloneSetDesc {
         id: "bench".into(),
-        distribution: CloneDistribution::Fibonacci,
         count: 0,
         mode: String::new(),
         animate: true,
         auto_size: true,
-        radius: 3.4,
-        spacing: 0.7,
-        grid: [10, 10, 1],
-        height: 4.0,
-        turns: 4.0,
-        transform: Spatial::default(),
-        source_transform: Spatial::default(),
-        shape: ShapeDesc::cube(),
-        material: None,
-        random: None,
-        noise: None,
+        ..CloneSetDesc::default()
     });
     vec![CloneSetDesc {
         count: request.count,
