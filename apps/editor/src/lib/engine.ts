@@ -5,7 +5,25 @@ import init, * as wasm from '../wasm-pkg/bridge_wasm.js';
 
 import type { GraphDocument, NodeSpec, NodeExecutionStatus } from './graph-types';
 
-export interface Example { slug: string; title: string; document: GraphDocument }
+/** A bundled file an example needs in this browser's library, named by its content hash. */
+export interface ExampleAsset {
+  id: string;
+  /** Path below the build's assets folder. */
+  file: string;
+  kind: 'glb' | 'image' | 'video';
+  media_type: string;
+  name: string;
+}
+export interface Example {
+  slug: string;
+  title: string;
+  /** Listed among the showcases; the rest are reached through their node. */
+  showcase: boolean;
+  /** The node type this is the example for, and that node's ID in the document. */
+  feature?: { node_type: string; node: string };
+  assets?: ExampleAsset[];
+  document: GraphDocument;
+}
 export interface AudioBands { level: number; bass: number; mid: number; treble: number; beat: number }
 
 export type InstancingMode = 'off' | 'builtin' | 'unbatched' | 'custom';

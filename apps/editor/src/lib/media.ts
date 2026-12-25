@@ -30,22 +30,27 @@ function database(): Promise<IDBDatabase> {
   });
 }
 
+/** Stores media under `id`, the content hash of its bytes. */
+export async function putMedia(id: string, media: StoredMedia): Promise<void> {
+  const db = await database();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, 'readwrite');
+      transaction.objectStore(STORE).put(media, id);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error('Media write failed'));
+      transaction.onabort = () => reject(transaction.error ?? new Error('Media storage aborted'));
+    });
+  } finally { db.close(); }
+}
+
 /** Stores `file` and returns its content hash. */
 export async function storeMedia(file: File, kind: 'image' | 'video'): Promise<string> {
   if (!file.type.startsWith(kind + '/')) throw new Error('Choose a ' + kind + ' file');
   if (file.size > MEDIA_LIMIT) throw new Error('Media files are limited to 300 MB');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const id = await glbHash(bytes);
-  const db = await database();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(STORE, 'readwrite');
-      transaction.objectStore(STORE).put({ bytes, type: file.type, name: file.name.slice(0, 80) }, id);
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new Error('Media write failed'));
-      transaction.onabort = () => reject(transaction.error ?? new Error('Media storage aborted'));
-    });
-  } finally { db.close(); }
+  await putMedia(id, { bytes, type: file.type, name: file.name.slice(0, 80) });
   return id;
 }
 

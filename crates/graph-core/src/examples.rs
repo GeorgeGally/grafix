@@ -1,20 +1,98 @@
-//! Example projects shipped with the editor, each showing off a different
-//! part of the engine. Built here rather than as JSON files so every example
-//! is validated and projected by the test suite whenever the schema changes.
+//! Example projects shipped with the editor. The showcases each show off a
+//! different part of the engine, and every node type has one example that
+//! shows what that node does (see `node_examples`). Built here rather than
+//! as JSON files so every example is validated and projected by the test
+//! suite whenever the schema changes.
 
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::{AnimationKey, AnimationTrack, Document, Edge, FORMAT_VERSION, Node};
+use crate::{
+    AnimationKey, AnimationTrack, DataType, Document, Edge, FORMAT_VERSION, Node, node_examples,
+    spec,
+};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Example {
     pub slug: &'static str,
     pub title: &'static str,
+    /// Listed in the gallery of showcases. The rest are found through the
+    /// node they are the example for.
+    pub showcase: bool,
+    /// The node type this is the example for. Showcases that feature no
+    /// node in particular have none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub feature: Option<Feature>,
+    /// Bundled files the project's asset references point at.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub assets: Vec<ExampleAsset>,
     pub document: Document,
 }
 
-struct Build {
+/// The node an example is about.
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+pub struct Feature {
+    /// Registry type id.
+    pub node_type: &'static str,
+    /// ID of that node in the example's document, for the editor to select.
+    pub node: &'static str,
+}
+
+/// A file under `assets/` that an example needs in the browser's library,
+/// named there by `id`: the SHA-256 of its bytes, which is also what the
+/// project's `asset_ref` holds.
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+pub struct ExampleAsset {
+    pub id: &'static str,
+    /// Path below `assets/`.
+    pub file: &'static str,
+    /// `glb`, `image` or `video`.
+    pub kind: &'static str,
+    /// MIME type.
+    pub media_type: &'static str,
+    pub name: &'static str,
+}
+
+impl Example {
+    pub(crate) fn showcase(slug: &'static str, title: &'static str, document: Document) -> Self {
+        Self {
+            slug,
+            title,
+            showcase: true,
+            feature: None,
+            assets: Vec::new(),
+            document,
+        }
+    }
+
+    /// An example built for one node type, titled after it. `node` is the
+    /// ID of that node in the document.
+    pub(crate) fn for_node(
+        slug: &'static str,
+        node_type: &'static str,
+        node: &'static str,
+        build: fn(&str) -> Document,
+    ) -> Self {
+        let title = spec(node_type).map_or(node_type, |s| s.title);
+        Self {
+            showcase: false,
+            ..Self::showcase(slug, title, build(title)).featuring(node_type, node)
+        }
+    }
+
+    /// Marks this as the example for `node_type`, whose node here is `node`.
+    pub(crate) fn featuring(mut self, node_type: &'static str, node: &'static str) -> Self {
+        self.feature = Some(Feature { node_type, node });
+        self
+    }
+
+    pub(crate) fn with_asset(mut self, asset: ExampleAsset) -> Self {
+        self.assets.push(asset);
+        self
+    }
+}
+
+pub(crate) struct Build {
     nodes: Vec<Node>,
     edges: Vec<Edge>,
     tracks: Vec<AnimationTrack>,
@@ -22,7 +100,7 @@ struct Build {
 
 impl Build {
     /// Every example renders through a Scene, an Orbit Camera and an Output.
-    fn new(camera: &[(&str, Value)], scene: &[(&str, Value)]) -> Self {
+    pub(crate) fn new(camera: &[(&str, Value)], scene: &[(&str, Value)]) -> Self {
         let mut build = Self {
             nodes: Vec::new(),
             edges: Vec::new(),
@@ -32,6 +110,22 @@ impl Build {
             .add("scene", "scene.compose", 690.0, 40.0, scene)
             .add("camera", "camera.orbit", 690.0, 330.0, camera)
             .add("output", "render.output", 920.0, 40.0, &[])
+            .wire("scene", "scene", "output", "scene")
+            .wire("camera", "camera", "output", "camera");
+        build
+    }
+
+    /// The same stage, with the camera and scene settings as JSON objects.
+    pub(crate) fn stage(camera: Value, scene: Value) -> Self {
+        let mut build = Self {
+            nodes: Vec::new(),
+            edges: Vec::new(),
+            tracks: Vec::new(),
+        };
+        build
+            .node("scene", "scene.compose", scene)
+            .node("camera", "camera.orbit", camera)
+            .node("output", "render.output", json!({}))
             .wire("scene", "scene", "output", "scene")
             .wire("camera", "camera", "output", "camera");
         build
@@ -53,18 +147,73 @@ impl Build {
         self
     }
 
-    fn wire(&mut self, from: &str, from_port: &str, to: &str, to_port: &str) -> &mut Self {
+    /// A node with `params` given as a JSON object. The editor arranges an
+    /// example's graph when it opens, so the position only keeps cards apart
+    /// in a saved copy.
+    pub(crate) fn node(&mut self, id: &str, type_id: &str, params: Value) -> &mut Self {
+        let index = self.nodes.len() as f32;
+        let mut node = Node::new(
+            id,
+            type_id,
+            230.0 * (index % 4.0),
+            110.0 * (index / 4.0).floor(),
+        );
+        for (name, value) in params.as_object().into_iter().flatten() {
+            node = node.with(name, value.clone());
+        }
+        self.nodes.push(node);
+        self
+    }
+
+    pub(crate) fn wire(
+        &mut self,
+        from: &str,
+        from_port: &str,
+        to: &str,
+        to_port: &str,
+    ) -> &mut Self {
         self.edges.push(Edge::new(from, from_port, to, to_port));
         self
     }
 
+    fn output_of(&self, id: &str) -> (&'static str, DataType) {
+        let node = self.nodes.iter().find(|n| n.id == id);
+        let port = node
+            .and_then(|n| spec(&n.type_id))
+            .and_then(|s| s.outputs.first());
+        let port = port.unwrap_or_else(|| panic!("{id} has no output"));
+        (port.name, port.data_type)
+    }
+
+    /// Connects `from`'s output to the first input of `to` that takes it: a
+    /// material into a shape, a shape into a cloner or a deformer, an
+    /// effector into a cloner, a texture into a material's base texture.
+    pub(crate) fn feed(&mut self, from: &str, to: &str) -> &mut Self {
+        let (port, data_type) = self.output_of(from);
+        let target = self.nodes.iter().find(|n| n.id == to);
+        let input = target
+            .and_then(|n| spec(&n.type_id))
+            .and_then(|s| s.inputs.iter().find(|p| p.data_type == data_type))
+            .unwrap_or_else(|| panic!("{to} takes nothing from {from}"))
+            .name;
+        self.wire(from, port, to, input)
+    }
+
+    /// Puts each of `ids` in the Scene.
+    pub(crate) fn show(&mut self, ids: &[&str]) -> &mut Self {
+        for id in ids {
+            self.feed(id, "scene");
+        }
+        self
+    }
+
     /// A modifier driving a number parameter.
-    fn drive(&mut self, from: &str, to: &str, parameter: &str) -> &mut Self {
+    pub(crate) fn drive(&mut self, from: &str, to: &str, parameter: &str) -> &mut Self {
         self.wire(from, "value", to, parameter)
     }
 
     /// Keyframes for one number setting, eased in and out.
-    fn keys(&mut self, node: &str, parameter: &str, keys: &[(f32, f32)]) -> &mut Self {
+    pub(crate) fn keys(&mut self, node: &str, parameter: &str, keys: &[(f32, f32)]) -> &mut Self {
         self.tracks.push(AnimationTrack {
             node: node.into(),
             parameter: parameter.into(),
@@ -77,11 +226,11 @@ impl Build {
         self
     }
 
-    fn effect(&mut self, id: &str) -> &mut Self {
+    pub(crate) fn effect(&mut self, id: &str) -> &mut Self {
         self.wire(id, "effect", "output", "effects")
     }
 
-    fn finish(&mut self, name: &str, duration: f32) -> Document {
+    pub(crate) fn finish(&mut self, name: &str, duration: f32) -> Document {
         // Modifier and input cards are named for what they do ("Bass",
         // "Orbit x"), so a patch with five LFOs still reads.
         for node in &mut self.nodes {
@@ -2350,84 +2499,31 @@ fn clone_garden() -> Document {
     b.finish("Clone Garden", 30.0)
 }
 
-/// The shipped examples, in gallery order. The first is the default
-/// composition.
+/// The shipped examples: the showcases in gallery order (the first is the
+/// default composition), then the node examples in registry order.
 pub fn examples() -> Vec<Example> {
-    vec![
-        Example {
-            slug: "first-composition",
-            title: "First Composition",
-            document: Document::demo(),
-        },
-        Example {
-            slug: "vortex",
-            title: "Vortex",
-            document: vortex(),
-        },
-        Example {
-            slug: "orrery",
-            title: "Orrery",
-            document: orrery(),
-        },
-        Example {
-            slug: "firefly-forest",
-            title: "Firefly Forest",
-            document: firefly_forest(),
-        },
-        Example {
-            slug: "showroom",
-            title: "Showroom",
-            document: showroom(),
-        },
-        Example {
-            slug: "unfold",
-            title: "Unfold",
-            document: unfold(),
-        },
-        Example {
-            slug: "pulse",
-            title: "Pulse",
-            document: pulse(),
-        },
-        Example {
-            slug: "hyperspace",
-            title: "Hyperspace",
-            document: hyperspace(),
-        },
-        Example {
-            slug: "molten",
-            title: "Molten",
-            document: molten(),
-        },
-        Example {
-            slug: "particle-fountain",
-            title: "Particle Fountain",
-            document: particle_fountain(),
-        },
-        Example {
-            slug: "light-rig",
-            title: "Light Rig",
-            document: light_rig(),
-        },
-        Example {
-            slug: "type-specimen",
-            title: "Type Specimen",
-            document: type_specimen(),
-        },
-        Example {
-            slug: "kaleido-grade",
-            title: "Kaleido Grade",
-            document: kaleido_grade(),
-        },
-        Example {
-            slug: "echoes",
-            title: "Echoes",
-            document: echoes(),
-        },
-        Example {
-            slug: "clone-garden",
-            title: "Clone Garden",
-            document: clone_garden(),
-        },
-    ]
+    let mut examples = vec![
+        Example::showcase("first-composition", "First Composition", Document::demo()),
+        Example::showcase("vortex", "Vortex", vortex()),
+        Example::showcase("orrery", "Orrery", orrery()),
+        Example::showcase("firefly-forest", "Firefly Forest", firefly_forest()),
+        Example::showcase("showroom", "Showroom", showroom()).featuring("asset.boombox", "boombox"),
+        Example::showcase("unfold", "Unfold", unfold()).featuring("clone.cloner", "block"),
+        Example::showcase("pulse", "Pulse", pulse()),
+        Example::showcase("hyperspace", "Hyperspace", hyperspace())
+            .featuring("particles.emitter", "streaks"),
+        Example::showcase("molten", "Molten", molten()).featuring("deform.noise", "churn"),
+        Example::showcase(
+            "particle-fountain",
+            "Particle Fountain",
+            particle_fountain(),
+        ),
+        Example::showcase("light-rig", "Light Rig", light_rig()),
+        Example::showcase("type-specimen", "Type Specimen", type_specimen()),
+        Example::showcase("kaleido-grade", "Kaleido Grade", kaleido_grade()),
+        Example::showcase("echoes", "Echoes", echoes()).featuring("fx.feedback", "trails"),
+        Example::showcase("clone-garden", "Clone Garden", clone_garden()),
+    ];
+    examples.extend(node_examples::all());
+    examples
 }
