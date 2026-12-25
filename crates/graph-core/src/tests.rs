@@ -1339,6 +1339,23 @@ fn a_cloner_can_copy_another_cloner_whole() {
     let state = |id: &str| status.iter().find(|s| s.id == id).unwrap().state;
     assert_ne!(state("outer"), "incomplete");
     assert_ne!(state("clones"), "inactive");
+    // A source of its own wins over the inner set's shape and material, and
+    // the inner layout is still placed by each copy.
+    doc.nodes.push(
+        Node::new("ball", "geometry.shape", 400.0, 700.0)
+            .with("shape", json!("sphere"))
+            .with("radius", json!(0.7)),
+    );
+    link(&mut doc, "ball", "geometry", "outer", "source");
+    let sets = compile(&doc).unwrap().clone_sets;
+    let outer = &sets[0];
+    assert_eq!(outer.shape.kind, SceneKind::Sphere);
+    assert_eq!(outer.shape.geometry.radius, 0.7);
+    assert!(outer.material.is_none());
+    let inner = outer.nested.as_deref().expect("nested set kept");
+    assert_eq!(inner.id, "clones");
+    assert_ne!(inner.shape.kind, SceneKind::Sphere);
+    assert!(inner.material.is_some());
     // A cloner with neither a source nor clones says what to connect.
     doc.nodes
         .push(Node::new("empty", "clone.cloner", 400.0, 800.0));

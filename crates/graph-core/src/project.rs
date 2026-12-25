@@ -761,19 +761,19 @@ fn clone_set_at(
         .filter(|inner| inner.type_id == "clone.cloner")
         .and_then(|inner| clone_set_at(doc, inner, time, textures, depth + 1))
         .map(Box::new);
-    // The source shape, or the nested set's when only a Cloner is connected.
+    // The source shape wins; the nested set's is used only with no source.
     let resolved =
         input(doc, &cloner.id, "source").and_then(|source| resolve_shape(doc, source, time));
     let (shape, source_transform, material) = match (&resolved, &nested) {
-        (_, Some(inner)) => (
-            inner.shape.clone(),
-            inner.source_transform,
-            inner.material.clone(),
-        ),
-        (Some((base, shape)), None) => (
+        (Some((base, shape)), _) => (
             shape.clone(),
             spatial(base, Spatial::default()),
             material_for(doc, base, textures),
+        ),
+        (None, Some(inner)) => (
+            inner.shape.clone(),
+            inner.source_transform,
+            inner.material.clone(),
         ),
         (None, None) => return None,
     };
