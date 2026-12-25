@@ -166,7 +166,7 @@ fn set_count(desc: &CloneSetDesc, limit: u32) -> u32 {
     let inner = desc
         .nested
         .as_deref()
-        .map_or(1, |inner| set_count(inner, InstancingMode::Custom.max_count()));
+        .map_or(1, |inner| set_count(inner, limit.min(InstancingMode::Custom.max_count())));
     own_count(desc, limit / inner.max(1)) * inner
 }
 
@@ -373,7 +373,7 @@ pub(crate) fn placements(
             spatial_rotation(group),
             Vec3::from_array(group.scale),
         );
-        placements(inner, InstancingMode::Custom.max_count(), surfaces)
+        placements(inner, limit.min(InstancingMode::Custom.max_count()), surfaces)
             .into_iter()
             .map(|p| Placement {
                 position: offset + turn * (p.position * size),
@@ -1185,6 +1185,18 @@ mod tests {
             placements(&big, InstancingMode::Custom.max_count(), &none).len(),
             100_000
         );
+    }
+
+    #[test]
+    fn a_nest_in_a_low_limit_mode_is_cut_to_that_limit() {
+        let outer = set(CloneDistribution::Line, 5, |s| {
+            s.mode = "unbatched".to_owned();
+            s.nested = Some(Box::new(set(CloneDistribution::Line, 20_000, |_| {})));
+        });
+        let none = |_: &CloneSetDesc| Vec::new();
+        let drawn = placements(&outer, mode_of(&outer).max_count(), &none).len() as u32;
+        assert_eq!(drawn_count(&outer), drawn);
+        assert!(drawn > 0 && drawn <= 10_000, "{drawn}");
     }
 
     #[test]
