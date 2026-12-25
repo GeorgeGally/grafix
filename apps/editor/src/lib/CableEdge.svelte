@@ -3,12 +3,13 @@
   // area, a highlight under the pointer, a × to remove it while hovered or
   // selected, and its input end can be dragged off the socket (dropped on
   // empty canvas it disconnects, on another input it moves there).
-  import { BaseEdge, EdgeLabel, EdgeReconnectAnchor, getSmoothStepPath, type EdgeProps } from '@xyflow/svelte';
+  import { BaseEdge, EdgeLabel, EdgeReconnectAnchor, getBezierPath, type EdgeProps } from '@xyflow/svelte';
 
   let { id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition,
     style, selected, data }: EdgeProps = $props();
 
-  const geometry = $derived(getSmoothStepPath({
+  // A soft bezier, like a patch cable: it reads as a flow from output to input.
+  const geometry = $derived(getBezierPath({
     sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition,
   }));
   let hovered = $state(false);
@@ -41,10 +42,11 @@
   :global(.svelte-flow__edge-path.hovered) { stroke-width:3 !important; opacity:1 !important; }
   :global(.svelte-flow__edge-path.reconnecting) { opacity:.15 !important; }
   .cable-remove {
-    display:grid; place-items:center; width:20px; height:20px; padding:0;
-    border:1px solid #3a4352; border-radius:50%; background:#181c23; color:#c8d0dd;
-    font-size:14px; line-height:1; cursor:pointer; pointer-events:all;
+    display:grid; place-items:center; width:20px; height:20px; min-height:0; padding:0;
+    border:1px solid var(--line-strong); border-radius:50%; background:var(--panel-raised); color:var(--text-2);
+    font-size:14px; line-height:1; cursor:pointer; pointer-events:all; box-shadow:0 2px 6px rgb(0 0 0 / 0.4);
+    transition:background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease);
   }
-  .cable-remove:hover { background:#361f22; border-color:#5a2e2c; color:#ffb3a8; }
+  .cable-remove:hover { background:color-mix(in srgb, var(--danger) 18%, var(--panel-raised)); border-color:color-mix(in srgb, var(--danger) 45%, transparent); color:var(--danger); }
   :global(.cable-end) { cursor:grab; }
 </style>
