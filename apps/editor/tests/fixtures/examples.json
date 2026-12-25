@@ -124,6 +124,26 @@
         }
       ],
       "format_version": 3,
+      "frames": [
+        {
+          "color": "amber",
+          "height": 490.0,
+          "id": "sources",
+          "label": "Sources",
+          "width": 244.0,
+          "x": -24.0,
+          "y": -56.0
+        },
+        {
+          "color": "violet",
+          "height": 368.0,
+          "id": "look",
+          "label": "Post FX",
+          "width": 244.0,
+          "x": 666.0,
+          "y": 64.0
+        }
+      ],
       "name": "First Composition",
       "nodes": [
         {

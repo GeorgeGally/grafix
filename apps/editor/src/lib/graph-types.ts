@@ -22,7 +22,7 @@ export interface NodeSpec {
   /** The choice setting that picks what the node is (shape, layout). */
   variant?: string;
 }
-export interface GraphNode { id: string; type: string; label?: string; version: number; params: Record<string, GraphParamValue>; ui: { x: number; y: number } }
+export interface GraphNode { id: string; type: string; label?: string; version: number; params: Record<string, GraphParamValue>; ui: { x: number; y: number; collapsed?: boolean } }
 export interface GraphEdge { from: { node: string; port: string }; to: { node: string; port: string } }
 export interface AnimationKey { time: number; value: number }
 export interface AnimationTrack {
@@ -38,7 +38,24 @@ export interface GraphDocument {
   edges: GraphEdge[];
   tracks?: AnimationTrack[];
   timeline?: { duration: number };
+  frames?: GraphFrame[];
 }
+/** A titled backdrop behind a group of cards; it only organises the graph. */
+export interface GraphFrame { id: string; label: string; color?: FrameColor; x: number; y: number; width: number; height: number }
+/** Matches graph_core::FRAME_COLORS. */
+export const FRAME_COLORS = ['grey', 'blue', 'teal', 'green', 'amber', 'rose', 'violet'] as const;
+export type FrameColor = typeof FRAME_COLORS[number];
+/** What a frame's flow node carries; edits go back through the callbacks. */
+export interface FrameData {
+  label: string;
+  color: FrameColor;
+  rename: (label: string) => void;
+  resized: () => void;
+  [key: string]: unknown;
+}
+export const FRAME_TINTS: Record<FrameColor, string> = {
+  grey: '#8a8f99', blue: '#5b9dff', teal: '#4fc1b6', green: '#7cc47f', amber: '#e0b46c', rose: '#ee7d93', violet: '#a98bf2',
+};
 export interface NodeExecutionStatus {
   id: string;
   state: 'active' | 'inactive' | 'partial' | 'incomplete' | 'unsupported';
@@ -50,6 +67,9 @@ export interface GraphCardData {
   execution?: NodeExecutionStatus;
   /** Number parameters a modifier drives: shown as sockets on the card. */
   driven?: string[];
+  /** Folded to its title bar. */
+  collapsed?: boolean;
+  toggle?: () => void;
   [key: string]: unknown;
 }
 export const PROJECT_STORAGE_KEY = 'grafix:graph:v1';

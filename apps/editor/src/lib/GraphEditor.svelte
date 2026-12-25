@@ -8,6 +8,7 @@
   } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
   import GraphNode from './GraphNode.svelte';
+  import FrameNode from './FrameNode.svelte';
   import CableEdge from './CableEdge.svelte';
   import {checkGlb, glbHash, readGlb, storeGlb, listStoredGlb,
     type StoredGlb} from './asset-store';
@@ -26,6 +27,7 @@
     type GraphDocument, type GraphNode as GraphRecord,
     type GraphCardData, type GraphEdge, type NodeSpec, type SpatialSelection, type GraphParamValue,
     type NodeExecutionStatus, type AnimationTrack, type PortSpec, PORT_COLORS,
+    FRAME_COLORS, FRAME_TINTS, type FrameData, type GraphFrame,
   } from './graph-types';
 
   let { ready = false, telemetry = null, suspended = false, lastMidi = null, viewport, onSpatialSelection, onSelect, onGraphChange, onPlay, onExample }: {
@@ -46,15 +48,22 @@
     onExample?: (document: GraphDocument) => void;
   } = $props();
   const { screenToFlowPosition, setCenter, getZoom, fitView } = useSvelteFlow();
+  // Graph zoom, so card and frame titles can stay readable far out.
+  let zoom = $state(1);
+  // Frames are flow nodes too, kept apart from cards by their id.
+  const FRAME_PREFIX = 'frame:';
+  const isFrame = (node: { id: string }) => node.id.startsWith(FRAME_PREFIX);
+  let selectedFrame = $state<string | null>(null);
   let flowElement: HTMLDivElement | undefined;
   let flowHeight = $state(0);
   // A short graph pane keeps its room for cards, not the minimap.
   const MINIMAP_ROOM = 360;
-  const nodeTypes = { grafix: GraphNode };
+  const nodeTypes = { grafix: GraphNode, frame: FrameNode };
   const edgeTypes = { cable: CableEdge };
 
   let initialized = $state(false);
   let doc = $state<GraphDocument | null>(null);
+  const frame = $derived(doc?.frames?.find((item) => item.id === selectedFrame) ?? null);
   let catalog = $state<NodeSpec[]>([]);
   let examples = $state<Example[]>([]);
   /** Parameter list opened by dropping a modifier's cable on a node. */
@@ -241,6 +250,9 @@
       class: reached.has(edge.source) && reached.has(edge.target) ? 'feeds' : undefined,
     }));
   });
+
+  // Picking a card anywhere (graph, viewport, timeline) leaves frame editing.
+  $effect(() => { if (selectedId) untrack(() => (selectedFrame = null)); });
 
   // A newly selected node's inspector starts at its top, not wherever the
   // previous node's inspector was scrolled to.
@@ -446,16 +458,30 @@
     return (type && PORT_COLORS[type]) ?? '#5d6b7c';
   }
   function syncFlow(document: GraphDocument) {
-    nodes = document.nodes.map((n) => ({
-      id: n.id, type: 'grafix', position: { ...n.ui },
+    // Frames sit far below every card, even a selected (raised) one.
+    // Typed as cards for the shared node list; `isFrame` tells them apart.
+    const frames = (document.frames ?? []).map((f) => ({
+      id: FRAME_PREFIX + f.id, type: 'frame', position: { x: f.x, y: f.y },
+      width: f.width, height: f.height, zIndex: -1001, selected: f.id === selectedFrame,
+      ariaLabel: 'Group ' + f.label,
+      data: {
+        label: f.label, color: f.color ?? 'grey',
+        rename: (label: string) => updateFrame(f.id, { label }),
+        resized: () => syncPositions(),
+      } satisfies FrameData,
+    })) as unknown as FlowNode<GraphCardData>[];
+    nodes = [...frames, ...document.nodes.map((n) => ({
+      id: n.id, type: 'grafix', position: { x: n.ui.x, y: n.ui.y },
       ariaLabel: nodeName(n),
       data: {
         spec: getSpec(n.type) ?? missingSpec(document, n),
         label: nodeName(n),
         execution: execution.find((status) => status.id === n.id),
         driven: getSpec(n.type) ? drivenParams(document, n, getSpec(n.type)) : [],
+        collapsed: !!n.ui.collapsed,
+        toggle: () => toggleCollapsed(n.id),
       },
-    }));
+    }))];
     edges = document.edges.map((e) => ({
       id: edgeId(e), source: e.from.node, sourceHandle: e.from.port,
       target: e.to.node, targetHandle: e.to.port, type: 'cable',
@@ -675,6 +701,7 @@
   // driven settings, see GraphNode) and follow the order of what they feed,
   // so cables cross as little as possible.
   function arrange(project: GraphDocument) {
+    const members = frameMembers(project);
     const depth = new Map(project.nodes.map((n) => [n.id, 0]));
     for (let step = 0; step < project.nodes.length; step++) {
       let changed = false;
@@ -706,12 +733,130 @@
       for (const node of nodes) {
         const spec = getSpec(node.type);
         const inputs = (spec?.inputs.length ?? 0) + drivenParams(project, node, spec).length;
-        const height = 36 + Math.max(inputs, spec?.outputs.length ?? 0, 1) * 24 + 12;
-        node.ui = { x: (last - column) * 230, y: top };
+        const height = node.ui.collapsed ? 36 : 36 + Math.max(inputs, spec?.outputs.length ?? 0, 1) * 24 + 12;
+        node.ui = { ...node.ui, x: (last - column) * 230, y: top };
         middle.set(node.id, top + height / 2);
         top += height + 24;
       }
     }
+    // Each frame wraps the cards it held before, wherever they went.
+    for (const item of project.frames ?? []) {
+      const cards = project.nodes.filter((node) => members.get(item.id)?.has(node.id));
+      if (cards.length) Object.assign(item, frameAround(project, cards));
+    }
+  }
+  /** Card size in graph units, as drawn. */
+  function cardBox(project: GraphDocument, node: GraphRecord) {
+    const flow = nodes.find((n) => n.id === node.id);
+    const spec = getSpec(node.type);
+    const inputs = (spec?.inputs.length ?? 0) + drivenParams(project, node, spec).length;
+    const height = node.ui.collapsed ? 36 : 36 + Math.max(inputs, spec?.outputs.length ?? 0, 1) * 24 + 12;
+    return { width: flow?.measured?.width ?? CARD_WIDTH, height: node.ui.collapsed ? 36 : flow?.measured?.height ?? height };
+  }
+  /** The cards whose centre lies on each frame. */
+  function frameMembers(project: GraphDocument): Map<string, Set<string>> {
+    const out = new Map<string, Set<string>>();
+    for (const item of project.frames ?? []) {
+      const inside = new Set<string>();
+      for (const node of project.nodes) {
+        const box = cardBox(project, node);
+        const cx = node.ui.x + box.width / 2, cy = node.ui.y + box.height / 2;
+        if (cx >= item.x && cx <= item.x + item.width && cy >= item.y && cy <= item.y + item.height) inside.add(node.id);
+      }
+      out.set(item.id, inside);
+    }
+    return out;
+  }
+  const FRAME_PAD = 24;
+  const FRAME_TITLE = 32;
+  function frameAround(project: GraphDocument, cards: GraphRecord[]) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const node of cards) {
+      const box = cardBox(project, node);
+      left = Math.min(left, node.ui.x); top = Math.min(top, node.ui.y);
+      right = Math.max(right, node.ui.x + box.width); bottom = Math.max(bottom, node.ui.y + box.height);
+    }
+    return {
+      x: Math.round(left - FRAME_PAD), y: Math.round(top - FRAME_PAD - FRAME_TITLE),
+      width: Math.round(right - left + FRAME_PAD * 2), height: Math.round(bottom - top + FRAME_PAD * 2 + FRAME_TITLE),
+    };
+  }
+  /** Wraps the selected cards (or the one being edited) in a titled frame. */
+  function frameSelection() {
+    if (!doc) return;
+    const picked = new Set(nodes.filter((n) => n.selected && !isFrame(n)).map((n) => n.id));
+    if (!picked.size && selectedId) picked.add(selectedId);
+    const cards = doc.nodes.filter((node) => picked.has(node.id));
+    if (!cards.length) return;
+    const next = clone(doc);
+    const taken = new Set((next.frames ?? []).map((item) => item.id));
+    let n = taken.size + 1;
+    while (taken.has('frame-' + n)) n++;
+    // Named for what it holds when that is one kind of node.
+    const kinds = [...new Set(cards.map((node) => getSpec(node.type)?.category ?? ''))];
+    const label = kinds.length === 1 && kinds[0] ? kinds[0] : 'Group';
+    next.frames = [...(next.frames ?? []), { id: 'frame-' + n, label, color: 'grey', ...frameAround(next, cards) }];
+    selectedFrame = 'frame-' + n;
+    selectedId = null;
+    if (open(next)) notice = 'Grouped ' + cards.length + (cards.length === 1 ? ' node' : ' nodes');
+  }
+  function updateFrame(id: string, patch: Partial<GraphFrame>) {
+    if (!doc) return;
+    const next = clone(doc);
+    const item = next.frames?.find((candidate) => candidate.id === id);
+    if (!item) return;
+    Object.assign(item, patch);
+    open(next);
+  }
+  function deleteFrame(id: string) {
+    if (!doc) return;
+    const next = clone(doc);
+    next.frames = (next.frames ?? []).filter((item) => item.id !== id);
+    if (!next.frames.length) delete next.frames;
+    if (selectedFrame === id) selectedFrame = null;
+    if (open(next)) notice = 'Removed group; its nodes stay';
+  }
+  function toggleCollapsed(id: string) {
+    if (!doc) return;
+    const next = clone(doc);
+    const node = next.nodes.find((candidate) => candidate.id === id);
+    if (!node) return;
+    if (node.ui.collapsed) delete node.ui.collapsed; else node.ui.collapsed = true;
+    open(next);
+  }
+  // Dragging a frame carries the cards (and smaller frames) on it.
+  let carried: { id: string; start: { x: number; y: number }; items: Map<string, { x: number; y: number }> } | null = null;
+  function nodeDragStart({ targetNode }: { targetNode: FlowNode | null }) {
+    carried = null;
+    if (!targetNode || !isFrame(targetNode)) return;
+    const width = targetNode.width ?? targetNode.measured?.width ?? 0;
+    const height = targetNode.height ?? targetNode.measured?.height ?? 0;
+    const { x, y } = targetNode.position;
+    const items = new Map<string, { x: number; y: number }>();
+    for (const node of nodes) {
+      if (node.id === targetNode.id || node.selected) continue;
+      const w = node.width ?? node.measured?.width ?? CARD_WIDTH;
+      const h = node.height ?? node.measured?.height ?? 36;
+      const inside = isFrame(node)
+        ? node.position.x >= x && node.position.y >= y && node.position.x + w <= x + width && node.position.y + h <= y + height
+        : node.position.x + w / 2 >= x && node.position.x + w / 2 <= x + width && node.position.y + h / 2 >= y && node.position.y + h / 2 <= y + height;
+      if (inside) items.set(node.id, { ...node.position });
+    }
+    carried = { id: targetNode.id, start: { x, y }, items };
+  }
+  function nodeDrag({ targetNode }: { targetNode: FlowNode | null }) {
+    const carry = carried;
+    if (!carry || !targetNode || targetNode.id !== carry.id || !carry.items.size) return;
+    const dx = targetNode.position.x - carry.start.x;
+    const dy = targetNode.position.y - carry.start.y;
+    nodes = nodes.map((node) => {
+      const from = carry.items.get(node.id);
+      return from ? { ...node, position: { x: from.x + dx, y: from.y + dy } } : node;
+    });
+  }
+  function nodeDragStop() {
+    carried = null;
+    syncPositions();
   }
   function arrangeGraph() {
     if (!doc) return;
@@ -972,9 +1117,15 @@
   }
   function onDeleted(deleted: { nodes: FlowNode<GraphCardData>[]; edges: FlowEdge[] }) {
     if (!doc) return;
-    const removedNodes = new Set(deleted.nodes.map((n) => n.id));
+    const removedNodes = new Set(deleted.nodes.filter((n) => !isFrame(n)).map((n) => n.id));
+    const removedFrames = new Set(deleted.nodes.filter(isFrame).map((n) => n.id.slice(FRAME_PREFIX.length)));
     const removedEdges = new Set(deleted.edges.map((e) => e.id));
     const next = clone(doc);
+    if (removedFrames.size) {
+      next.frames = (next.frames ?? []).filter((item) => !removedFrames.has(item.id));
+      if (!next.frames.length) delete next.frames;
+      if (selectedFrame && removedFrames.has(selectedFrame)) selectedFrame = null;
+    }
     next.nodes = next.nodes.filter((n) => !removedNodes.has(n.id));
     next.tracks = (next.tracks ?? []).filter((track) => !removedNodes.has(track.node));
     next.edges = next.edges.filter((e) => !removedNodes.has(e.from.node) &&
@@ -1091,7 +1242,19 @@
     for (const record of next.nodes) {
       const node = nodes.find((n) => n.id === record.id);
       if (node && (record.ui.x !== node.position.x || record.ui.y !== node.position.y)) {
-        record.ui = { ...node.position }; moved = true;
+        record.ui = { ...record.ui, x: node.position.x, y: node.position.y }; moved = true;
+      }
+    }
+    for (const item of next.frames ?? []) {
+      const node = nodes.find((n) => n.id === FRAME_PREFIX + item.id);
+      if (!node) continue;
+      const box = {
+        x: Math.round(node.position.x), y: Math.round(node.position.y),
+        width: Math.round(node.width ?? node.measured?.width ?? item.width),
+        height: Math.round(node.height ?? node.measured?.height ?? item.height),
+      };
+      if (box.x !== item.x || box.y !== item.y || box.width !== item.width || box.height !== item.height) {
+        Object.assign(item, box); moved = true;
       }
     }
     if (moved) {
@@ -1428,6 +1591,8 @@
       engine.frameNode(selected.id);
     } else if (!modifier && !event.altKey && event.key.toLowerCase() === 'p' && doc) {
       event.preventDefault(); onPlay?.();
+    } else if (modifier && event.key.toLowerCase() === 'g') {
+      event.preventDefault(); frameSelection();
     } else if (modifier && event.key.toLowerCase() === 'd') {
       event.preventDefault(); duplicate();
     } else if (modifier && event.key.toLowerCase() === 'c' && selected) {
@@ -1459,6 +1624,8 @@
     <span class="sep" aria-hidden="true"></span>
     <button onclick={() => showCommand()} disabled={!doc} title="Add node (Tab)">Add node</button>
     <button onclick={arrangeGraph} disabled={!doc}>Arrange</button>
+    <button onclick={frameSelection} disabled={!doc || (!selectedId && !nodes.some((n) => n.selected && !isFrame(n)))}
+      title="Group the selected nodes (⌘G)">Group</button>
     <span class="spacer">
       {#if error}<span class="bar-error" role="alert" title={error}>{error}</span>
       {:else if notice}<span class="status" role="status">{notice}</span>{/if}
@@ -1547,6 +1714,7 @@
     <div class="flow" role="application" aria-label="Node graph canvas" bind:this={flowElement}
       bind:clientHeight={flowHeight}
       class:cable-drag={!!cableDrag.current}
+      class:far={zoom < 0.6} style:--zoom={zoom}
       style:--drag-color={cableDrag.current ? PORT_COLORS[cableDrag.current.type] : undefined}
       ondragover={dragOver} ondrop={drop}
       onpointermove={trackGraphPointer} onpointerleave={() => (graphPointer = null)}>
@@ -1562,9 +1730,16 @@
           onreconnect={reconnect}
           onreconnectend={reconnectEnd}
           ondelete={onDeleted}
-          onnodeclick={({ node }) => (selectedId = node.id)}
-          onpaneclick={() => (selectedId = null)}
-          onnodedragstop={syncPositions}>
+          elevateNodesOnSelect={false}
+          onnodeclick={({ node }) => {
+            if (isFrame(node)) { selectedFrame = node.id.slice(FRAME_PREFIX.length); selectedId = null; }
+            else { selectedId = node.id; selectedFrame = null; }
+          }}
+          onpaneclick={() => { selectedId = null; selectedFrame = null; }}
+          onmove={(_, viewport) => (zoom = viewport.zoom)}
+          onnodedragstart={nodeDragStart}
+          onnodedrag={nodeDrag}
+          onnodedragstop={nodeDragStop}>
           <Background variant={BackgroundVariant.Lines} gap={24} lineWidth={1}/>
           <Controls/>
           {#if flowHeight >= MINIMAP_ROOM}<MiniMap pannable zoomable width={148} height={96} bgColor="#12161c"
@@ -1908,6 +2083,23 @@
           </section>
         {/if}
         <div class="actions"><button class="danger" onclick={remove}>Delete node</button></div>
+      {:else if frame}
+        <div class="inspector-head frame-head">
+          <div class="title-row">
+            <i class="type" style:background={FRAME_TINTS[frame.color ?? 'grey']}></i>
+            <input class="node-title" aria-label="Group name" value={frame.label} maxlength="80"
+              onkeydown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+              onchange={(event) => { const label = event.currentTarget.value.trim(); if (label) updateFrame(frame.id, { label }); }}/>
+          </div>
+        </div>
+        <div class="frame-colors" role="radiogroup" aria-label="Group colour">
+          {#each FRAME_COLORS as color (color)}
+            <button role="radio" aria-checked={(frame.color ?? 'grey') === color} aria-label={color}
+              class="swatch" class:on={(frame.color ?? 'grey') === color} style:--swatch={FRAME_TINTS[color]}
+              onclick={() => updateFrame(frame.id, { color })}></button>
+          {/each}
+        </div>
+        <div class="actions"><button class="danger" onclick={() => deleteFrame(frame.id)}>Delete group</button></div>
       {:else}
         <p class="empty">Select a node to edit it.</p>
       {/if}
@@ -2086,6 +2278,10 @@
 .material-target small { color:var(--muted); font-size:11px; }
 
 h4 { font-size:12px; }
+.frame-colors { display:flex; gap:8px; padding:12px 16px 16px; }
+.swatch { width:24px; height:24px; min-height:0; padding:0; border-radius:50%; background:var(--swatch); border:2px solid transparent; box-shadow:inset 0 0 0 1px rgb(0 0 0 / .25); }
+.swatch:hover:not(:disabled) { background:var(--swatch); border-color:var(--line-strong); }
+.swatch.on { border-color:var(--text); }
 .transform-controls, .animation-tracks { margin-top:16px; }
 .animation-tracks h4 { display:flex; align-items:center; height:28px; margin:0 -16px 4px; padding:0 16px; background:var(--panel-raised); border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
 .parameter-group { margin-top:16px; padding-bottom:4px; }

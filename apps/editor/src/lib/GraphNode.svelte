@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Handle, Position, type NodeProps } from '@xyflow/svelte';
+  import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/svelte';
   import { PORT_COLORS, type GraphCardData, type PortType } from './graph-types';
   import { accepts, cableDrag } from './connection-drag.svelte';
 
@@ -7,6 +7,17 @@
   const spec = $derived((data as GraphCardData).spec);
   const execution = $derived((data as GraphCardData).execution);
   const label = $derived((data as GraphCardData).label || spec.title);
+  // A folded card is only its title bar; every socket sits on its edge.
+  const collapsed = $derived(!!(data as GraphCardData).collapsed);
+  const toggle = $derived((data as GraphCardData).toggle);
+  // Sockets move when the card folds: tell the flow, but not on first draw,
+  // which it measures itself (an early update would cancel its first fit).
+  const updateInternals = useUpdateNodeInternals();
+  let wasCollapsed: boolean | undefined;
+  $effect(() => {
+    if (wasCollapsed !== undefined && wasCollapsed !== collapsed) updateInternals(id);
+    wasCollapsed = collapsed;
+  });
   // Every number parameter is also a socket; the ones a modifier drives
   // show on the card so their cables have somewhere to land.
   const driven = $derived((data as GraphCardData).driven ?? []);
@@ -25,7 +36,7 @@
   const HEAD = 36;
   const ROW = 24;
   const handleStyle = (i: number, color: string, side: 'left' | 'right') =>
-    `top:${HEAD + 6 + i * ROW + ROW / 2}px; ${side}:-6px; background:${color}; --port-color:${color};`;
+    `top:${collapsed ? HEAD / 2 : HEAD + 6 + i * ROW + ROW / 2}px; ${side}:-6px; background:${color}; --port-color:${color};`;
   // While a cable is dragged, sockets that would take it light up and the
   // rest step back.
   const fit = (side: 'source' | 'target', type: PortType) => {
@@ -35,7 +46,7 @@
   };
 </script>
 
-<div class="node" class:selected class:inactive={execution?.state === 'inactive'}
+<div class="node" class:selected class:collapsed class:inactive={execution?.state === 'inactive'}
   class:partial={execution?.state === 'partial'} style:--rows={rows}
   style:--type-color={PORT_COLORS[spec.outputs[0]?.data_type] ?? 'var(--faint)'}
   title={execution?.message}>
@@ -43,6 +54,13 @@
     <i class="type" aria-hidden="true"></i>
     <strong>{label}</strong>
     {#if status}<small class="status">{status}</small>{/if}
+    {#if toggle}
+      <button type="button" class="fold nodrag" aria-label={(collapsed ? 'Unfold ' : 'Fold ') + label}
+        aria-expanded={!collapsed} title={collapsed ? 'Unfold' : 'Fold'}
+        onclick={(event) => { event.stopPropagation(); toggle(); }}>
+        <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
+      </button>
+    {/if}
   </div>
   <div class="ports">
     <div>
@@ -89,6 +107,23 @@
     transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), opacity var(--fast) var(--ease);
   }
   .node:hover { border-color: #3a3d45; }
+  .node.collapsed { min-height: 36px; }
+  .node.collapsed .head { border-bottom-color: transparent; border-radius: calc(var(--r-md) - 1px); }
+  .node.collapsed .ports { height: 0; padding: 0; overflow: visible; }
+  .node.collapsed .port { height: 0; }
+  .node.collapsed .port span { display: none; }
+  .fold {
+    flex: none; display: grid; place-items: center; width: 20px; height: 20px; min-height: 0; padding: 0; margin-right: -6px;
+    color: var(--muted); background: transparent; border: 0; border-radius: var(--r-sm); opacity: 0;
+    transition: opacity var(--fast) var(--ease), background-color var(--fast) var(--ease);
+  }
+  .fold svg { fill: none; stroke: currentColor; stroke-width: 1.5; transition: transform var(--fast) var(--ease); }
+  .node.collapsed .fold svg { transform: rotate(-90deg); }
+  .node:hover .fold, .node.selected .fold, .node.collapsed .fold, .fold:focus-visible { opacity: 1; }
+  .fold:hover { color: var(--text); background: rgb(255 255 255 / 0.08); }
+  /* Far out, titles grow so they stay readable and socket names step back. */
+  .head strong { font-size: clamp(12px, calc(11px / var(--zoom, 1)), 28px); }
+  :global(.flow.far) .port span, :global(.flow.far) .status { opacity: 0; }
   .node.inactive { opacity: 0.55; }
   .node.partial { border-color: #5a4a30; }
   .node.selected {
@@ -119,7 +154,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12px;
     font-weight: 600;
   }
   .status {

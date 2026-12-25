@@ -103,6 +103,7 @@ impl Build {
             edges: std::mem::take(&mut self.edges),
             tracks: std::mem::take(&mut self.tracks),
             timeline: Some(crate::Timeline { duration }),
+            frames: Vec::new(),
         }
     }
 }

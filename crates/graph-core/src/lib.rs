@@ -51,6 +51,27 @@ pub struct Document {
     /// Loop length of the timeline. Missing in older projects.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeline: Option<Timeline>,
+    /// Titled backdrops the editor draws behind groups of nodes. They only
+    /// organise the graph; evaluation ignores them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frames: Vec<NodeFrame>,
+}
+
+/// Colours a frame may take, muted so cards stay readable on top.
+pub const FRAME_COLORS: &[&str] = &["grey", "blue", "teal", "green", "amber", "rose", "violet"];
+
+/// A titled rectangle in graph space, drawn behind the nodes it covers.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct NodeFrame {
+    pub id: String,
+    pub label: String,
+    /// One of `FRAME_COLORS`; empty means grey.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub color: String,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
@@ -121,6 +142,9 @@ fn one() -> u32 {
 pub struct Position {
     pub x: f32,
     pub y: f32,
+    /// The card is folded to its title bar in the editor.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub collapsed: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -384,7 +408,7 @@ impl Node {
             type_id: type_id.into(),
             version: 1,
             params,
-            ui: Position { x, y },
+            ui: Position { x, y, collapsed: false },
         }
     }
 
@@ -448,6 +472,28 @@ impl Document {
             edges,
             tracks: Vec::new(),
             timeline: None,
+            // Titled backdrops group what the scene is made of and the look
+            // laid over it, so the first graph reads at a glance.
+            frames: vec![
+                NodeFrame {
+                    id: "sources".into(),
+                    label: "Sources".into(),
+                    color: "amber".into(),
+                    x: -24.0,
+                    y: -56.0,
+                    width: 244.0,
+                    height: 490.0,
+                },
+                NodeFrame {
+                    id: "look".into(),
+                    label: "Post FX".into(),
+                    color: "violet".into(),
+                    x: 666.0,
+                    y: 64.0,
+                    width: 244.0,
+                    height: 368.0,
+                },
+            ],
         }
     }
 }

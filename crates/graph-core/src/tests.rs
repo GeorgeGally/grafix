@@ -1398,3 +1398,47 @@ fn the_clone_garden_example_uses_every_new_layout() {
         CloneDistribution::Line
     );
 }
+
+#[test]
+fn frames_and_folded_cards_round_trip_and_bad_frames_are_rejected() {
+    let mut doc = Document::demo();
+    doc.frames.clear();
+    node_mut(&mut doc, "bloom").ui.collapsed = true;
+    doc.frames.push(NodeFrame {
+        id: "post".into(),
+        label: "Post FX".into(),
+        color: "violet".into(),
+        x: -20.0,
+        y: -40.0,
+        width: 320.0,
+        height: 240.0,
+    });
+    let saved = serde_json::to_string(&doc).unwrap();
+    let opened = Document::from_json(&saved).unwrap();
+    assert_eq!(opened, doc);
+    assert!(opened.node("bloom").unwrap().ui.collapsed);
+    // A card that is not folded and a graph without frames save as before.
+    let mut bare = Document::demo();
+    bare.frames.clear();
+    let plain = serde_json::to_value(bare).unwrap();
+    assert!(plain.get("frames").is_none());
+    assert!(plain["nodes"][0]["ui"].get("collapsed").is_none());
+
+    // Frames only organise the graph: evaluation is unchanged.
+    let live = LiveInputs::default();
+    assert_eq!(at(&opened, 1.0, &live).0, at(&Document::demo(), 1.0, &live).0);
+
+    let broken = |change: fn(&mut NodeFrame)| {
+        let mut bad = doc.clone();
+        change(&mut bad.frames[0]);
+        validate(&bad).is_err()
+    };
+    assert!(broken(|f| f.width = 10.0));
+    assert!(broken(|f| f.x = f32::NAN));
+    assert!(broken(|f| f.color = "neon".into()));
+    assert!(broken(|f| f.id.clear()));
+    assert!(broken(|f| f.label = "x".repeat(81)));
+    let mut twice = doc.clone();
+    twice.frames.push(doc.frames[0].clone());
+    assert!(validate(&twice).is_err());
+}
