@@ -123,7 +123,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "First Composition",
       "nodes": [
         {
@@ -240,8 +240,10 @@
           "params": {
             "animate": "on",
             "auto_size": true,
+            "columns": 10.0,
             "count": 2000,
             "height": 4.0,
+            "layers": 1.0,
             "layout": "sphere",
             "mode": "custom",
             "position_x": 0.0,
@@ -251,6 +253,7 @@
             "rotation_x": 0.0,
             "rotation_y": 0.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
@@ -491,7 +494,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "Particle Fountain",
       "nodes": [
         {
@@ -935,7 +938,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "Signal Garden",
       "nodes": [
         {
@@ -1062,8 +1065,10 @@
           "params": {
             "animate": "off",
             "auto_size": false,
+            "columns": 10.0,
             "count": 420.0,
             "height": 5.0,
+            "layers": 1.0,
             "layout": "spiral",
             "mode": "builtin",
             "position_x": 0.0,
@@ -1073,6 +1078,7 @@
             "rotation_x": 0.0,
             "rotation_y": 0.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
@@ -1417,7 +1423,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "Bass Bloom",
       "nodes": [
         {
@@ -1559,8 +1565,10 @@
           "params": {
             "animate": "on",
             "auto_size": true,
+            "columns": 10.0,
             "count": 3000.0,
             "height": 4.0,
+            "layers": 1.0,
             "layout": "sphere",
             "mode": "custom",
             "position_x": 0.0,
@@ -1570,6 +1578,7 @@
             "rotation_x": 0.0,
             "rotation_y": 0.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
@@ -1884,7 +1893,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "Light Rig",
       "nodes": [
         {
@@ -2047,8 +2056,10 @@
           "params": {
             "animate": "off",
             "auto_size": false,
+            "columns": 10.0,
             "count": 10.0,
             "height": 4.0,
+            "layers": 1.0,
             "layout": "ring",
             "mode": "builtin",
             "position_x": 0.0,
@@ -2058,6 +2069,7 @@
             "rotation_x": 0.0,
             "rotation_y": 0.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
@@ -2469,7 +2481,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "Fog Field",
       "nodes": [
         {
@@ -2596,8 +2608,10 @@
           "params": {
             "animate": "off",
             "auto_size": false,
+            "columns": 10.0,
             "count": 10.0,
             "height": 4.0,
+            "layers": 1.0,
             "layout": "ring",
             "mode": "builtin",
             "position_x": 0.0,
@@ -2607,6 +2621,7 @@
             "rotation_x": 0.0,
             "rotation_y": 0.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
@@ -2625,8 +2640,10 @@
           "params": {
             "animate": "off",
             "auto_size": false,
+            "columns": 10.0,
             "count": 20.0,
             "height": 4.0,
+            "layers": 1.0,
             "layout": "ring",
             "mode": "builtin",
             "position_x": 0.0,
@@ -2636,6 +2653,7 @@
             "rotation_x": 0.0,
             "rotation_y": 7.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
@@ -2654,8 +2672,10 @@
           "params": {
             "animate": "off",
             "auto_size": false,
+            "columns": 10.0,
             "count": 30.0,
             "height": 4.0,
+            "layers": 1.0,
             "layout": "ring",
             "mode": "builtin",
             "position_x": 0.0,
@@ -2665,6 +2685,7 @@
             "rotation_x": 0.0,
             "rotation_y": 14.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
@@ -2683,8 +2704,10 @@
           "params": {
             "animate": "off",
             "auto_size": false,
+            "columns": 10.0,
             "count": 40.0,
             "height": 4.0,
+            "layers": 1.0,
             "layout": "ring",
             "mode": "builtin",
             "position_x": 0.0,
@@ -2694,6 +2717,7 @@
             "rotation_x": 0.0,
             "rotation_y": 21.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
@@ -2970,7 +2994,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "Texture Lab",
       "nodes": [
         {
@@ -3508,7 +3532,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "Type Specimen",
       "nodes": [
         {
@@ -3940,7 +3964,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "Kaleido Grade",
       "nodes": [
         {
@@ -4081,8 +4105,10 @@
           "params": {
             "animate": "on",
             "auto_size": false,
+            "columns": 10.0,
             "count": 1500.0,
             "height": 4.0,
+            "layers": 1.0,
             "layout": "sphere",
             "mode": "custom",
             "position_x": 0.0,
@@ -4092,6 +4118,7 @@
             "rotation_x": 0.0,
             "rotation_y": 0.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
@@ -4369,7 +4396,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "Echoes",
       "nodes": [
         {
@@ -4496,8 +4523,10 @@
           "params": {
             "animate": "off",
             "auto_size": false,
+            "columns": 10.0,
             "count": 12.0,
             "height": 4.0,
+            "layers": 1.0,
             "layout": "ring",
             "mode": "custom",
             "position_x": 0.0,
@@ -4507,6 +4536,7 @@
             "rotation_x": 0.0,
             "rotation_y": 0.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,
@@ -4713,7 +4743,7 @@
           }
         }
       ],
-      "format_version": 2,
+      "format_version": 3,
       "name": "Liquid Metal",
       "nodes": [
         {
@@ -4906,8 +4936,10 @@
           "params": {
             "animate": "off",
             "auto_size": false,
+            "columns": 10.0,
             "count": 1500.0,
             "height": 4.0,
+            "layers": 1.0,
             "layout": "sphere",
             "mode": "custom",
             "position_x": 0.0,
@@ -4917,6 +4949,7 @@
             "rotation_x": 0.0,
             "rotation_y": 0.0,
             "rotation_z": 0.0,
+            "rows": 10.0,
             "scale_x": 1.0,
             "scale_y": 1.0,
             "scale_z": 1.0,

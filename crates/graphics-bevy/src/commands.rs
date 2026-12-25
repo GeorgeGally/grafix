@@ -540,6 +540,7 @@ fn bench_clones(request: InstancingRequest, graph: Vec<CloneSetDesc>) -> Vec<Clo
         auto_size: true,
         radius: 3.4,
         spacing: 0.7,
+        grid: [10, 10, 1],
         height: 4.0,
         turns: 4.0,
         transform: Spatial::default(),

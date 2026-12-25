@@ -86,7 +86,10 @@ One **Geometry** node makes every primitive: pick its **Shape** (cube,
 sphere, cylinder, cone, plane, torus or text) in the inspector, which then
 shows that shape's own settings. Changing the shape keeps the node's cables
 and the settings shapes share. One **Cloner** does the same for layouts
-(sphere, grid, ring, spiral). Searching the palette for a shape or layout,
+(sphere, grid, ring, spiral). A grid is set by its **Columns**, **Rows** and
+**Layers**, so it is always complete; a new one is a flat 10 x 10 square
+standing on the floor, and grids saved before open as the flat square nearest
+their old count (64 copies become 8 x 8). Searching the palette for a shape or layout,
 such as "torus", adds a node already set to it. Projects saved with the
 older separate Cube, Sphere or Grid Cloner nodes open unchanged.
 The **Scene** inspector now owns the demo grid and ambient light controls.

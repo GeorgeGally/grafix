@@ -992,7 +992,48 @@
         "kind": "number",
         "max": 100000.0,
         "min": 0.0,
-        "name": "count"
+        "name": "count",
+        "shown_for": [
+          "sphere",
+          "ring",
+          "spiral"
+        ]
+      },
+      {
+        "default": 10.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 100.0,
+        "min": 1.0,
+        "name": "columns",
+        "shown_for": [
+          "grid"
+        ]
+      },
+      {
+        "default": 10.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 100.0,
+        "min": 1.0,
+        "name": "rows",
+        "shown_for": [
+          "grid"
+        ]
+      },
+      {
+        "default": 1.0,
+        "group": "General",
+        "integer": true,
+        "kind": "number",
+        "max": 100.0,
+        "min": 1.0,
+        "name": "layers",
+        "shown_for": [
+          "grid"
+        ]
       },
       {
         "default": 3.4,

@@ -139,9 +139,20 @@ pub(crate) fn mode_of(desc: &CloneSetDesc) -> InstancingMode {
     }
 }
 
-/// Clones actually drawn for `desc`.
+/// Clones actually drawn for `desc`. A grid past the mode's limit drops
+/// whole layers (or whole rows), so what is drawn stays complete.
 pub(crate) fn drawn_count(desc: &CloneSetDesc) -> u32 {
-    desc.count.min(mode_of(desc).max_count())
+    let limit = mode_of(desc).max_count();
+    if desc.count <= limit || desc.distribution != CloneDistribution::Grid {
+        return desc.count.min(limit);
+    }
+    let [columns, rows, _] = desc.grid.map(|n| n.max(1));
+    let unit = if columns * rows <= limit {
+        columns * rows
+    } else {
+        columns
+    };
+    limit - limit % unit
 }
 
 /// Deterministic layout as (position, uniform scale, 0..1 phase). With
@@ -152,6 +163,7 @@ pub(crate) fn layout(
     distribution: CloneDistribution,
     radius: f32,
     spacing: f32,
+    grid: [u32; 3],
     height: f32,
     turns: f32,
     auto_size: bool,
@@ -162,7 +174,13 @@ pub(crate) fn layout(
     } else {
         1.0
     };
-    let side = (count.max(1) as f32).cbrt().ceil() as u32;
+    // Columns along x and layers back along z, centred on the cloner; rows
+    // climb from the floor, the lowest half a spacing up, so no copy is
+    // buried in it.
+    let columns = grid[0].max(1);
+    let rows = grid[1].max(1);
+    let layers = count.div_ceil(columns * rows).max(1);
+    let center = Vec3::new((columns - 1) as f32, -1.0, (layers - 1) as f32) * 0.5;
     (0..count).map(move |i| {
         let t = (i as f32 + 0.5) / count as f32;
         let h = (i.wrapping_mul(2_654_435_761) >> 8) as f32 / 16_777_216.0;
@@ -176,15 +194,12 @@ pub(crate) fn layout(
                     + Vec3::Y * 1.0
             }
             CloneDistribution::Grid => {
-                let x = i % side;
-                let y = (i / side) % side;
-                let z = i / (side * side);
-                let center = (side as f32 - 1.0) * 0.5;
-                Vec3::new(
-                    (x as f32 - center) * spacing,
-                    (y as f32 - center) * spacing + 1.0,
-                    (z as f32 - center) * spacing,
-                )
+                let cell = Vec3::new(
+                    (i % columns) as f32,
+                    ((i / columns) % rows) as f32,
+                    (i / (columns * rows)) as f32,
+                );
+                (cell - center) * spacing
             }
             CloneDistribution::Radial => {
                 let angle = TAU * i as f32 / count as f32;
@@ -393,6 +408,7 @@ fn spawn_set(
         desc.distribution,
         desc.radius,
         desc.spacing,
+        desc.grid,
         desc.height,
         desc.turns,
         desc.auto_size,
@@ -609,7 +625,7 @@ mod tests {
 
     #[test]
     fn each_distribution_is_finite_deterministic_and_distinct() {
-        let points = |d| layout(27, d, 3.4, 1.25, 4.0, 3.0, true).collect::<Vec<_>>();
+        let points = |d| layout(27, d, 3.4, 1.25, [3, 3, 3], 4.0, 3.0, true).collect::<Vec<_>>();
         let grid = points(CloneDistribution::Grid);
         let radial = points(CloneDistribution::Radial);
         let sphere = points(CloneDistribution::Fibonacci);
@@ -626,15 +642,111 @@ mod tests {
                 .all(|(p, s, h)| p.is_finite() && s.is_finite() && h.is_finite())
         );
         assert_eq!(
-            layout(0, CloneDistribution::Grid, 3.4, 1.25, 4.0, 3.0, true).count(),
+            layout(
+                0,
+                CloneDistribution::Grid,
+                3.4,
+                1.25,
+                [3, 3, 3],
+                4.0,
+                3.0,
+                true
+            )
+            .count(),
             0
         );
     }
 
     #[test]
+    fn a_grid_is_complete_and_centred_on_every_axis() {
+        // 4 columns x 3 rows x 2 layers, spacing 0.5.
+        let points: Vec<Vec3> = layout(
+            24,
+            CloneDistribution::Grid,
+            3.4,
+            0.5,
+            [4, 3, 2],
+            4.0,
+            3.0,
+            false,
+        )
+        .map(|(p, _, _)| p)
+        .collect();
+        let axis = |f: fn(&Vec3) -> f32| {
+            let mut values: Vec<f32> = points.iter().map(f).collect();
+            values.sort_by(f32::total_cmp);
+            values.dedup_by(|a, b| (*a - *b).abs() < 1e-5);
+            values
+        };
+        assert_eq!(axis(|p| p.x), vec![-0.75, -0.25, 0.25, 0.75]);
+        assert_eq!(axis(|p| p.y), vec![0.25, 0.75, 1.25]);
+        assert_eq!(axis(|p| p.z), vec![-0.25, 0.25]);
+        // Every cell is filled exactly once.
+        for (i, a) in points.iter().enumerate() {
+            assert!(points[i + 1..].iter().all(|b| a.distance(*b) > 1e-4));
+        }
+        // The default grid is one flat 10 x 10 wall facing the camera (no depth),
+        // standing on the floor.
+        let wall: Vec<Vec3> = layout(
+            100,
+            CloneDistribution::Grid,
+            3.4,
+            0.7,
+            [10, 10, 1],
+            4.0,
+            3.0,
+            false,
+        )
+        .map(|(p, _, _)| p)
+        .collect();
+        assert!(wall.iter().all(|p| p.z.abs() < 1e-5));
+        let (low, high) = wall
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(l, h), p| (l.min(p.y), h.max(p.y)));
+        assert!((low - 0.35).abs() < 1e-4 && (high - 6.65).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_grid_past_the_mode_limit_drops_whole_layers() {
+        let desc = |grid: [u32; 3], mode: &str| CloneSetDesc {
+            distribution: CloneDistribution::Grid,
+            count: grid.iter().product(),
+            grid,
+            mode: mode.into(),
+            id: "grid".into(),
+            animate: false,
+            auto_size: false,
+            radius: 3.4,
+            spacing: 0.7,
+            height: 4.0,
+            turns: 4.0,
+            transform: graph_core::Spatial::default(),
+            source_transform: graph_core::Spatial::default(),
+            shape: ShapeDesc::cube(),
+            material: None,
+            random: None,
+            noise: None,
+        };
+        // Unbatched draws at most 10,000: 30 x 30 x 20 keeps 11 whole layers.
+        assert_eq!(drawn_count(&desc([30, 30, 20], "unbatched")), 9_900);
+        // A single layer larger than the limit keeps whole rows.
+        assert_eq!(drawn_count(&desc([100, 100, 2], "unbatched")), 10_000);
+        assert_eq!(drawn_count(&desc([10, 10, 1], "custom")), 100);
+    }
+
+    #[test]
     fn a_spiral_climbs_its_height_on_its_radius() {
-        let points: Vec<_> =
-            layout(400, CloneDistribution::Spiral, 2.0, 0.7, 6.0, 5.0, false).collect();
+        let points: Vec<_> = layout(
+            400,
+            CloneDistribution::Spiral,
+            2.0,
+            0.7,
+            [10, 10, 1],
+            6.0,
+            5.0,
+            false,
+        )
+        .collect();
         // Without auto size every copy keeps its source's size.
         assert!(points.iter().all(|(_, size, _)| *size == 1.0));
         let lowest = points.iter().map(|p| p.0.y).fold(f32::MAX, f32::min);
