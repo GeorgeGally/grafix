@@ -163,10 +163,9 @@ fn own_count(desc: &CloneSetDesc, limit: u32) -> u32 {
 /// for the whole nested set, fewer outer copies when the product would pass
 /// the limit. `placements` lays out exactly this many.
 fn set_count(desc: &CloneSetDesc, limit: u32) -> u32 {
-    let inner = desc
-        .nested
-        .as_deref()
-        .map_or(1, |inner| set_count(inner, limit.min(InstancingMode::Custom.max_count())));
+    let inner = desc.nested.as_deref().map_or(1, |inner| {
+        set_count(inner, limit.min(InstancingMode::Custom.max_count()))
+    });
     own_count(desc, limit / inner.max(1)) * inner
 }
 
@@ -373,15 +372,19 @@ pub(crate) fn placements(
             spatial_rotation(group),
             Vec3::from_array(group.scale),
         );
-        placements(inner, limit.min(InstancingMode::Custom.max_count()), surfaces)
-            .into_iter()
-            .map(|p| Placement {
-                position: offset + turn * (p.position * size),
-                rotation: turn * p.rotation,
-                scale: p.scale * size.max_element(),
-                phase: p.phase,
-            })
-            .collect::<Vec<_>>()
+        placements(
+            inner,
+            limit.min(InstancingMode::Custom.max_count()),
+            surfaces,
+        )
+        .into_iter()
+        .map(|p| Placement {
+            position: offset + turn * (p.position * size),
+            rotation: turn * p.rotation,
+            scale: p.scale * size.max_element(),
+            phase: p.phase,
+        })
+        .collect::<Vec<_>>()
     });
     let each = inner.as_ref().map_or(1, |set| set.len().max(1)) as u32;
     let own = layout(desc, own_count(desc, limit / each), &surfaces(desc));
