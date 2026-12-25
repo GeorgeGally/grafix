@@ -159,20 +159,20 @@ fn own_count(desc: &CloneSetDesc, limit: u32) -> u32 {
     limit - limit % unit
 }
 
-/// Copies one placement of a nested set stands for: the whole inner set.
-fn inner_count(desc: &CloneSetDesc) -> u32 {
-    desc.nested.as_deref().map_or(1, |inner| {
-        own_count(inner, InstancingMode::Custom.max_count()) * inner_count(inner)
-    })
+/// Copies `desc` draws under `limit` in all: its own copies each standing
+/// for the whole nested set, fewer outer copies when the product would pass
+/// the limit. `placements` lays out exactly this many.
+fn set_count(desc: &CloneSetDesc, limit: u32) -> u32 {
+    let inner = desc
+        .nested
+        .as_deref()
+        .map_or(1, |inner| set_count(inner, InstancingMode::Custom.max_count()));
+    own_count(desc, limit / inner.max(1)) * inner
 }
 
-/// Clones actually drawn for `desc`: never more than its mode allows, with
-/// a nested set counted whole at every copy (fewer outer copies when the
-/// product would pass the limit).
+/// Clones actually drawn for `desc`: never more than its mode allows.
 pub(crate) fn drawn_count(desc: &CloneSetDesc) -> u32 {
-    let limit = mode_of(desc).max_count();
-    let inner = inner_count(desc).max(1);
-    own_count(desc, limit / inner) * inner
+    set_count(desc, mode_of(desc).max_count())
 }
 
 /// One copy, in the cloner's own space: where it sits, how it is turned,
@@ -1185,6 +1185,20 @@ mod tests {
             placements(&big, InstancingMode::Custom.max_count(), &none).len(),
             100_000
         );
+    }
+
+    #[test]
+    fn a_three_deep_nest_draws_exactly_what_drawn_count_says() {
+        let line = |n| set(CloneDistribution::Line, n, |_| {});
+        let nest = set(CloneDistribution::Line, 500, |s| {
+            s.nested = Some(Box::new(set(CloneDistribution::Line, 500, |m| {
+                m.nested = Some(Box::new(line(500)));
+            })));
+        });
+        let none = |_: &CloneSetDesc| Vec::new();
+        let drawn = placements(&nest, InstancingMode::Custom.max_count(), &none).len() as u32;
+        assert_eq!(drawn_count(&nest), drawn);
+        assert!(drawn > 0 && drawn <= 100_000);
     }
 
     #[test]

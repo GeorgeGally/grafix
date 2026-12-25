@@ -2188,8 +2188,6 @@ fn molten() -> Document {
     b.finish("Molten", 30.0)
 }
 
-/// The shipped examples, in gallery order. The first is the default
-/// composition.
 /// Every way the Cloner lays copies out beyond the basic shapes: sparks on
 /// a torus's surface, a winding path of turning tiles, a scattered cloud of
 /// motes, and a ring whose every copy is a whole line of cubes.
@@ -2351,6 +2349,8 @@ fn clone_garden() -> Document {
     b.finish("Clone Garden", 30.0)
 }
 
+/// The shipped examples, in gallery order. The first is the default
+/// composition.
 pub fn examples() -> Vec<Example> {
     vec![
         Example {
