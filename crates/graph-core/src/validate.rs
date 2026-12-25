@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::{
-    DataType, Document, FORMAT_VERSION, GraphError, Node, NodeSpec, err, number, option, spec,
+    DataType, Document, FORMAT_VERSION, FRAME_COLORS, GraphError, Node, NodeSpec, err, number,
+    option, spec,
 };
 
 /// Proof that a document validated, with what evaluation needs.
@@ -243,6 +244,27 @@ pub fn validate(doc: &Document) -> Result<Validated, GraphError> {
     }
     if order.len() != doc.nodes.len() {
         return Err(err("graph contains a cycle"));
+    }
+
+    if doc.frames.len() > 256 {
+        return Err(err("graph exceeds 256 frames"));
+    }
+    let mut framed = BTreeSet::new();
+    for frame in &doc.frames {
+        let sized = [frame.x, frame.y, frame.width, frame.height]
+            .iter()
+            .all(|v| v.is_finite() && v.abs() <= 1.0e6)
+            && frame.width >= 40.0
+            && frame.height >= 40.0;
+        if frame.id.is_empty()
+            || frame.id.len() > 64
+            || !framed.insert(frame.id.as_str())
+            || frame.label.chars().count() > 80
+            || !(frame.color.is_empty() || FRAME_COLORS.contains(&frame.color.as_str()))
+            || !sized
+        {
+            return Err(err(format!("invalid frame {}", frame.id)));
+        }
     }
 
     if doc.tracks.len() > 256 {

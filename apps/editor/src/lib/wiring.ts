@@ -5,7 +5,8 @@ import type { GraphDocument, GraphEdge, GraphNode, NodeSpec, PortSpec, PortType 
 
 /** Card geometry, matching GraphNode's layout. */
 export const CARD_WIDTH = 196;
-export function cardHeight(spec: NodeSpec | undefined): number {
+export function cardHeight(spec: NodeSpec | undefined, collapsed = false): number {
+  if (collapsed) return 36;
   const rows = Math.max(spec?.inputs.length ?? 0, spec?.outputs.length ?? 0, 1);
   return 36 + rows * 24 + 12;
 }

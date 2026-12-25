@@ -1360,3 +1360,90 @@ test('the Cloner offers line, path, surface and scatter layouts, each with its o
     await expect(page.locator(`.svelte-flow__handle[data-nodeid="clones"][data-handleid="${socket}"]`)).toHaveCount(1);
   }
 });
+
+test('a card folds to its title bar, keeps its cables and unfolds with undo', async ({ page }) => {
+  const cube = page.locator('.svelte-flow__node[data-id="cube"]');
+  const edges = await page.locator('.svelte-flow__edge').count();
+  const open = (await cube.boundingBox())!.height;
+  await page.getByRole('button', { name: 'Fold Cube' }).click();
+  expect((await graphOf(page)).nodes.find((n: any) => n.id === 'cube').ui.collapsed).toBe(true);
+  await expect.poll(async () => (await cube.boundingBox())!.height).toBeLessThan(open * 0.6);
+  await expect(page.locator('.svelte-flow__edge')).toHaveCount(edges);
+  await expect(page.getByRole('button', { name: 'Unfold Cube' })).toBeVisible();
+  await page.getByTitle('Undo').click();
+  expect((await graphOf(page)).nodes.find((n: any) => n.id === 'cube').ui.collapsed).toBeUndefined();
+});
+
+test('Group wraps the selected cards in a titled backdrop that carries them, renames, recolours and deletes', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Group', exact: true })).toBeDisabled();
+  await page.locator('.svelte-flow__node[data-id="cube"]').click();
+  await page.locator('.svelte-flow__node[data-id="camera"]').click({ modifiers: ['ControlOrMeta'] });
+  await page.getByRole('button', { name: 'Group', exact: true }).click();
+  let graph = await graphOf(page);
+  expect(graph.frames).toHaveLength(1);
+  const inside = (frame: any, id: string) => {
+    const node = graph.nodes.find((n: any) => n.id === id).ui;
+    return node.x > frame.x && node.y > frame.y && node.x < frame.x + frame.width && node.y < frame.y + frame.height;
+  };
+  expect(inside(graph.frames[0], 'cube')).toBe(true);
+  expect(inside(graph.frames[0], 'camera')).toBe(true);
+
+  // The inspector names and colours the frame.
+  const name = page.locator('.inspector').getByRole('textbox', { name: 'Group name' });
+  await name.fill('Look');
+  await name.press('Enter');
+  await page.getByRole('radio', { name: 'teal' }).click();
+  graph = await graphOf(page);
+  expect(graph.frames[0]).toMatchObject({ label: 'Look', color: 'teal' });
+
+  // Dragging the frame by its title moves the cards on it by the same amount.
+  // Moves only reach the saved project (the engine ignores layout).
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('grafix:graph:v1')!));
+  const before = await saved();
+  const title = (await page.getByRole('heading', { name: 'Look' }).boundingBox())!;
+  await page.mouse.move(title.x + 10, title.y + title.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(title.x + 110, title.y + title.height / 2 + 60, { steps: 10 });
+  await page.mouse.up();
+  graph = await saved();
+  const dx = graph.frames[0].x - before.frames[0].x;
+  const dy = graph.frames[0].y - before.frames[0].y;
+  expect(dx).toBeGreaterThan(20);
+  expect(dy).toBeGreaterThan(10);
+  for (const id of ['cube', 'camera']) {
+    const was = before.nodes.find((n: any) => n.id === id).ui;
+    const now = graph.nodes.find((n: any) => n.id === id).ui;
+    expect(Math.abs(now.x - was.x - dx)).toBeLessThan(1.5);
+    expect(Math.abs(now.y - was.y - dy)).toBeLessThan(1.5);
+  }
+  // A card whose centre is off the frame stays where it was.
+  const f = before.frames[0];
+  const outside = before.nodes.filter((n: any) => {
+    const cx = n.ui.x + 98, cy = n.ui.y + 30;
+    return cx < f.x || cx > f.x + f.width || cy < f.y || cy > f.y + f.height;
+  });
+  expect(outside.length).toBeGreaterThan(0);
+  for (const node of outside) expect(graph.nodes.find((n: any) => n.id === node.id).ui).toEqual(node.ui);
+
+  // Deleting the frame keeps its cards; undo brings it back.
+  await page.locator('.inspector').getByRole('button', { name: 'Delete group' }).click();
+  graph = await graphOf(page);
+  expect(graph.frames ?? []).toHaveLength(0);
+  expect(graph.nodes).toHaveLength(before.nodes.length);
+  await page.getByTitle('Undo').click();
+  expect((await graphOf(page)).frames).toHaveLength(1);
+});
+
+test('Arrange keeps each group wrapped around the cards it held', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="cube"]').click();
+  await page.getByRole('button', { name: 'Group', exact: true }).click();
+  await page.getByRole('button', { name: 'Arrange' }).click();
+  await page.waitForTimeout(300);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('grafix:graph:v1')!));
+  const frame = saved.frames[0];
+  const cube = saved.nodes.find((n: any) => n.id === 'cube').ui;
+  // The frame sits a margin and a title bar around the moved card.
+  expect(cube.x - frame.x).toBe(24);
+  expect(cube.y - frame.y).toBe(24 + 32);
+  expect(frame.width).toBeGreaterThanOrEqual(196 + 48);
+});
