@@ -1226,3 +1226,15 @@ test('dragging a cable off its input disconnects it on empty canvas and moves it
   expect(graph.edges).toContainEqual({ from: { node: 'cube', port: 'geometry' },
     to: { node: 'scene', port: 'geometry' } });
 });
+
+test('a cable end let go over a node card keeps the cable', async ({ page }) => {
+  await page.waitForTimeout(400);
+  const socket = (await page.locator('.svelte-flow__handle[data-nodeid="clones"][data-handleid="source"]').boundingBox())!;
+  await page.mouse.move(socket.x - 8, socket.y + socket.height / 2);
+  await page.mouse.down();
+  const card = (await page.locator('.svelte-flow__node[data-id="scene"]').boundingBox())!;
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2, { steps: 10 });
+  await page.mouse.up();
+  expect(cableIn(await graphOf(page))).toBe(true);
+  await expect(page.locator(`.svelte-flow__edge[data-id="${CUBE_CABLE}"]`)).toHaveCount(1);
+});

@@ -995,17 +995,21 @@
     if (problem) { error = problem; syncFlow(doc); return; }
     const base = clone(doc);
     base.edges = base.edges.filter((e) => edgeId(e) !== old.id);
-    connect(c, base);
+    if (!connect(c, base)) syncFlow(doc);
   }
-  const reconnectEnd: OnReconnectEnd = (_event, edge, _type, state) => {
+  const reconnectEnd: OnReconnectEnd = (event, edge, _type, state) => {
     reconnecting = false;
-    if (doc && !state.isValid && !state.toHandle) removeCable(edge.id);
+    if (!doc || state.isValid || state.toHandle) return;
+    const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+    const over = document.elementFromPoint(point.clientX, point.clientY);
+    if (over?.closest('.svelte-flow__node, .svelte-flow__minimap, .svelte-flow__controls')) syncFlow(doc);
+    else removeCable(edge.id);
   };
-  function connect(c: Connection, base?: GraphDocument) {
-    if (!doc || !c.sourceHandle || !c.targetHandle) return;
+  function connect(c: Connection, base?: GraphDocument): boolean {
+    if (!doc || !c.sourceHandle || !c.targetHandle) return false;
     if (!base) {
       const problem = connectionProblem(c);
-      if (problem) { error = problem; return; }
+      if (problem) { error = problem; return false; }
     }
     const next = base ?? clone(doc);
     const target = doc.nodes.find((n) => n.id === c.target);
@@ -1014,12 +1018,12 @@
       next.edges = next.edges.filter((e) => !(e.to.node === c.target && e.to.port === c.targetHandle));
     }
     if (next.edges.some((e) => e.from.node === c.source && e.from.port === c.sourceHandle &&
-      e.to.node === c.target && e.to.port === c.targetHandle)) return;
+      e.to.node === c.target && e.to.port === c.targetHandle)) return false;
     next.edges.push({
       from: { node: c.source, port: c.sourceHandle },
       to: { node: c.target, port: c.targetHandle },
     });
-    open(next); // Rust rejects invalid cycles without replacing the working document.
+    return open(next); // Rust rejects invalid cycles without replacing the working document.
   }
   function syncPositions() {
     if (!doc) return;
