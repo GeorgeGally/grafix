@@ -108,7 +108,9 @@ fn every_connected_cloner_renders_independently() {
     doc.nodes.push(
         Node::new("second", "clone.cloner", 100.0, 900.0)
             .with("layout", json!("grid"))
-            .with("count", json!(300)),
+            .with("columns", json!(10))
+            .with("rows", json!(6))
+            .with("layers", json!(5)),
     );
     // A detached cloner is editable but does not render.
     assert_eq!(compile(&doc).unwrap().clone_sets.len(), 1);
@@ -285,7 +287,8 @@ fn human_readable_labels_roundtrip_without_breaking_legacy_graphs() {
 #[test]
 fn every_cloner_layout_compiles_its_own_distribution() {
     for (id, layout, expected, count) in [
-        ("grid", "grid", CloneDistribution::Grid, 500),
+        // A new grid is a flat 10 x 10 square; its count is ignored.
+        ("grid", "grid", CloneDistribution::Grid, 100),
         ("radial", "ring", CloneDistribution::Radial, 500),
         ("spiral", "spiral", CloneDistribution::Spiral, 500),
     ] {
@@ -852,7 +855,7 @@ fn v1_project() -> Value {
 #[test]
 fn format_one_projects_look_the_same_after_upgrade() {
     let doc = Document::from_json(&v1_project().to_string()).unwrap();
-    assert_eq!(doc.format_version, 2);
+    assert_eq!(doc.format_version, FORMAT_VERSION);
     assert!(
         doc.edges
             .iter()
@@ -1168,4 +1171,45 @@ fn variant_settings_name_real_variants() {
             }
         }
     }
+}
+
+/// Format 2 filled a grid as a cube about `cbrt(count)` copies a side,
+/// leaving the last layer partial unless the count was a perfect cube.
+/// Format 3 opens each as the flat square grid nearest its count.
+#[test]
+fn format_two_grids_become_the_nearest_complete_grid() {
+    let cloner = |id: &str, params: Value| json!({"id": id, "type": "clone.cloner", "version": 1, "params": params, "ui": {"x": 0, "y": 0}});
+    let project = json!({
+        "format_version": 2,
+        "name": "Grids",
+        "nodes": [
+            cloner("cube27", json!({"layout": "grid", "count": 27})),
+            cloner("cube64", json!({"layout": "grid", "count": 64})),
+            cloner("lopsided", json!({"layout": "grid", "count": 500, "spacing": 0.4})),
+            cloner("unset", json!({"layout": "grid"})),
+            cloner("pair", json!({"layout": "grid", "count": 2})),
+            cloner("twenty", json!({"layout": "grid", "count": 20})),
+            cloner("most", json!({"layout": "grid", "count": 100000})),
+            cloner("ball", json!({"layout": "sphere", "count": 500})),
+        ],
+        "edges": [],
+    });
+    let doc = Document::from_json(&project.to_string()).unwrap();
+    assert_eq!(doc.format_version, 3);
+    let grid = |id: &str| {
+        let node = doc.node(id).unwrap();
+        ["columns", "rows", "layers"].map(|name| number(node, name, 0.0) as u32)
+    };
+    assert_eq!(grid("cube27"), [6, 5, 1]);
+    assert_eq!(grid("cube64"), [8, 8, 1]);
+    // 500 is 22.4 squared: 23 columns of 22 rows is the nearest complete grid.
+    assert_eq!(grid("lopsided"), [23, 22, 1]);
+    assert_eq!(grid("unset"), [23, 22, 1]);
+    assert_eq!(grid("pair"), [2, 1, 1]);
+    assert_eq!(grid("twenty"), [5, 4, 1]);
+    // Past one 100 x 100 layer, whole layers are added.
+    assert_eq!(grid("most"), [100, 100, 10]);
+    // Other settings and other layouts are left alone.
+    assert_eq!(number(doc.node("lopsided").unwrap(), "spacing", 0.0), 0.4);
+    assert!(doc.node("ball").unwrap().params.get("columns").is_none());
 }

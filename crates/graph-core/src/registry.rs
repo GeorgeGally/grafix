@@ -356,7 +356,12 @@ fn cloner() -> NodeSpec {
     .output("instances", DataType::InstanceSet)
     .with([
         choice("layout", "sphere", LAYOUTS.to_vec()),
-        int("count", 500.0, 0.0, 100_000.0),
+        int("count", 500.0, 0.0, 100_000.0).only(&["sphere", "ring", "spiral"]),
+        // A grid is always complete: its count is columns x rows x layers.
+        // New grids are a flat square wall facing the default camera.
+        int("columns", 10.0, 1.0, 100.0).only(&["grid"]),
+        int("rows", 10.0, 1.0, 100.0).only(&["grid"]),
+        int("layers", 1.0, 1.0, 100.0).only(&["grid"]),
         num("radius", 3.4, 0.1, 30.0).only(&["sphere", "ring", "spiral"]),
         num("spacing", 0.7, 0.05, 10.0).only(&["grid"]),
         num("height", 4.0, 0.0, 60.0).only(&["spiral"]),

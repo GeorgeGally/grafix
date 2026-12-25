@@ -11,7 +11,7 @@ const edge = (a, b, c, d) => ({
   from: { node: a, port: b }, to: { node: c, port: d },
 });
 const initial = {
-  format_version: 2, name: 'Browser Interaction Test',
+  format_version: 3, name: 'Browser Interaction Test',
   nodes: [
     node('cube', 'geometry.shape', 100, 250, { shape: 'cube' }),
     node('clones', 'clone.cloner', 370, 240, { layout: 'sphere', count: 2000, mode: 'custom', animate: 'on' }),
@@ -125,7 +125,23 @@ export function upgrade_graph(data) {
       n.params = { ...defaults, ...n.params, [variant]: value };
     }
   }
-  return JSON.stringify({ ...project, format_version: 2 });
+  if (project.format_version < 3) {
+    // Same rule as graph-core: the nearest flat square grid.
+    for (const n of project.nodes) {
+      if (n.type !== 'clone.cloner' || n.params?.layout !== 'grid') continue;
+      const count = Math.max(1, Math.round(n.params.count ?? 500));
+      const nearest = (value, unit) => Math.max(1, Math.floor((value + Math.floor(unit / 2)) / unit));
+      let columns = 100, rows = 100, layers = Math.min(100, nearest(count, 10000));
+      if (count <= 10000) {
+        columns = 1;
+        while (columns * columns < count) columns += 1;
+        rows = nearest(count, columns);
+        layers = 1;
+      }
+      Object.assign(n.params, { columns, rows, layers });
+    }
+  }
+  return JSON.stringify({ ...project, format_version: 3 });
 }
 export function example_graphs() { return JSON.stringify(examples); }
 export function set_audio(level, bass, mid, treble, beat) {

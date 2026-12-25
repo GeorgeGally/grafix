@@ -116,6 +116,44 @@ pub(crate) fn v1_to_v2(value: &mut Value) -> Result<(), GraphError> {
     Ok(())
 }
 
+/// Format 2 to 3: a grid Cloner filled a cube about `cbrt(count)` copies a
+/// side, x then y then z, so unless the count was a perfect cube its last
+/// layer was partial and lopsided (and a float cube root of 64 came out a
+/// hair over 4, making it 5 wide). Grids now take columns, rows and layers
+/// and are always complete. Each format 2 grid becomes the flat square grid
+/// nearest its old count, adding layers only past 100 x 100.
+pub(crate) fn v2_to_v3(value: &mut Value) -> Result<(), GraphError> {
+    let nodes = value["nodes"]
+        .as_array_mut()
+        .ok_or_else(|| err("not a grafix document: nodes and edges must be arrays"))?;
+    for node in nodes.iter_mut() {
+        if node["type"] != "clone.cloner" || node["params"]["layout"] != "grid" {
+            continue;
+        }
+        let count = node["params"]["count"].as_f64().unwrap_or(500.0);
+        let [columns, rows, layers] = grid_for_count(count);
+        node["params"]["columns"] = json!(columns);
+        node["params"]["rows"] = json!(rows);
+        node["params"]["layers"] = json!(layers);
+    }
+    Ok(())
+}
+
+/// The flat, complete grid nearest to `count` copies, in integer maths:
+/// as square as it can be, one layer until a layer is 100 x 100.
+pub(crate) fn grid_for_count(count: f64) -> [f64; 3] {
+    const MAX: u64 = 100;
+    let count = count.round().clamp(1.0, 1e6) as u64;
+    let nearest = |value: u64, unit: u64| ((value + unit / 2) / unit).max(1);
+    let grid = if count <= MAX * MAX {
+        let columns = (1..).find(|c: &u64| c * c >= count).unwrap_or(1);
+        [columns, nearest(count, columns), 1]
+    } else {
+        [MAX, MAX, nearest(count, MAX * MAX).min(MAX)]
+    };
+    grid.map(|n| n as f64)
+}
+
 /// Rewrites a separate primitive or cloner node as the Geometry or Cloner
 /// variant it now is. The old types' defaults that differ from the shared
 /// node's are written into the parameters when they were left unset.

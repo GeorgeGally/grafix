@@ -353,7 +353,7 @@ test('a format 1 project with separate Cube and Sphere Cloner nodes opens as Geo
   await page.getByRole('combobox', { name: 'Load example' }).selectOption('two');
   await expect(page.getByText('Two materials example loaded.')).toBeVisible();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
-  expect(graph.format_version).toBe(2);
+  expect(graph.format_version).toBe(3);
   expect(graph.nodes.some((n: any) => n.type.startsWith('geometry.') && n.type !== 'geometry.shape')).toBe(false);
   await expect(page.locator('.svelte-flow__node').filter({ hasText: 'Cube' })).toHaveCount(2);
 });
@@ -1118,4 +1118,35 @@ test('an Imported GLB node picks a model from the library or imports one', async
   await model.selectOption({ label: 'lamp.glb' });
   await expect.poll(async () => (await graphOf(page)).nodes
     .find((n: any) => n.label === 'chair').params.asset_ref).toBe(lamp);
+});
+
+test('a grid cloner is set by columns, rows and layers, starting as a flat 10 x 10 square', async ({ page }) => {
+  await page.getByRole('textbox', { name: 'Search nodes' }).fill('grid');
+  await page.getByRole('button', { name: 'Add Grid cloner' }).click();
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Grid cloner');
+  await expect(page.getByRole('spinbutton', { name: 'Exact columns' })).toHaveValue('10');
+  await expect(page.getByRole('spinbutton', { name: 'Exact rows' })).toHaveValue('10');
+  await expect(page.getByRole('spinbutton', { name: 'Exact layers' })).toHaveValue('1');
+  // A grid's size is its columns x rows x layers, so it has no separate count.
+  await expect(page.getByRole('spinbutton', { name: 'Exact count' })).toHaveCount(0);
+  const layers = page.getByRole('spinbutton', { name: 'Exact layers' });
+  await layers.fill('3');
+  await layers.blur();
+  const cloner = (await graphOf(page)).nodes.findLast((n: any) => n.type === 'clone.cloner');
+  expect(cloner.params.layers).toBe(3);
+});
+
+test('a format 2 grid opens as the nearest complete grid', async ({ page }) => {
+  const project = {
+    format_version: 2, name: 'Old grid', edges: [],
+    nodes: [{ id: 'rows', type: 'clone.cloner', version: 1, ui: { x: 0, y: 0 },
+      params: { layout: 'grid', count: 64 } }],
+  };
+  await page.locator('input[type="file"][accept^=".json"]').setInputFiles({
+    name: 'old-grid.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect.poll(async () => (await graphOf(page))?.name).toBe('Old grid');
+  const rows = (await graphOf(page)).nodes.find((n: any) => n.id === 'rows');
+  // 64 copies were a lopsided cube; they open as one flat 8 x 8 square.
+  expect([rows.params.columns, rows.params.rows, rows.params.layers]).toEqual([8, 8, 1]);
 });

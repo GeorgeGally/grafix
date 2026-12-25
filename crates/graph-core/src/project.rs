@@ -468,6 +468,8 @@ pub struct CloneSetDesc {
     pub auto_size: bool,
     pub radius: f32,
     pub spacing: f32,
+    /// Grid columns (x), rows (y) and layers (z).
+    pub grid: [u32; 3],
     pub height: f32,
     pub turns: f32,
     pub transform: Spatial,
@@ -720,15 +722,25 @@ fn clone_set_for(
         "spiral" => CloneDistribution::Spiral,
         _ => CloneDistribution::Fibonacci,
     };
+    let grid = [
+        number(cloner, "columns", 10.0).max(1.0) as u32,
+        number(cloner, "rows", 10.0).max(1.0) as u32,
+        number(cloner, "layers", 1.0).max(1.0) as u32,
+    ];
+    let count = match distribution {
+        CloneDistribution::Grid => grid.iter().product(),
+        _ => number(cloner, "count", 500.0) as u32,
+    };
     Some(CloneSetDesc {
         id: cloner.id.clone(),
         distribution,
-        count: number(cloner, "count", 500.0) as u32,
+        count,
         mode: option(cloner, "mode", "custom").to_owned(),
         animate: option(cloner, "animate", "off") == "on",
         auto_size: flag(cloner, "auto_size", false),
         radius: number(cloner, "radius", 3.4),
         spacing: number(cloner, "spacing", 0.7),
+        grid,
         height: number(cloner, "height", 4.0),
         turns: number(cloner, "turns", 4.0),
         transform: spatial(cloner, Spatial::default()),

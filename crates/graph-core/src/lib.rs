@@ -23,7 +23,7 @@ pub use signals::*;
 pub use validate::*;
 
 /// Format written by this build.
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 /// Oldest saved format this build can still upgrade and open.
 pub const OLDEST_FORMAT_VERSION: u32 = 1;
 
@@ -32,7 +32,7 @@ type Migration = fn(&mut Value) -> Result<(), GraphError>;
 
 /// `MIGRATIONS[i]` upgrades format `OLDEST_FORMAT_VERSION + i` to the next
 /// one. Append a step whenever `FORMAT_VERSION` is bumped.
-const MIGRATIONS: &[Migration] = &[migrate::v1_to_v2];
+const MIGRATIONS: &[Migration] = &[migrate::v1_to_v2, migrate::v2_to_v3];
 
 const _: () = assert!(
     MIGRATIONS.len() as u32 == FORMAT_VERSION - OLDEST_FORMAT_VERSION,
