@@ -1426,7 +1426,10 @@ fn frames_and_folded_cards_round_trip_and_bad_frames_are_rejected() {
 
     // Frames only organise the graph: evaluation is unchanged.
     let live = LiveInputs::default();
-    assert_eq!(at(&opened, 1.0, &live).0, at(&Document::demo(), 1.0, &live).0);
+    assert_eq!(
+        at(&opened, 1.0, &live).0,
+        at(&Document::demo(), 1.0, &live).0
+    );
 
     let broken = |change: fn(&mut NodeFrame)| {
         let mut bad = doc.clone();

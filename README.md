@@ -77,7 +77,11 @@ out backwards from the Output, each node just left of what it feeds, at a zoom
 where card text stays readable (the minimap hides when the graph pane is short). A new node is wired in where it fits without
 replacing any cable: into a free input of the selected node, after the selected node, or
 into the Scene or Output, and it is placed beside that node, clear of other
-cards. Cables are coloured by the data they carry; while one is dragged, the
+cards. Press **Cmd/Ctrl+G** (or **Group**) to put the selected cards on a titled,
+coloured backdrop: dragging its body carries the cards on it, its edges resize
+it, double-click renames it, and the inspector sets its colour or deletes it
+(the cards stay). The button on a card header folds it to its title bar; cables
+stay attached. Both are saved with the project. Cables are coloured by the data they carry; while one is dragged, the
 sockets that accept it light up, and a refused drop says why. Let a cable go
 over empty canvas to open quick add with only the nodes it fits; the chosen
 node lands there, already connected. To remove a cable, hover it and

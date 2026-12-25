@@ -408,7 +408,11 @@ impl Node {
             type_id: type_id.into(),
             version: 1,
             params,
-            ui: Position { x, y, collapsed: false },
+            ui: Position {
+                x,
+                y,
+                collapsed: false,
+            },
         }
     }
 
