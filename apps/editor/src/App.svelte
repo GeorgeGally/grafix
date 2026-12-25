@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import GraphEditor from './lib/GraphEditor.svelte';
   import TimelineKeys from './lib/TimelineKeys.svelte';
+  import Timeline from './lib/Timeline.svelte';
   import type { SpatialSelection, GraphDocument } from './lib/graph-types';
   import { SvelteFlowProvider } from '@xyflow/svelte';
   import {
@@ -81,6 +82,28 @@
     if (!document.fullscreenElement) exitPlay();
   }
   let showDiagnostics = $state(false);
+  // The timeline docks under the transport. It opens by itself the first
+  // time a setting gets a key, and its top edge drags to resize it.
+  let timelineOpen = $state(false);
+  let timelineHeight = $state(innerHeight >= 1200 ? 240 : 176);
+  let keyedCount = 0;
+  $effect(() => {
+    const count = activeDocument?.tracks?.length ?? 0;
+    if (count > keyedCount && keyedCount === 0 && !timelineOpen) timelineOpen = true;
+    keyedCount = count;
+  });
+  let timelineResize: { pointer: number; y: number; height: number } | null = null;
+  function beginTimelineResize(event: PointerEvent) {
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    timelineResize = { pointer: event.pointerId, y: event.clientY, height: timelineHeight };
+  }
+  function moveTimelineResize(event: PointerEvent) {
+    if (!timelineResize || timelineResize.pointer !== event.pointerId) return;
+    const viewport = (event.currentTarget as HTMLElement).closest('.viewport') as HTMLElement | null;
+    const room = Math.max(120, (viewport?.clientHeight ?? 600) - 160);
+    timelineHeight = Math.round(Math.min(room, Math.max(96, timelineResize.height + timelineResize.y - event.clientY)));
+  }
+  function endTimelineResize() { timelineResize = null; }
   let viewportShare = $state(54);
   let resizingViewport = false;
   let viewportTool = $state<'position' | 'rotation' | 'scale'>('position');
@@ -318,7 +341,7 @@
 <svelte:window onkeydown={viewportShortcuts} onpointermove={() => playing && wakePlay()}/>
 <svelte:document onfullscreenchange={onFullscreenChange}/>
 {#snippet viewport()}
-  <section class="viewport">
+  <section class="viewport" style:--timeline-h={timelineOpen ? timelineHeight + 'px' : '0px'}>
     <canvas id="grafix-canvas" tabindex="-1"></canvas>
     {#if !telemetry && !engineFailed}
       <p class="starting" role="status">Starting engine…</p>
@@ -377,11 +400,22 @@
             }}/>
         </span>
       {/if}
+      <button class="diagnostics-toggle" aria-pressed={timelineOpen}
+        onclick={() => (timelineOpen = !timelineOpen)}>Timeline</button>
       <button class="diagnostics-toggle" aria-pressed={showDiagnostics}
         onclick={() => (showDiagnostics = !showDiagnostics)}>
         {showDiagnostics ? 'Hide stats' : 'Stats'}
       </button>
     </div>
+    {#if timelineOpen}
+      <div class="timeline-dock" style:height={timelineHeight + 'px'}>
+        <button type="button" class="timeline-resize" aria-label="Resize timeline"
+          onpointerdown={beginTimelineResize} onpointermove={moveTimelineResize}
+          onpointerup={endTimelineResize} onpointercancel={endTimelineResize}></button>
+        <Timeline document={activeDocument} selected={selectedNode} seconds={playback.seconds}
+          duration={playback.duration} onseek={(seconds) => applyPlayback({ seconds, playing: false })}/>
+      </div>
+    {/if}
     {#if notice}
       <p class="notice" role="status">{notice}</p>
     {/if}
@@ -611,6 +645,12 @@
     color: var(--muted); font-size: 11px; border: 1px solid var(--line-strong);
   }
   .transport .diagnostics-toggle:hover:not(:disabled), .transport .diagnostics-toggle[aria-pressed="true"] { color: var(--text); background: var(--hover); }
+  .timeline-dock { position: relative; z-index: 4; min-height: 0; }
+  .timeline-resize {
+    position: absolute; z-index: 3; top: -3px; left: 0; right: 0; height: 7px; min-height: 0; padding: 0;
+    border: 0; border-radius: 0; background: transparent; cursor: row-resize; touch-action: none;
+  }
+  .timeline-resize:hover:not(:disabled), .timeline-resize:active { background: linear-gradient(transparent 3px, var(--accent) 3px 4px, transparent 4px); }
   .stage-divider {
     position: relative; z-index: 6; display: grid; place-items: center; padding: 0;
     border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0;
@@ -653,7 +693,7 @@
   .viewport {
     position: relative;
     display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
     min-width: 0;
     min-height: 0;
     background: #000;
@@ -670,7 +710,7 @@
     z-index: 5;
     left: 12px;
     right: 12px;
-    bottom: 52px;
+    bottom: calc(52px + var(--timeline-h, 0px));
     display: flex;
     align-items: flex-start;
     gap: 16px;

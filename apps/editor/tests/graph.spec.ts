@@ -1238,3 +1238,104 @@ test('a cable end let go over a node card keeps the cable', async ({ page }) => 
   expect(cableIn(await graphOf(page))).toBe(true);
   await expect(page.locator(`.svelte-flow__edge[data-id="${CUBE_CABLE}"]`)).toHaveCount(1);
 });
+
+test('the timeline lists every keyed setting by node: double-click adds, drag retimes, easing and Delete edit, each one undo step', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="cube"]').click();
+  await openTransform(page);
+  await page.getByRole('button', { name: 'Keyframe position_x' }).click();
+  const timeline = page.getByRole('region', { name: 'Timeline' });
+  await expect(timeline).toBeVisible();
+  const lane = timeline.getByRole('group', { name: 'Position x keys' });
+  await expect(lane.getByRole('button')).toHaveCount(1);
+
+  // Double-click halfway along a 12 s lane adds a key near 6 s holding the
+  // value the setting has there.
+  const box = (await lane.boundingBox())!;
+  const at = (share: number) => box.x + 10 + (box.width - 20) * share;
+  await page.mouse.dblclick(at(0.5), box.y + box.height / 2);
+  let track = (await graphOf(page)).tracks.find((t: any) => t.parameter === 'position_x');
+  expect(track.keys).toHaveLength(2);
+  expect(track.keys[1].time).toBeGreaterThan(5.8);
+  expect(track.keys[1].time).toBeLessThan(6.2);
+  expect(track.keys[1].value).toBe(track.keys[0].value);
+  const added = track.keys[1].time;
+
+  // Dragging that key moves it alone, keeping its value.
+  const key = lane.getByRole('button', { name: `Position x key at ${added.toFixed(2)} seconds` });
+  const k = (await key.boundingBox())!;
+  await page.mouse.move(k.x + k.width / 2, k.y + k.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at(0.75), k.y + k.height / 2, { steps: 8 });
+  await page.mouse.up();
+  track = (await graphOf(page)).tracks.find((t: any) => t.parameter === 'position_x');
+  expect(track.keys).toHaveLength(2);
+  expect(track.keys[0].time).toBe(0);
+  expect(track.keys[1].time).toBeGreaterThan(8.8);
+  expect(track.keys[1].time).toBeLessThan(9.2);
+  const moved = track.keys[1].time;
+
+  // Easing is set per setting, right on its row.
+  await timeline.getByRole('combobox', { name: 'Easing of Position x' }).selectOption('step');
+  expect((await graphOf(page)).tracks[0].interpolation).toBe('step');
+
+  // Delete removes the focused key; undo brings back one edit at a time.
+  await lane.getByRole('button', { name: `Position x key at ${moved.toFixed(2)} seconds` }).focus();
+  await page.keyboard.press('Delete');
+  expect((await graphOf(page)).tracks[0].keys).toHaveLength(1);
+  await page.getByTitle('Undo').click();
+  track = (await graphOf(page)).tracks[0];
+  expect(track.keys.map((key: any) => key.time)).toEqual([0, moved]);
+  expect(track.interpolation).toBe('step');
+  await page.getByTitle('Undo').click();
+  expect((await graphOf(page)).tracks[0].interpolation).toBe('linear');
+
+  // The ruler scrubs: a click a quarter along pauses at about 3 s.
+  const ruler = (await timeline.getByRole('slider', { name: 'Timeline ruler' }).boundingBox())!;
+  await page.mouse.click(ruler.x + 10 + (ruler.width - 20) * 0.25, ruler.y + ruler.height / 2);
+  const playback = await page.evaluate(() => (window as any).__grafixPlayback);
+  expect(playback.playing).toBe(false);
+  expect(playback.seconds).toBeGreaterThan(2.8);
+  expect(playback.seconds).toBeLessThan(3.2);
+
+  // A node's row folds its settings away, and its name selects it.
+  await timeline.getByRole('button', { name: 'Hide Cube settings' }).click();
+  await expect(lane).toHaveCount(0);
+  await page.locator('.svelte-flow__node[data-id="camera"]').click();
+  await expect(page.locator('#grafix-node-title')).not.toHaveValue('Cube');
+  await timeline.getByRole('button', { name: 'Cube', exact: true }).click();
+  await expect(page.locator('#grafix-node-title')).toHaveValue('Cube');
+});
+
+test('the curve view shows a setting over time and its keys drag in value as well as time', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="cube"]').click();
+  await openTransform(page);
+  await page.getByRole('button', { name: 'Keyframe position_x' }).click();
+  const timeline = page.getByRole('region', { name: 'Timeline' });
+  await timeline.getByRole('button', { name: 'Curves' }).click();
+  const graph = timeline.getByRole('group', { name: 'Curve of Position x' });
+  await expect(graph).toBeVisible();
+
+  // Double-click high up at 6 s adds a key above the first one.
+  const box = (await graph.boundingBox())!;
+  const x = (share: number) => box.x + 10 + (box.width - 20) * share;
+  await page.mouse.dblclick(x(0.5), box.y + box.height * 0.25);
+  let keys = (await graphOf(page)).tracks[0].keys;
+  expect(keys).toHaveLength(2);
+  expect(keys[1].time).toBeGreaterThan(5.8);
+  expect(keys[1].time).toBeLessThan(6.2);
+  expect(keys[1].value).toBeGreaterThan(keys[0].value);
+
+  // Dragging the first key straight down lowers its value and keeps its time.
+  const point = graph.getByRole('button', { name: 'Position x key at 0.00 seconds' });
+  const p = (await point.boundingBox())!;
+  const before = keys[0].value;
+  await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2 + 40, { steps: 8 });
+  await page.mouse.up();
+  keys = (await graphOf(page)).tracks[0].keys;
+  expect(keys[0].time).toBe(0);
+  expect(keys[0].value).toBeLessThan(before);
+  // The curve is drawn through the keys.
+  await expect(graph.locator('path.curve')).toHaveAttribute('d', /^M.+L/);
+});

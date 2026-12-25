@@ -18,7 +18,8 @@
     type Box, type LooseCable } from './wiring';
   import { searchNodes } from './node-search';
   import { perPixel, scrub, softRange, type ScrubOptions } from './number-scrub';
-  import { isToggle, optionLabel, paramLabel } from './labels';
+  import { isToggle, nodeTitle, optionLabel, paramLabel, variantTitle } from './labels';
+  import { roundTime, type TrackEdit } from './animation';
   import { cableDrag } from './connection-drag.svelte';
   import {
     PROJECT_STORAGE_KEY,
@@ -280,6 +281,59 @@
     window.addEventListener('grafix:key-edit', onKeyEdit);
     return () => window.removeEventListener('grafix:key-edit', onKeyEdit);
   });
+
+  // The timeline's lanes and curves edit one setting's keys: move a key in
+  // time (and value, in the curve view), add one, remove one or change how
+  // the setting eases between keys. Each is one undo step.
+  $effect(() => {
+    function onTrackEdit(event: Event) {
+      const edit = (event as CustomEvent<TrackEdit>).detail;
+      if (!doc || !edit) return;
+      const next = clone(doc);
+      const track = (next.tracks ?? []).find((item) => item.node === edit.node && item.parameter === edit.parameter);
+      if (!track) return;
+      const type = next.nodes.find((node) => node.id === edit.node)?.type;
+      const param = type ? getSpec(type)?.params.find((p) => p.name === edit.parameter) : undefined;
+      const fit = (value: number) => {
+        let fitted = Math.max(param?.min ?? -Infinity, Math.min(param?.max ?? Infinity, value));
+        if (param?.integer) fitted = Math.round(fitted);
+        return Math.round(fitted * 1000) / 1000;
+      };
+      const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
+      const label = paramLabel(type ?? '', edit.parameter);
+      let message: string;
+      if (edit.op === 'interpolation') {
+        if ((track.interpolation || 'linear') === edit.interpolation) return;
+        track.interpolation = edit.interpolation;
+        message = label + ' eases ' + edit.interpolation;
+      } else if (edit.op === 'remove') {
+        const before = track.keys.length;
+        track.keys = track.keys.filter((key) => !near(key.time, edit.time));
+        if (track.keys.length === before) return;
+        message = 'Removed ' + label + ' key at ' + edit.time.toFixed(2) + 's';
+      } else {
+        const time = roundTime(edit.op === 'add' ? edit.time : edit.to.time);
+        let value: number;
+        if (edit.op === 'add') {
+          value = fit(edit.value);
+        } else {
+          const moving = track.keys.find((key) => near(key.time, edit.time));
+          if (!moving) return;
+          value = edit.to.value === undefined ? moving.value : fit(edit.to.value);
+          if (near(moving.time, time) && moving.value === value) return;
+          track.keys = track.keys.filter((key) => key !== moving);
+        }
+        track.keys = track.keys.filter((key) => !near(key.time, time));
+        track.keys.push({ time, value });
+        track.keys.sort((a, b) => a.time - b.time);
+        message = (edit.op === 'add' ? 'Added ' : 'Moved ') + label + ' key to ' + time.toFixed(2) + 's';
+      }
+      next.tracks = (next.tracks ?? []).filter((item) => item.keys.length > 0);
+      if (open(next)) notice = message;
+    }
+    window.addEventListener('grafix:track-edit', onTrackEdit);
+    return () => window.removeEventListener('grafix:track-edit', onTrackEdit);
+  });
   /** Moves the playhead, paused, so the viewport shows that moment. */
   function seek(time: number) {
     const playback = telemetry?.playback;
@@ -362,17 +416,12 @@
     return variant === null || !param.shown_for?.length || param.shown_for.includes(variant);
   }
   /** "Sphere" for a Geometry, "Ring cloner" for a Cloner. */
-  function variantName(spec: NodeSpec, variant: string): string {
-    return spec.category === 'Geometry' ? humanize(variant)
-      : humanize(variant) + ' ' + spec.title.toLowerCase();
-  }
+  const variantName = variantTitle;
   function defaultName(node: GraphRecord): string {
-    const spec = getSpec(node.type);
-    const variant = variantOf(node, spec);
-    return spec && variant ? variantName(spec, variant) : spec?.title ?? node.type;
+    return nodeTitle({ ...node, label: undefined }, getSpec(node.type));
   }
   function nodeName(node: GraphRecord): string {
-    return node.label ?? defaultName(node);
+    return nodeTitle(node, getSpec(node.type));
   }
   function upgrade(document: GraphDocument): GraphDocument {
     return engine.upgradeGraph(document);
