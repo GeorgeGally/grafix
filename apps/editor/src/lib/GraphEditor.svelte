@@ -392,6 +392,8 @@
         delta: number;
         tool?: 'position' | 'rotation' | 'scale';
         snap?: boolean;
+        /** The delta is a share of the current value (scale handles). */
+        relative?: boolean;
       }>).detail;
       if (!detail || !selected || !selectedSpec || !hasTransform || !selectedActive) return;
       if (detail.phase === 'begin') {
@@ -404,7 +406,7 @@
         const def = selectedSpec.params.find((p) => p.name === name);
         if (!def) return;
         const current = Number(selected.params[name] ?? def.default);
-        let next = current + detail.delta;
+        let next = detail.relative ? current * (1 + detail.delta) : current + detail.delta;
         if (detail.snap) {
           const interval = tool === 'rotation' ? 15 : tool === 'scale' ? 0.1 : 0.25;
           next = Math.round(next / interval) * interval;

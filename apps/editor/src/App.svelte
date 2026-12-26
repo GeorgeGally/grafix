@@ -15,6 +15,7 @@
     type BrowserCapabilities,
   } from './lib/gpu-probe';
   import { engine, startEngine, type Telemetry } from './lib/engine';
+  import { startViewportHandles } from './lib/viewport-handles';
   import { runBench, type BenchResult } from './lib/bench';
   import { LiveInputs, type AudioSource } from './lib/live.svelte';
   import { MediaFeeds, readMedia } from './lib/media';
@@ -231,6 +232,7 @@
     if (!simulateDeviceLoss()) gpuErrors = [...gpuErrors, 'No engine GPU device captured yet.'];
   }
 
+  let stopHandles = () => {};
   onMount(() => {
     let lostAtInit = -1;
     const offGpu = onGpuEvent((event) => {
@@ -280,6 +282,13 @@
       }
       live = new LiveInputs(engine);
       detachPointer = live.attachPointer(document.getElementById('grafix-canvas')!);
+      // Handles on the edited object; none in Play.
+      stopHandles = startViewportHandles(() => ({
+        id: !playing && selectedSpatial?.active ? selectedSpatial.id : null,
+        tool: viewportTool,
+        snap: viewportSnap,
+        at: selectedSpatial?.position,
+      }));
       media = new MediaFeeds(engine, readMedia, (problem) => {
         notice = problem;
         setTimeout(() => (notice = null), 6000);
@@ -328,6 +337,7 @@
     })();
 
     return () => {
+      stopHandles();
       offGpu();
       window.removeEventListener('grafix:fatal', onFatal);
       clearInterval(timer);

@@ -438,7 +438,7 @@ impl Document {
                 .with("auto_size", json!(true)),
             // A warm key against cool, low ambient light reads as a lit
             // stage rather than a flat grey test scene.
-            Node::new("light", "lighting.directional", 230.0, 240.0)
+            Node::new("light", "lighting.directional", 230.0, 288.0)
                 .with("color", json!([1.0, 0.88, 0.74]))
                 .with("intensity", json!(9000.0)),
             // The default demo explicitly requests its decorative grid.

@@ -1505,3 +1505,54 @@ test('Arrange keeps each group wrapped around the cards it held', async ({ page 
   expect(cube.y - frame.y).toBe(24 + 32);
   expect(frame.width).toBeGreaterThanOrEqual(196 + 48);
 });
+
+test('viewport handles follow the edited node and their drags edit it in one undo step', async ({ page }) => {
+  await page.locator('.svelte-flow__node[data-id="cube"]').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__grafixHandles)).toEqual({ id: 'cube', tool: 'position' });
+  const cube = async () => (await graphOf(page)).nodes.find((n: any) => n.id === 'cube').params;
+  const startX = Number((await cube()).position_x ?? 0);
+
+  // A move drag along X, in world units, as the engine reports it.
+  await page.evaluate(() => {
+    (window as any).__grafixHandleEvents = [
+      { phase: 'begin', axis: 'x', delta: 0 },
+      { phase: 'update', axis: 'x', delta: 0.5 },
+      { phase: 'update', axis: 'x', delta: 0.25 },
+      { phase: 'end', axis: 'x', delta: 0 },
+    ];
+  });
+  await expect.poll(async () => Number((await cube()).position_x)).toBeCloseTo(startX + 0.75, 5);
+  await page.getByTitle('Undo').click();
+  expect(Number((await cube()).position_x ?? 0)).toBeCloseTo(startX, 5);
+
+  // Scale handles change size in proportion: +50% of the current value.
+  await page.evaluate(() => { (window as any).__grafixTool = 'scale'; });
+  await expect.poll(() => page.evaluate(() => (window as any).__grafixHandles)).toEqual({ id: 'cube', tool: 'scale' });
+  const startScale = Number((await cube()).scale_y ?? 1);
+  await page.evaluate(() => {
+    (window as any).__grafixHandleEvents = [
+      { phase: 'begin', axis: 'y', delta: 0 },
+      { phase: 'update', axis: 'y', delta: 0.5 },
+      { phase: 'end', axis: 'y', delta: 0 },
+    ];
+  });
+  await expect.poll(async () => Number((await cube()).scale_y)).toBeCloseTo(startScale * 1.5, 3);
+
+  // With snap on, small rotation steps gather into whole 15 degree turns.
+  await page.evaluate(() => { (window as any).__grafixTool = 'rotation'; (window as any).__grafixSnap = true; });
+  await expect.poll(() => page.evaluate(() => (window as any).__grafixHandles?.tool)).toBe('rotation');
+  const startTurn = Number((await cube()).rotation_z ?? 0);
+  await page.evaluate(() => {
+    (window as any).__grafixHandleEvents = [
+      { phase: 'begin', axis: 'z', delta: 0 },
+      ...Array.from({ length: 8 }, () => ({ phase: 'update', axis: 'z', delta: 4 })),
+      { phase: 'end', axis: 'z', delta: 0 },
+    ];
+  });
+  // 32 degrees of motion: two whole steps, the rest is dropped.
+  await expect.poll(async () => Number((await cube()).rotation_z)).toBe(startTurn + 30);
+
+  // Deselecting hides the handles.
+  await page.locator('.svelte-flow__pane').click({ position: { x: 5, y: 5 } });
+  await expect.poll(() => page.evaluate(() => (window as any).__grafixHandles?.id)).toBeNull();
+});

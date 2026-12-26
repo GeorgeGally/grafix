@@ -91,6 +91,13 @@ export function set_animate_clones() {}
 export function reset_camera() {}
 export function take_selection() { return undefined; }
 export function frame_node(id) { globalThis.__grafixFramed = id; }
+// Tests read what handles show and queue handle drags as the engine would.
+export function set_handles(id, tool) { globalThis.__grafixHandles = { id: id ?? null, tool }; }
+export function take_handle_events() {
+  const events = globalThis.__grafixHandleEvents ?? [];
+  globalThis.__grafixHandleEvents = [];
+  return JSON.stringify(events);
+}
 export function upload_glb(id, bytes) { globalThis.__grafixUploaded = {id, length:bytes.length}; }
 export function set_playback(seconds, playing, rate, duration) {
   globalThis.__grafixPlayback = {seconds, playing, rate, duration};
