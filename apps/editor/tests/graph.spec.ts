@@ -674,6 +674,10 @@ test('the Examples gallery lists the showcases, then every node type under its c
   await gallery.getByRole('searchbox', { name: 'Search examples' }).fill('twist');
   await expect(gallery.getByRole('button', { name: 'Twist', exact: true })).toBeVisible();
   await expect(gallery.getByRole('region', { name: 'Scenes' })).toHaveCount(0);
+  await gallery.getByRole('heading', { name: 'Examples' }).click();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+  await gallery.getByRole('heading', { name: 'Examples' }).click();
   await page.keyboard.press('Escape');
   await expect(gallery).toHaveCount(0);
   expect((await page.evaluate(() => (window as any).__grafixGraph)).name).toBe('Browser Interaction Test');

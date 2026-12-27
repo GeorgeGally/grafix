@@ -21,6 +21,7 @@
 
   let query = $state('');
   let search: HTMLInputElement | undefined;
+  let dialog: HTMLDivElement | undefined;
   const assetBase = import.meta.env.DEV ? '/' : import.meta.env.BASE_URL;
   const thumbUrl = (name: string) => new URL(assetBase + 'assets/thumbs/' + name + '.jpg', document.baseURI).href;
 
@@ -34,14 +35,24 @@
   onMount(() => search?.focus());
 
   function keydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onclose(); }
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onclose(); return; }
+    if (event.key !== 'Tab' || !dialog) return;
+    const stops = [...dialog.querySelectorAll<HTMLElement>('button, input')].filter((el) => !el.hidden);
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement;
+    const inside = active ? dialog.contains(active) : false;
+    if (!inside || (event.shiftKey && active === first)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+    else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
   }
 </script>
 
+<svelte:window onkeydown={keydown}/>
+
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-<div class="backdrop" onclick={(event) => { if (event.target === event.currentTarget) onclose(); }}
-  onkeydown={keydown}>
-  <div class="gallery" role="dialog" aria-modal="true" aria-label="Examples">
+<div class="backdrop" onclick={(event) => { if (event.target === event.currentTarget) onclose(); }}>
+  <div bind:this={dialog} class="gallery" role="dialog" aria-modal="true" aria-label="Examples">
     <header>
       <h2>Examples</h2>
       <input bind:this={search} bind:value={query} type="search" aria-label="Search examples"
