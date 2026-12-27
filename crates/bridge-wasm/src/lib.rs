@@ -137,6 +137,41 @@ mod web {
         with_handles(|h| h.queue.take_selection())
     }
 
+    /// Show on-object handles on node `id` (none when absent) for `tool`:
+    /// `position`, `rotation` or `scale`. `x`, `y`, `z` is where the node
+    /// says it is, for nodes drawn without an object of their own.
+    #[wasm_bindgen]
+    pub fn set_handles(
+        id: Option<String>,
+        tool: &str,
+        x: f32,
+        y: f32,
+        z: f32,
+    ) -> Result<(), JsValue> {
+        let tool = match tool {
+            "rotation" => graphics_bevy::handles::HandleTool::Rotation,
+            "scale" => graphics_bevy::handles::HandleTool::Scale,
+            _ => graphics_bevy::handles::HandleTool::Position,
+        };
+        with_handles(|h| {
+            h.queue
+                .set_handles(graphics_bevy::handles::HandleTarget::new(
+                    id,
+                    tool,
+                    [x, y, z],
+                ))
+        })
+    }
+
+    /// Handle drags since the last call, as a JSON array of
+    /// `{phase, axis, delta}`. Poll every frame while the editor is open.
+    #[wasm_bindgen]
+    pub fn take_handle_events() -> Result<String, JsValue> {
+        with_handles(|h| {
+            serde_json::to_string(&h.queue.take_handle_events()).unwrap_or_else(|_| "[]".into())
+        })
+    }
+
     #[wasm_bindgen]
     pub fn frame_node(id: &str) -> Result<(), JsValue> {
         with_handles(|h| h.queue.push(EngineCommand::FrameNode(id.to_owned())))

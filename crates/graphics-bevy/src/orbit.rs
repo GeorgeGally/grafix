@@ -92,8 +92,9 @@ impl Plugin for OrbitCameraPlugin {
     }
 }
 
-fn orbit_camera(
+pub(crate) fn orbit_camera(
     buttons: Res<ButtonInput<MouseButton>>,
+    handles: Res<crate::handles::HandleDrag>,
     motion: Res<AccumulatedMouseMotion>,
     scroll: Res<AccumulatedMouseScroll>,
     playback: Res<PlaybackClock>,
@@ -154,7 +155,8 @@ fn orbit_camera(
             orbit.radius = (radius * 2.8).clamp(1.5, 60.0);
         }
         let delta = motion.delta;
-        if buttons.pressed(MouseButton::Left) && delta != Vec2::ZERO {
+        // A held handle owns the left button: it moves the object, not the view.
+        if buttons.pressed(MouseButton::Left) && !handles.dragging() && delta != Vec2::ZERO {
             orbit.yaw -= delta.x * 0.005;
             orbit.pitch = (orbit.pitch + delta.y * 0.005).clamp(-1.45, 1.45);
         }

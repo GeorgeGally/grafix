@@ -144,6 +144,9 @@ See [implementation notes and acceptance checklist](docs/decisions/2026-11-22-r1
 - Double-click a graph-owned viewport object to select it, then **F** to frame it.
   A single click or an orbit drag in the viewport keeps the node you are editing selected.
   Overlay **Move / Rotate / Scale** supports axis dragging and snapping (W/E/R).
+  The node you are editing also carries on-object handles in the viewport: a ring
+  outlines it, and arrows move, rings rotate and boxed ends scale along each axis.
+  Drag a handle to edit; each drag is one undo step. Handles hide in Play.
 - **Twist Deformer** modifies procedural mesh vertices; **Random Effector**
   jitters clone positions and sizes deterministically by seed.
 - Use the viewport **timeline** to pause, seek, change speed and duration.
@@ -159,7 +162,7 @@ See [implementation notes and acceptance checklist](docs/decisions/2026-11-22-r1
 - Implementation details, limitations and real-GPU verification checklist:
   [R2–R4 implementation report](docs/decisions/2026-11-23-r2-r4-implementation.md).
 
-**Still pending:** true 3D mesh-anchored gizmos, GPU-only group transforms and
+**Still pending:** mesh-surface-anchored gizmos, GPU-only group transforms and
 WebGPU visual regression in CI.
 
 ## Play and export
@@ -218,7 +221,7 @@ results appear in the **Debug** diagnostics panel and on `window.__grafixBench`.
 | `crates/graph-core` | Typed graph documents, node registry, validator, compiler and tests |
 | `crates/graphics-shaders` | WGSL/WESL sources, embedded into the binary |
 | `crates/graphics-gpu` | Render-world extensions: post-process pass, custom instancing, compute pass |
-| `crates/graphics-bevy` | App assembly: scene, PBR, lights, orbit camera, clone modes, command queue, telemetry, render error handling |
+| `crates/graphics-bevy` | App assembly: scene, PBR, lights, orbit camera, on-object handles, clone modes, command queue, telemetry, render error handling |
 | `crates/bridge-wasm` | JS/WASM API (`start`, `set_param`, `set_instancing`, `telemetry`, ...) |
 | `crates/graphics-cli` | Native host for the same app |
 | `apps/editor` | Svelte Flow patch workspace, generated inspector, viewport, diagnostics, benchmarks and JSON projects |

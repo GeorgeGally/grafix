@@ -16,6 +16,7 @@ use bevy::{
 
 pub mod commands;
 pub mod floor;
+pub mod handles;
 pub mod instancing;
 mod mesh;
 mod noise;
@@ -100,6 +101,7 @@ pub fn build_app(config: &EngineConfig) -> (App, CommandQueue, EngineTelemetry) 
         textures::TexturesPlugin,
         scene::ScenePlugin,
         orbit::OrbitCameraPlugin,
+        handles::HandlesPlugin,
         instancing::InstancingPlugin,
         particles::ParticlesPlugin,
     ));

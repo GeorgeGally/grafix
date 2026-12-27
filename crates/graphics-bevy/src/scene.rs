@@ -911,6 +911,7 @@ fn completes_double_click(previous: Option<(f64, Vec2)>, now: f64, cursor: Vec2)
 /// click or an orbit drag leaves the node being edited selected.
 fn pick_graph_object(
     clicks: Res<ButtonInput<MouseButton>>,
+    handles: Res<crate::handles::HandleDrag>,
     time: Res<Time<Real>>,
     mut previous: Local<Option<(f64, Vec2)>>,
     window: Query<&Window, With<PrimaryWindow>>,
@@ -918,7 +919,7 @@ fn pick_graph_object(
     graph: Query<(&GraphObject, &GlobalTransform, &Visibility)>,
     queue: Res<CommandQueue>,
 ) {
-    if !clicks.just_pressed(MouseButton::Left) {
+    if !clicks.just_pressed(MouseButton::Left) || handles.holds_pointer() {
         return;
     }
     let (Ok(window), Ok((camera, camera_transform))) = (window.single(), camera.single()) else {

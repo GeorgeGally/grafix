@@ -92,6 +92,8 @@ jobs:
           export function set_pointer(x: number, y: number): void;
           export function set_midi(channel: number, controller: number, value: number): void;
           export function upload_texture(id: string, width: number, height: number, rgba: Uint8Array): void;
+          export function set_handles(id: string | null | undefined, tool: string, x: number, y: number, z: number): void;
+          export function take_handle_events(): string;
           EOF
           cd apps/editor
           npm run check

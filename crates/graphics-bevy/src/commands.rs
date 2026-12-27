@@ -298,11 +298,21 @@ pub struct CommandQueue(
     Arc<Mutex<VecDeque<EngineCommand>>>,
     Arc<Mutex<VecDeque<String>>>,
     Dir,
+    /// The node whose on-object handles are shown, and with which tool.
+    Arc<Mutex<crate::handles::HandleTarget>>,
+    /// Handle drags, delivered to the host, which edits the node.
+    Arc<Mutex<Vec<crate::handles::HandleEvent>>>,
 );
 
 impl Default for CommandQueue {
     fn default() -> Self {
-        Self(Arc::default(), Arc::default(), Dir::new(PathBuf::new()))
+        Self(
+            Arc::default(),
+            Arc::default(),
+            Dir::new(PathBuf::new()),
+            Arc::default(),
+            Arc::default(),
+        )
     }
 }
 
@@ -348,6 +358,23 @@ impl CommandQueue {
 
     pub fn take_selection(&self) -> Option<String> {
         self.1.lock().unwrap_or_else(|e| e.into_inner()).pop_front()
+    }
+
+    /// Show handles on `target.id` (none when `None`) for `target.tool`.
+    pub fn set_handles(&self, target: crate::handles::HandleTarget) {
+        *self.3.lock().unwrap_or_else(|e| e.into_inner()) = target;
+    }
+
+    pub fn handles(&self) -> crate::handles::HandleTarget {
+        self.3.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn report_handle(&self, event: crate::handles::HandleEvent) {
+        self.4.lock().unwrap_or_else(|e| e.into_inner()).push(event);
+    }
+
+    pub fn take_handle_events(&self) -> Vec<crate::handles::HandleEvent> {
+        std::mem::take(&mut *self.4.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
     fn drain(&self) -> Vec<EngineCommand> {

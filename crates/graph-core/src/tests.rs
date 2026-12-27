@@ -1579,3 +1579,37 @@ fn frames_and_folded_cards_round_trip_and_bad_frames_are_rejected() {
     twice.frames.push(doc.frames[0].clone());
     assert!(validate(&twice).is_err());
 }
+
+/// The editor draws a card 196 wide and 36 + rows * 24 + 12 tall, where rows
+/// is the larger of its inputs and outputs (apps/editor GraphNode, wiring.ts).
+/// New sockets on a node type must not push its card into its neighbours.
+#[test]
+fn opening_scene_cards_do_not_overlap() {
+    let doc = Document::demo();
+    let boxes: Vec<(&str, f32, f32, f32, f32)> = doc
+        .nodes
+        .iter()
+        .map(|node| {
+            let spec = spec(&node.type_id).unwrap();
+            let rows = spec.inputs.len().max(spec.outputs.len()).max(1) as f32;
+            (
+                node.id.as_str(),
+                node.ui.x,
+                node.ui.y,
+                196.0,
+                36.0 + rows * 24.0 + 12.0,
+            )
+        })
+        .collect();
+    for (i, a) in boxes.iter().enumerate() {
+        for b in &boxes[i + 1..] {
+            // At least a small gap, so cards never touch either.
+            let gap = 12.0;
+            let apart = a.1 + a.3 + gap <= b.1
+                || b.1 + b.3 + gap <= a.1
+                || a.2 + a.4 + gap <= b.2
+                || b.2 + b.4 + gap <= a.2;
+            assert!(apart, "{} overlaps {}", a.0, b.0);
+        }
+    }
+}

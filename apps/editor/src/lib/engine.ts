@@ -27,6 +27,10 @@ export interface Example {
 export interface AudioBands { level: number; bass: number; mid: number; treble: number; beat: number }
 
 export type InstancingMode = 'off' | 'builtin' | 'unbatched' | 'custom';
+/** What the viewport handles change, named like the node settings. */
+export type HandleTool = 'position' | 'rotation' | 'scale';
+/** One step of a handle drag: world units, degrees, or a scale factor change. */
+export interface HandleEvent { phase: 'begin' | 'update' | 'end'; axis: 'x' | 'y' | 'z'; delta: number }
 
 export interface ParamSpec {
   name: string;
@@ -90,6 +94,10 @@ export const engine = {
   resetCamera: () => wasm.reset_camera(),
   takeSelection: (): string | undefined => wasm.take_selection() ?? undefined,
   frameNode: (id: string) => wasm.frame_node(id),
+  /** On-object handles on `id` (none when null) for the transform tool. */
+  setHandles: (id: string | null, tool: HandleTool, at = { x: 0, y: 0, z: 0 }) =>
+    wasm.set_handles(id ?? undefined, tool, at.x, at.y, at.z),
+  takeHandleEvents: (): HandleEvent[] => JSON.parse(wasm.take_handle_events()),
   setPlayback: (seconds: number, playing: boolean, rate: number, duration: number) => wasm.set_playback(seconds, playing, rate, duration),
   uploadGlb: (id: string, bytes: Uint8Array) => wasm.upload_glb(id, bytes),
   telemetry: (): Telemetry => JSON.parse(wasm.telemetry()),
