@@ -3,6 +3,21 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 /** Transform sits last in the inspector, folded until opened. */
+/** Opens a showcase from the Examples gallery. */
+async function openExample(page: Page, title: string) {
+  await page.getByRole('button', { name: 'Examples', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Examples' }).getByRole('region', { name: 'Scenes' })
+    .getByRole('button', { name: title, exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Examples' })).toHaveCount(0);
+}
+/** Opens a node type's own example from the Examples gallery. */
+async function openNodeExample(page: Page, type: string) {
+  const spec = fixture('graph-schema.json').find((s: any) => s.type_id === type);
+  await page.getByRole('button', { name: 'Examples', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Examples' }).getByRole('region', { name: spec.category + ' examples' })
+    .getByRole('button', { name: spec.title, exact: true }).click();
+}
+
 async function openTransform(page: Page) {
   const details = page.locator('details.transform-controls');
   if (!(await details.evaluate((d: HTMLDetailsElement) => d.open))) {
@@ -212,7 +227,7 @@ test('PBR material color and cube visibility are editable and persist across rel
 
 
 test('bundled two-object composition loads and retains separate materials/lights', async ({ page }) => {
-  await page.getByRole('combobox', { name: 'Load example' }).selectOption('two');
+  await openExample(page, 'Two Materials');
   await expect(page.getByText('Two materials example loaded.')).toBeVisible();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
   expect(graph.nodes.filter((n: any) => n.type === 'geometry.shape' && n.params.shape === 'cube')).toHaveLength(2);
@@ -350,7 +365,7 @@ test('a Geometry node changes shape in its settings, keeping its cables and shar
 });
 
 test('a format 1 project with separate Cube and Sphere Cloner nodes opens as Geometry and Cloner', async ({ page }) => {
-  await page.getByRole('combobox', { name: 'Load example' }).selectOption('two');
+  await openExample(page, 'Two Materials');
   await expect(page.getByText('Two materials example loaded.')).toBeVisible();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
   expect(graph.format_version).toBe(3);
@@ -612,7 +627,7 @@ test('examples open the shipped projects with their modulation intact', async ({
   const schema = fixture('graph-schema.json');
   expect(examples.length).toBeGreaterThanOrEqual(10);
   const pulse = examples.find((e: any) => e.slug === 'pulse');
-  await page.getByRole('combobox', { name: 'Load example' }).selectOption('pulse');
+  await openExample(page, 'Pulse');
   await expect(page.locator('.svelte-flow__node')).toHaveCount(pulse.document.nodes.length);
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
   expect(graph.name).toBe(pulse.document.name);
@@ -631,30 +646,72 @@ test('examples open the shipped projects with their modulation intact', async ({
 });
 
 
-test('the Examples menu lists the showcases, then every node type under its category', async ({ page }) => {
+test('the Examples gallery lists the showcases, then every node type under its category', async ({ page }) => {
   const examples = fixture('examples.json');
   const schema = fixture('graph-schema.json');
-  const menu = page.getByRole('combobox', { name: 'Load example' });
-  const groups = await menu.locator('optgroup').evaluateAll((all) => all.map((group) => ({
-    label: (group as HTMLOptGroupElement).label,
-    options: [...group.querySelectorAll('option')].map((option) => option.textContent),
+  await page.getByRole('button', { name: 'Examples', exact: true }).click();
+  const gallery = page.getByRole('dialog', { name: 'Examples' });
+  await expect(gallery.getByRole('searchbox', { name: 'Search examples' })).toBeFocused();
+  const sections = await gallery.locator('section').evaluateAll((all) => all.map((section) => ({
+    label: section.getAttribute('aria-label'),
+    cards: [...section.querySelectorAll('button')].map((card) => card.textContent!.trim()),
+    thumbs: [...section.querySelectorAll('img')].map((img) => new URL(img.getAttribute('src')!, location.href).pathname),
   })));
   const categories = [...new Set(schema.map((s: any) => s.category))];
-  expect(groups.map((group) => group.label)).toEqual(['Showcase', ...categories]);
-  expect(groups[0].options).toEqual(
-    [...examples.filter((e: any) => e.showcase).map((e: any) => e.title), 'Two Materials']);
+  expect(sections.map((section) => section.label))
+    .toEqual(['Scenes', ...categories.map((category) => category + ' examples')]);
+  const showcases = examples.filter((e: any) => e.showcase);
+  expect(sections[0].cards).toEqual([...showcases.map((e: any) => e.title), 'Two Materials']);
+  // Each card shows the picture of its own example.
+  expect(sections[0].thumbs).toEqual(
+    [...showcases.map((e: any) => e.slug), 'two-materials'].map((slug) => '/assets/thumbs/' + slug + '.jpg'));
   // No node type is left without an example.
   for (const category of categories) {
-    expect(groups.find((group) => group.label === category)!.options)
+    expect(sections.find((section) => section.label === category + ' examples')!.cards)
       .toEqual(schema.filter((s: any) => s.category === category).map((s: any) => s.title));
   }
+  // Search narrows every section; Escape closes without loading anything.
+  await gallery.getByRole('searchbox', { name: 'Search examples' }).fill('twist');
+  await expect(gallery.getByRole('button', { name: 'Twist', exact: true })).toBeVisible();
+  await expect(gallery.getByRole('region', { name: 'Scenes' })).toHaveCount(0);
+  await gallery.getByRole('heading', { name: 'Examples' }).click();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+  await gallery.getByRole('heading', { name: 'Examples' }).click();
+  await page.keyboard.press('Escape');
+  await expect(gallery).toHaveCount(0);
+  expect((await page.evaluate(() => (window as any).__grafixGraph)).name).toBe('Browser Interaction Test');
   // Choosing a node opens its example with that node selected.
   const twist = examples.find((e: any) => e.feature?.node_type === 'deform.twist');
-  await menu.selectOption('node:deform.twist');
+  await openNodeExample(page, 'deform.twist');
   await expect(page.locator('.svelte-flow__node')).toHaveCount(twist.document.nodes.length);
   expect((await page.evaluate(() => (window as any).__grafixGraph)).name).toBe('Twist');
   await expect(page.locator(`.svelte-flow__node[data-id="${twist.feature.node}"]`)).toHaveClass(/selected/);
   await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Twist');
+});
+
+test('material and sky presets set every look setting in one undo step', async ({ page }) => {
+  await openExample(page, 'Studio');
+  await page.locator('.svelte-flow__node[data-id="surface"]').click();
+  const presets = page.getByRole('group', { name: 'PBR Material presets' });
+  await expect(presets.getByRole('button')).toHaveCount(12);
+  await expect(presets.locator('[aria-pressed="true"]')).toHaveCount(0);
+  const before = await page.evaluate(() => (window as any).__grafixGraph);
+  await presets.getByRole('button', { name: 'Gold preset' }).click();
+  await expect(presets.getByRole('button', { name: 'Gold preset' })).toHaveAttribute('aria-pressed', 'true');
+  const gold = (await page.evaluate(() => (window as any).__grafixGraph)).nodes.find((n: any) => n.id === 'surface');
+  expect(gold.params).toMatchObject({ base_color: [1, 0.77, 0.34], metallic: 1, roughness: 0.22, clearcoat: 0, opacity: 1 });
+  // The inspector shows the new values.
+  await expect(page.getByRole('spinbutton', { name: 'Exact metallic' })).toHaveValue('1');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  const undone = (await page.evaluate(() => (window as any).__grafixGraph)).nodes.find((n: any) => n.id === 'surface');
+  expect(undone.params).toEqual(before.nodes.find((n: any) => n.id === 'surface').params);
+
+  await page.locator('.svelte-flow__node[data-id="air"]').click();
+  const skies = page.getByRole('group', { name: 'Atmosphere presets' });
+  await skies.getByRole('button', { name: 'Dusk preset' }).click();
+  const air = (await page.evaluate(() => (window as any).__grafixGraph)).nodes.find((n: any) => n.id === 'air');
+  expect(air.params).toMatchObject({ sky: true, fog: 'exponential', sky_horizon: [0.85, 0.38, 0.22] });
 });
 
 test('a node opens its own example from the inspector, and undo brings the project back', async ({ page }) => {
@@ -677,14 +734,14 @@ test('an example that needs a model installs its bundled file into the library',
   const [asset] = example.assets;
   const bundled = readFileSync(new URL('../../../assets/' + asset.file, import.meta.url));
   expect(createHash('sha256').update(bundled).digest('hex')).toBe(asset.id);
-  await page.getByRole('combobox', { name: 'Load example' }).selectOption('node:asset.glb');
+  await openNodeExample(page, 'asset.glb');
   await expect(page.locator('.svelte-flow__node')).toHaveCount(example.document.nodes.length);
   // The engine got the file under the ID the project refers to.
   expect(await page.evaluate(() => (window as any).__grafixUploaded))
     .toEqual({ id: asset.id, length: bundled.length });
   await expect(page.getByRole('button', { name: 'Add asset ' + asset.name })).toBeVisible();
   // Opening it again reuses the stored file.
-  await page.getByRole('combobox', { name: 'Load example' }).selectOption('node:asset.glb');
+  await openNodeExample(page, 'asset.glb');
   await expect(page.getByRole('button', { name: 'Add asset ' + asset.name })).toHaveCount(1);
 });
 

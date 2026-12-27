@@ -21,14 +21,17 @@ capabilities and their limits. Earlier gates: [Gate A](docs/decisions/gate-a-spi
 
 ## Live visuals
 
-Choose a project from **Examples** in the graph toolbar; each plays from 0 s.
-The menu lists the showcases below, then every node type under its palette
-category: each node has one small example that shows what it does. A selected
+Press **Examples** in the graph toolbar to open the gallery; a first visit
+with no saved project opens it for you. Search it, then pick a card: each plays
+from 0 s. It lists the showcases below, then every node type under its palette
+category: each node has one small example that shows what it does. Escape, the
+close button or a click outside closes it. A selected
 node's inspector opens the same example with **Open example**; Undo brings
 your project back.
 
 | Example | Shows |
 | --- | --- |
+| Studio | One sphere on a seamless floor under key, fill and rim lights: a starting point |
 | Vortex | Two spiral cloners seen from inside, a noise effector, fog and feedback |
 | Orrery | Ring cloners turned by LFOs, a Random Effector belt, a point light |
 | Firefly Forest | A scattered grid of trunks, drifting particles, squared fog, a flickering lantern |
@@ -43,7 +46,14 @@ The Imported GLB, Image and Video examples use three original files in
 `assets/examples/`, drawn by `scripts/make-example-assets.mjs`. Opening one
 puts its file in this browser's library, as importing it would. A node type
 with no example fails `cargo test -p graph-core`: build one in
-`crates/graph-core/src/node_examples.rs`.
+`crates/graph-core/src/node_examples.rs`. Gallery cards show the static
+pictures in `assets/thumbs/<slug>.jpg`; a new example also needs one there
+(512x288 JPEG), or that test fails.
+
+A PBR Material's inspector opens with material swatches (Chrome, Gold, Clay,
+Glass and more) and Atmosphere's with sky swatches (Night, Dusk, Day and more).
+A click sets every setting it lists as one undo step; cabled settings keep their
+driver.
 
 - **Drive anything:** drag from a Float output (LFO, Noise, Math, Remap,
   Smooth, Time, Audio, MIDI CC, Pointer) and drop it on any node card, then
@@ -59,7 +69,7 @@ with no example fails `cargo test -p graph-core`: build one in
 
 ## First multi-object composition (Gate C0/C1)
 
-Run the editor, choose **Examples → Two materials** in the graph toolbar, and select the red
+Run the editor, open **Examples** in the graph toolbar and pick **Two Materials**, and select the red
 and blue Cube (Geometry) or PBR Material nodes. Changes to transform, base colour,
 metallic, roughness and visibility are graph-owned, independent and persistent.
 The bundled [two-material-cubes preset](assets/presets/two-material-cubes.grafix.json)

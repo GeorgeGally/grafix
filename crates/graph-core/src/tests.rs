@@ -1133,6 +1133,29 @@ fn sha256_hex(bytes: &[u8]) -> String {
     state.iter().map(|word| format!("{word:08x}")).collect()
 }
 
+/// The editor's Examples gallery shows `assets/thumbs/<slug>.jpg` for every
+/// example (and for the bundled Two Materials project): each must be there
+/// as a real JPEG, and no picture may be left over from a removed example.
+#[test]
+fn every_example_has_a_gallery_picture() {
+    let thumbs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/thumbs");
+    let mut expected: BTreeSet<String> = crate::examples()
+        .iter()
+        .map(|e| format!("{}.jpg", e.slug))
+        .collect();
+    expected.insert("two-materials.jpg".into());
+    let present: BTreeSet<String> = std::fs::read_dir(&thumbs)
+        .expect("assets/thumbs")
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(present, expected);
+    for name in &expected {
+        let bytes = std::fs::read(thumbs.join(name)).unwrap();
+        // JPEG start-of-image marker.
+        assert_eq!(&bytes[..3], &[0xFF, 0xD8, 0xFF], "{name}");
+    }
+}
+
 /// An example's asset references open only if the editor can install the
 /// files: each must be listed, bundled under `assets/`, and named by the
 /// hash of the bytes that are there.
