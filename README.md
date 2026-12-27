@@ -101,7 +101,9 @@ cards. Press **Cmd/Ctrl+G** (or **Group**) to put the selected cards on a titled
 coloured backdrop: dragging its body carries the cards on it, its edges resize
 it, double-click renames it, and the inspector sets its colour or deletes it
 (the cards stay). The button on a card header folds it to its title bar; cables
-stay attached. Both are saved with the project. Cables are coloured by the data they carry; while one is dragged, the
+stay attached. Both are saved with the project. Image, Video, Camera Feed,
+Pattern, PBR Material and Atmosphere cards show a live picture strip, and every
+node that outputs a signal traces its last 4 seconds; a folded card hides it. Cables are coloured by the data they carry; while one is dragged, the
 sockets that accept it light up, and a refused drop says why. Let a cable go
 over empty canvas to open quick add with only the nodes it fits; the chosen
 node lands there, already connected. To remove a cable, hover it and
@@ -232,7 +234,7 @@ results appear in the **Debug** diagnostics panel and on `window.__grafixBench`.
 | `crates/graphics-shaders` | WGSL/WESL sources, embedded into the binary |
 | `crates/graphics-gpu` | Render-world extensions: post-process pass, custom instancing, compute pass |
 | `crates/graphics-bevy` | App assembly: scene, PBR, lights, orbit camera, on-object handles, clone modes, command queue, telemetry, render error handling |
-| `crates/bridge-wasm` | JS/WASM API (`start`, `set_param`, `set_instancing`, `telemetry`, ...) |
+| `crates/bridge-wasm` | JS/WASM API (`start`, `set_param`, `set_instancing`, `telemetry`, `signal_values`, ...) |
 | `crates/graphics-cli` | Native host for the same app |
 | `apps/editor` | Svelte Flow patch workspace, generated inspector, viewport, diagnostics, benchmarks and JSON projects |
 | `assets/demo` | License-safe demo assets (see `assets/demo/LICENSE.md`) |
