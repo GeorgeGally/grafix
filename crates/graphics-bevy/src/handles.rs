@@ -78,6 +78,10 @@ impl HandleDrag {
     pub fn dragging(&self) -> bool {
         self.active.is_some()
     }
+
+    pub fn holds_pointer(&self) -> bool {
+        self.hover.is_some() || self.active.is_some()
+    }
 }
 
 struct ActiveDrag {
