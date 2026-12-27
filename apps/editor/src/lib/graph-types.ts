@@ -69,6 +69,8 @@ export interface GraphCardData {
   driven?: string[];
   /** Folded to its title bar. */
   collapsed?: boolean;
+  /** The node's settings, for previews drawn from them. */
+  params?: Record<string, GraphParamValue>;
   toggle?: () => void;
   [key: string]: unknown;
 }

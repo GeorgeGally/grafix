@@ -431,7 +431,7 @@ impl Document {
             Node::new("model", "asset.boombox", 0.0, 0.0),
             Node::new("cube", "geometry.shape", 0.0, 96.0),
             Node::new("material", "material.pbr", 0.0, 192.0),
-            Node::new("field", "field.compute2d", 0.0, 330.0),
+            Node::new("field", "field.compute2d", 0.0, 372.0),
             Node::new("clones", "clone.cloner", 230.0, 96.0)
                 .with("count", json!(2000))
                 .with("animate", json!("on"))
@@ -487,7 +487,7 @@ impl Document {
                     x: -24.0,
                     y: -56.0,
                     width: 244.0,
-                    height: 490.0,
+                    height: 524.0,
                 },
                 NodeFrame {
                     id: "look".into(),

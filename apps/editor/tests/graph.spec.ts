@@ -714,6 +714,66 @@ test('material and sky presets set every look setting in one undo step', async (
   expect(air.params).toMatchObject({ sky: true, fog: 'exponential', sky_horizon: [0.85, 0.38, 0.22] });
 });
 
+test('cards preview their picture: patterns from their settings, materials wearing them, signals over time', async ({ page }) => {
+  // Reads a card's preview canvas: how many pixels are drawn, and a fingerprint of them.
+  const look = (id: string) => page.locator(`.svelte-flow__node[data-id="${id}"] [data-testid="card-preview"] canvas`)
+    .evaluate((canvas: HTMLCanvasElement) => {
+      const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      let drawn = 0, sum = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] > 0) { drawn++; sum += pixels[i] * 3 + pixels[i + 1] * 5 + pixels[i + 2] * 7; }
+      return { drawn, sum, size: canvas.width * canvas.height };
+    });
+  const example = fixture('examples.json').find((e: any) => e.feature?.node_type === 'texture.pattern');
+  await openNodeExample(page, 'texture.pattern');
+  const pattern = example.document.nodes.find((n: any) => n.type === 'texture.pattern');
+  const material = example.document.nodes.find((n: any) => n.type === 'material.pbr' &&
+    example.document.edges.some((e: any) => e.from.node === pattern.id && e.to.node === n.id));
+  // A Pattern card has one row, like a Sun Light; its 96 px picture and the 10 px under it add 106.
+  const sun = example.document.nodes.find((n: any) => n.type === 'lighting.directional');
+  const height = async (node: string) => (await page.locator(`.svelte-flow__node[data-id="${node}"]`).boundingBox())!.height;
+  const zoom = await page.evaluate(() =>
+    new DOMMatrix(getComputedStyle(document.querySelector('.svelte-flow__viewport')!).transform).a);
+  expect(Math.round((await height(pattern.id) - await height(sun.id)) / zoom)).toBe(106);
+  await expect.poll(async () => (await look(pattern.id)).drawn).toBeGreaterThan(0);
+  const before = await look(pattern.id);
+  expect(before.drawn).toBe(before.size);
+  const ball = await look(material.id);
+  // The ball covers part of its strip, not all of it.
+  expect(ball.drawn).toBeGreaterThan(0);
+  expect(ball.drawn).toBeLessThan(ball.size);
+  // A new pattern redraws the card and the ball that wears it.
+  await page.locator(`.svelte-flow__node[data-id="${pattern.id}"]`).click();
+  const next = pattern.params.pattern === 'stripes' ? 'checker' : 'stripes';
+  await page.locator(`#${pattern.id}-pattern`).selectOption(next);
+  await expect.poll(async () => (await look(pattern.id)).sum).not.toBe(before.sum);
+  await expect.poll(async () => (await look(material.id)).sum).not.toBe(ball.sum);
+
+  // Signal cards trace the values the engine reports.
+  await page.evaluate(() => { (window as any).__grafixSignals = {}; });
+  const lfo = fixture('examples.json').find((e: any) => e.feature?.node_type === 'animation.lfo');
+  await openNodeExample(page, 'animation.lfo');
+  const id = lfo.feature.node;
+  expect(await page.locator(`.svelte-flow__node[data-id="${id}"] canvas`).evaluate(
+    (canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some((v) => v > 0)))
+    .toBe(false);
+  await page.evaluate((node) => {
+    const start = performance.now();
+    (window as any).__signalTimer = setInterval(() => {
+      (window as any).__grafixSignals = { [node]: Math.sin((performance.now() - start) / 160) };
+    }, 16);
+  }, id);
+  await expect.poll(async () => (await look(id)).drawn, { timeout: 5000 }).toBeGreaterThan(200);
+  // The trace spans most of the strip's height as the value swings.
+  const rows = await page.locator(`.svelte-flow__node[data-id="${id}"] canvas`).evaluate((canvas: HTMLCanvasElement) => {
+    const { data, width, height } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    const used = new Set<number>();
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (data[(y * width + x) * 4 + 3] > 128) used.add(y);
+    return used.size / height;
+  });
+  expect(rows).toBeGreaterThan(0.6);
+  await page.evaluate(() => clearInterval((window as any).__signalTimer));
+});
+
 test('a node opens its own example from the inspector, and undo brings the project back', async ({ page }) => {
   const examples = fixture('examples.json');
   const cloner = examples.find((e: any) => e.feature?.node_type === 'clone.cloner');

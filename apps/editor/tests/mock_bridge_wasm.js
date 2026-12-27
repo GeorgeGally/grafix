@@ -105,6 +105,10 @@ export function set_playback(seconds, playing, rate, duration) {
 export function telemetry() {
   return JSON.stringify(globalThis.__grafixTelemetry ?? {});
 }
+// Tests set `__grafixSignals` to drive signal card previews.
+export function signal_values() {
+  return JSON.stringify(globalThis.__grafixSignals ?? globalThis.__grafixTelemetry?.signals ?? {});
+}
 // Format 1's separate primitive and cloner nodes, as graph-core's
 // migration folds them (crates/graph-core/src/migrate.rs, fold_variant).
 const LEGACY = {

@@ -2,6 +2,7 @@
   import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/svelte';
   import { PORT_COLORS, type GraphCardData, type PortType } from './graph-types';
   import { accepts, cableDrag } from './connection-drag.svelte';
+  import { attachPreview, PREVIEW_GAP, previewExtra, previewKind, previewStrip, staticPreview, type PreviewKind, type TextureSource } from './previews';
 
   let { id, data, selected = false }: NodeProps = $props();
   const spec = $derived((data as GraphCardData).spec);
@@ -33,6 +34,20 @@
       : execution.state === 'inactive' ? 'Not connected'
       : execution.state[0].toUpperCase() + execution.state.slice(1),
   );
+  const params = $derived((data as GraphCardData).params ?? {});
+  const kind = $derived(previewKind(spec.type_id, spec));
+  const texture = $derived(((data as GraphCardData).texture as TextureSource | undefined) ?? null);
+  const still = $derived(kind && !texture ? staticPreview(spec.type_id, params) : null);
+  function preview(canvas: HTMLCanvasElement, options: { kind: PreviewKind; id: string }) {
+    let detach = attachPreview(canvas, options.kind, options.id, () => params, () => texture);
+    return {
+      update(next: { kind: PreviewKind; id: string }) {
+        detach();
+        detach = attachPreview(canvas, next.kind, next.id, () => params, () => texture);
+      },
+      destroy: () => detach(),
+    };
+  }
   const HEAD = 36;
   const ROW = 24;
   const handleStyle = (i: number, color: string, side: 'left' | 'right') =>
@@ -48,6 +63,7 @@
 
 <div class="node" class:selected class:collapsed class:inactive={execution?.state === 'inactive'}
   class:partial={execution?.state === 'partial'} style:--rows={rows}
+  style:--preview={(collapsed ? 0 : previewExtra(spec.type_id, spec)) + 'px'}
   style:--type-color={PORT_COLORS[spec.outputs[0]?.data_type] ?? 'var(--faint)'}
   title={execution?.message}>
   <div class="head">
@@ -91,13 +107,25 @@
       {/each}
     </div>
   </div>
+  {#if kind && !collapsed}
+    <div class="preview {kind}" style:height={previewStrip(kind) + 'px'} style:margin-bottom={PREVIEW_GAP + 'px'}
+      data-testid="card-preview">
+      {#if kind === 'material' && !texture}
+        <span class="ball" style:background={still}></span>
+      {:else if kind === 'sky'}
+        <span class="sky" style:background={still}></span>
+      {:else}
+        <canvas use:preview={{ kind, id }}></canvas>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 <style>
   /* Geometry (36px head, 24px rows, 6px padding) matches wiring.ts cardHeight. */
   .node {
     width: 196px;
-    min-height: calc(36px + var(--rows) * 24px + 12px);
+    min-height: calc(36px + var(--rows) * 24px + 12px + var(--preview, 0px));
     background: #18191d;
     border: 1px solid #2a2c33;
     border-radius: var(--r-md);
@@ -167,6 +195,18 @@
   .node.inactive .status { background: var(--active); color: var(--muted); }
   .node.inactive .head { background: #1b1c21; border-bottom-color: #25272d; }
   .ports { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 12px; }
+  .preview {
+    position: relative;
+    margin: 0 12px;
+    overflow: hidden;
+    background: #0f1013;
+    border: 1px solid #25272d;
+    border-radius: var(--r-sm);
+  }
+  .preview canvas, .preview .sky { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .preview.signal { background: transparent; border-color: transparent; }
+  .preview.material { display: grid; place-items: center; background: radial-gradient(120% 90% at 50% 0%, #22242a, #0f1013 70%); }
+  .ball { width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 6px 10px rgb(0 0 0 / .5); }
   .port { height: 24px; display: flex; align-items: center; color: var(--muted); white-space: nowrap; }
   .output { justify-content: flex-end; color: var(--text-2); }
   .driven { color: var(--text-2); }

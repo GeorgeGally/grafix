@@ -3,6 +3,7 @@
 // are drawn into a small canvas and sent to the engine per texture node.
 
 import { glbHash } from './asset-store';
+import { setMediaPreview } from './previews';
 import type { GraphDocument } from './graph-types';
 
 const DB_NAME = 'grafix-media-v1';
@@ -12,6 +13,8 @@ export const MEDIA_LIMIT = 300_000_000;
 const IMAGE_SIDE = 1024;
 const VIDEO_SIDE = 640;
 const FRAME_MS = 1000 / 30;
+/** Longest side of the copy kept for an image's card preview. */
+const PREVIEW_SIDE = 384;
 
 export interface StoredMedia { bytes: Uint8Array; type: string; name: string }
 export type MediaReader = (id: string) => Promise<StoredMedia | null>;
@@ -115,6 +118,7 @@ export class MediaFeeds {
       if (!want || feed.key !== this.key(want)) {
         feed.stop();
         this.feeds.delete(id);
+        setMediaPreview(id, null);
       }
     }
     for (const [id, want] of wanted) {
@@ -138,7 +142,7 @@ export class MediaFeeds {
 
   stop() {
     cancelAnimationFrame(this.loop);
-    for (const feed of this.feeds.values()) feed.stop();
+    for (const [id, feed] of this.feeds) { feed.stop(); setMediaPreview(id, null); }
     this.feeds.clear();
   }
 
@@ -168,13 +172,23 @@ export class MediaFeeds {
     const bitmap = await createImageBitmap(new Blob([new Uint8Array(media.bytes)], { type: media.type }));
     if (this.feeds.get(id) !== feed) return bitmap.close();
     this.upload(id, bitmap, bitmap.width, bitmap.height, IMAGE_SIDE);
+    const [w, h] = fit(bitmap.width, bitmap.height, PREVIEW_SIDE);
+    const small = await createImageBitmap(bitmap, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' });
     bitmap.close();
+    if (this.feeds.get(id) !== feed) return small.close();
+    setMediaPreview(id, { source: small, width: w, height: h });
   }
 
   private playing(video: HTMLVideoElement, id: string, feed: Feed, mirror: boolean) {
     let last = 0;
+    let shared = false;
     feed.frame = (now) => {
       if (video.readyState < 2 || now - last < FRAME_MS) return;
+      if (!shared) {
+        // The card draws the same element the engine is fed from.
+        setMediaPreview(id, { source: video, width: video.videoWidth, height: video.videoHeight, mirror });
+        shared = true;
+      }
       last = now;
       this.upload(id, video, video.videoWidth, video.videoHeight, VIDEO_SIDE, mirror);
     };

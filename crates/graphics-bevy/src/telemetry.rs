@@ -124,6 +124,12 @@ impl EngineTelemetry {
     pub fn snapshot_json(&self) -> String {
         serde_json::to_string(&self.snapshot()).unwrap_or_else(|_| "{}".into())
     }
+
+    /// Only the live signal values, for card previews that sample far more
+    /// often than the full snapshot is read.
+    pub fn signals_json(&self) -> String {
+        self.with(|s| serde_json::to_string(&s.snapshot.signals).unwrap_or_else(|_| "{}".into()))
+    }
 }
 
 pub(crate) struct TelemetryPlugin {

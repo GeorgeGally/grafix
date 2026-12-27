@@ -1604,8 +1604,11 @@ fn frames_and_folded_cards_round_trip_and_bad_frames_are_rejected() {
 }
 
 /// The editor draws a card 196 wide and 36 + rows * 24 + 12 tall, where rows
-/// is the larger of its inputs and outputs (apps/editor GraphNode, wiring.ts).
-/// New sockets on a node type must not push its card into its neighbours.
+/// is the larger of its inputs and outputs, plus its preview strip and the
+/// 10 px under it (apps/editor GraphNode, wiring.ts, previews.ts): 96 for
+/// image, video, camera feed and pattern cards, 56 for
+/// materials, 40 for atmospheres and 36 for nodes that make a signal.
+/// New sockets or previews must not push a card into its neighbours.
 #[test]
 fn opening_scene_cards_do_not_overlap() {
     let doc = Document::demo();
@@ -1615,12 +1618,20 @@ fn opening_scene_cards_do_not_overlap() {
         .map(|node| {
             let spec = spec(&node.type_id).unwrap();
             let rows = spec.inputs.len().max(spec.outputs.len()).max(1) as f32;
+            let strip = match node.type_id.as_str() {
+                "texture.image" | "texture.video" | "texture.webcam" | "texture.pattern" => 96.0,
+                "material.pbr" => 56.0,
+                "environment.atmosphere" => 40.0,
+                _ if spec.outputs.iter().any(|p| p.data_type == DataType::Float) => 36.0,
+                _ => 0.0,
+            };
+            let preview = if strip > 0.0 { strip + 10.0 } else { 0.0 };
             (
                 node.id.as_str(),
                 node.ui.x,
                 node.ui.y,
                 196.0,
-                36.0 + rows * 24.0 + 12.0,
+                36.0 + rows * 24.0 + 12.0 + preview,
             )
         })
         .collect();

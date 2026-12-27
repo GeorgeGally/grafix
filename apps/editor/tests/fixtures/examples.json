@@ -127,7 +127,7 @@
       "frames": [
         {
           "color": "amber",
-          "height": 490.0,
+          "height": 524.0,
           "id": "sources",
           "label": "Sources",
           "width": 244.0,
@@ -251,7 +251,7 @@
           "type": "field.compute2d",
           "ui": {
             "x": 0.0,
-            "y": 330.0
+            "y": 372.0
           },
           "version": 1
         },
