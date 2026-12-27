@@ -730,10 +730,10 @@ test('cards preview their picture: patterns from their settings, materials weari
     example.document.edges.some((e: any) => e.from.node === pattern.id && e.to.node === n.id));
   // A Pattern card has one row, like a Sun Light; its 96 px picture and the 10 px under it add 106.
   const sun = example.document.nodes.find((n: any) => n.type === 'lighting.directional');
-  const height = async (node: string) => (await page.locator(`.svelte-flow__node[data-id="${node}"]`).boundingBox())!.height;
-  const zoom = await page.evaluate(() =>
-    new DOMMatrix(getComputedStyle(document.querySelector('.svelte-flow__viewport')!).transform).a);
-  expect(Math.round((await height(pattern.id) - await height(sun.id)) / zoom)).toBe(106);
+  // Layout height in graph pixels, before the canvas zoom scales it.
+  const height = (node: string) => page.locator(`.svelte-flow__node[data-id="${node}"] .node`)
+    .evaluate((card: HTMLElement) => card.offsetHeight);
+  expect(await height(pattern.id) - await height(sun.id)).toBe(106);
   await expect.poll(async () => (await look(pattern.id)).drawn).toBeGreaterThan(0);
   const before = await look(pattern.id);
   expect(before.drawn).toBe(before.size);
