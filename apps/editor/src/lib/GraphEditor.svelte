@@ -24,6 +24,7 @@
   import { roundTime, type TrackEdit } from './animation';
   import { presetsFor, type Preset } from './presets';
   import PresetSwatches from './PresetSwatches.svelte';
+  import { previewExtra, setSignalSource } from './previews';
   import ExampleGallery, { type GalleryItem } from './ExampleGallery.svelte';
   import { cableDrag } from './connection-drag.svelte';
   import {
@@ -192,6 +193,19 @@
       groups.set(spec.category, [...(groups.get(spec.category) ?? []), spec]);
     }
     return [...groups].map(([name, specs]) => ({ name, specs }));
+  });
+  /** The texture node feeding a material's base texture, for its card's ball. */
+  function baseTexture(document: GraphDocument, node: GraphRecord) {
+    if (node.type !== 'material.pbr') return undefined;
+    const edge = document.edges.find((e) => e.to.node === node.id && e.to.port === 'base_texture');
+    const source = edge && document.nodes.find((n) => n.id === edge.from.node);
+    return source ? { id: source.id, type: source.type, params: source.params } : undefined;
+  }
+  // Signal cards draw their recent values, read straight from the engine.
+  $effect(() => {
+    if (!ready) return;
+    setSignalSource(() => engine.signalValues());
+    return () => setSignalSource(null);
   });
   let galleryOpen = $state(false);
   const galleryScenes = $derived<GalleryItem[]>([
@@ -522,6 +536,8 @@
         driven: getSpec(n.type) ? drivenParams(document, n, getSpec(n.type)) : [],
         collapsed: !!n.ui.collapsed,
         toggle: () => toggleCollapsed(n.id),
+        params: n.params,
+        texture: baseTexture(document, n),
       },
     }))];
     edges = document.edges.map((e) => ({
@@ -776,7 +792,7 @@
       for (const node of nodes) {
         const spec = getSpec(node.type);
         const inputs = (spec?.inputs.length ?? 0) + drivenParams(project, node, spec).length;
-        const height = node.ui.collapsed ? 36 : 36 + Math.max(inputs, spec?.outputs.length ?? 0, 1) * 24 + 12;
+        const height = node.ui.collapsed ? 36 : 36 + Math.max(inputs, spec?.outputs.length ?? 0, 1) * 24 + 12 + previewExtra(node.type, spec);
         node.ui = { ...node.ui, x: (last - column) * 230, y: top };
         middle.set(node.id, top + height / 2);
         top += height + 24;
@@ -793,7 +809,7 @@
     const flow = nodes.find((n) => n.id === node.id && !isFrame(n));
     const spec = getSpec(node.type);
     const inputs = (spec?.inputs.length ?? 0) + drivenParams(project, node, spec).length;
-    const height = node.ui.collapsed ? 36 : 36 + Math.max(inputs, spec?.outputs.length ?? 0, 1) * 24 + 12;
+    const height = node.ui.collapsed ? 36 : 36 + Math.max(inputs, spec?.outputs.length ?? 0, 1) * 24 + 12 + previewExtra(node.type, spec);
     return { width: flow?.measured?.width ?? CARD_WIDTH, height: node.ui.collapsed ? 36 : flow?.measured?.height ?? height };
   }
   /** The cards whose centre lies on each frame. */

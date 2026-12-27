@@ -188,6 +188,12 @@ mod web {
         with_handles(|h| h.telemetry.snapshot_json())
     }
 
+    /// Signal node values by node ID, as JSON: cheap enough to read every frame.
+    #[wasm_bindgen]
+    pub fn signal_values() -> Result<String, JsValue> {
+        with_handles(|h| h.telemetry.signals_json())
+    }
+
     /// Rust-owned typed node registry for the Svelte Flow palette and inspector.
     #[wasm_bindgen]
     pub fn graph_schema() -> String {

@@ -101,6 +101,8 @@ export const engine = {
   setPlayback: (seconds: number, playing: boolean, rate: number, duration: number) => wasm.set_playback(seconds, playing, rate, duration),
   uploadGlb: (id: string, bytes: Uint8Array) => wasm.upload_glb(id, bytes),
   telemetry: (): Telemetry => JSON.parse(wasm.telemetry()),
+  /** Live signal values by node ID; light enough to read every frame. */
+  signalValues: (): Record<string, number> => JSON.parse(wasm.signal_values()),
   paramSchema: (): ParamSpec[] => JSON.parse(wasm.param_schema()),
   graphSchema: (): NodeSpec[] => JSON.parse(wasm.graph_schema()),
   graphStatus: (): NodeExecutionStatus[] => JSON.parse(wasm.graph_status()),

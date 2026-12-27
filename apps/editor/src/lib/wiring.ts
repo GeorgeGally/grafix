@@ -2,13 +2,14 @@
 // graph document, so the editor and its tests share one set of rules.
 
 import type { GraphDocument, GraphEdge, GraphNode, NodeSpec, PortSpec, PortType } from './graph-types';
+import { previewExtra } from './previews';
 
 /** Card geometry, matching GraphNode's layout. */
 export const CARD_WIDTH = 196;
 export function cardHeight(spec: NodeSpec | undefined, collapsed = false): number {
   if (collapsed) return 36;
   const rows = Math.max(spec?.inputs.length ?? 0, spec?.outputs.length ?? 0, 1);
-  return 36 + rows * 24 + 12;
+  return 36 + rows * 24 + 12 + (spec ? previewExtra(spec.type_id, spec) : 0);
 }
 
 /** Inputs a new node may fill without replacing an existing cable. */

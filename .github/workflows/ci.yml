@@ -95,6 +95,7 @@ jobs:
           export function upload_texture(id: string, width: number, height: number, rgba: Uint8Array): void;
           export function set_handles(id: string | null | undefined, tool: string, x: number, y: number, z: number): void;
           export function take_handle_events(): string;
+          export function signal_values(): string;
           EOF
           cd apps/editor
           npm run check
