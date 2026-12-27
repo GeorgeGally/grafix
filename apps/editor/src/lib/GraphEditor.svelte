@@ -410,6 +410,9 @@
         if (detail.snap) {
           const interval = tool === 'rotation' ? 15 : tool === 'scale' ? 0.1 : 0.25;
           next = Math.round(next / interval) * interval;
+          if (detail.relative && Math.abs(next - current) < 1e-9) {
+            next = current + Math.sign(detail.delta) * interval;
+          }
         }
         next = Math.max(def.min ?? -100, Math.min(def.max ?? 100, next));
         paramValue(name, Math.round(next * 1000) / 1000);

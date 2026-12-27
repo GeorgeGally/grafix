@@ -421,6 +421,25 @@ test('viewport rotation and scale tools use graph-authoritative numeric edits', 
 });
 
 
+test('snapped relative scale steps never stall on small scales', async ({page}) => {
+  await page.locator('.svelte-flow__node').filter({hasText:'Cube'}).first().click();
+  const step = async (delta: number) => {
+    await page.evaluate((d) => {
+      const send = (phase: string, delta: number) => window.dispatchEvent(new CustomEvent(
+        'grafix:viewport-transform',
+        {detail: {phase, axis: 'x', delta, tool: 'scale', snap: true, relative: true}}));
+      send('begin', 0); send('update', d); send('end', 0);
+    }, delta);
+    const graph = await page.evaluate(() => (window as any).__grafixGraph);
+    return graph.nodes.find((n: any) => n.id === 'cube').params.scale_x;
+  };
+  expect(await step(-0.6)).toBe(0.4);
+  expect(await step(0.1)).toBe(0.5);
+  expect(await step(-0.1)).toBe(0.4);
+  expect(await step(-0.1)).toBe(0.3);
+});
+
+
 test('GLB import creates a hash-addressed model and survives IndexedDB rehydration', async ({ page }) => {
   const buffer = Buffer.alloc(20);
   buffer.write('glTF', 0, 'ascii');
