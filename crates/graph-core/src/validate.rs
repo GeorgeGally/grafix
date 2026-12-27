@@ -137,6 +137,17 @@ pub fn validate(doc: &Document) -> Result<Validated, GraphError> {
     {
         return Err(err("timeline duration must be 1 to 120 seconds"));
     }
+    if let Some(fps) = doc.timeline.and_then(|timeline| timeline.fps)
+        && !(fps.is_finite() && crate::FRAME_RATE.contains(&fps))
+    {
+        return Err(err("frame rate must be 1 to 240 frames per second"));
+    }
+    if let Some(output) = doc.output
+        && !(crate::OUTPUT_SIZE.contains(&output.width)
+            && crate::OUTPUT_SIZE.contains(&output.height))
+    {
+        return Err(err("output size must be 16 to 8192 pixels on each side"));
+    }
     let mut nodes: BTreeMap<&str, &'static NodeSpec> = BTreeMap::new();
     for node in &doc.nodes {
         if node

@@ -251,8 +251,12 @@ impl Build {
             nodes: std::mem::take(&mut self.nodes),
             edges: std::mem::take(&mut self.edges),
             tracks: std::mem::take(&mut self.tracks),
-            timeline: Some(crate::Timeline { duration }),
+            timeline: Some(crate::Timeline {
+                duration,
+                fps: None,
+            }),
             frames: Vec::new(),
+            output: None,
         }
     }
 }

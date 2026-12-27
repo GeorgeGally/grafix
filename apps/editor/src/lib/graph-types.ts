@@ -37,8 +37,11 @@ export interface GraphDocument {
   nodes: GraphNode[];
   edges: GraphEdge[];
   tracks?: AnimationTrack[];
-  timeline?: { duration: number };
+  /** Loop length in seconds, and the frame rate it is timed in. */
+  timeline?: { duration: number; fps?: number };
   frames?: GraphFrame[];
+  /** The picture size the project is made for; missing fills the window. */
+  output?: { width: number; height: number };
 }
 /** A titled backdrop behind a group of cards; it only organises the graph. */
 export interface GraphFrame { id: string; label: string; color?: FrameColor; x: number; y: number; width: number; height: number }
