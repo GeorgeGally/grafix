@@ -443,6 +443,478 @@
         },
         {
           "from": {
+            "node": "surface",
+            "port": "material"
+          },
+          "to": {
+            "node": "subject",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "subject",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "floor_paint",
+            "port": "material"
+          },
+          "to": {
+            "node": "floor",
+            "port": "material"
+          }
+        },
+        {
+          "from": {
+            "node": "floor",
+            "port": "geometry"
+          },
+          "to": {
+            "node": "scene",
+            "port": "geometry"
+          }
+        },
+        {
+          "from": {
+            "node": "key",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "fill",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "rim",
+            "port": "light"
+          },
+          "to": {
+            "node": "scene",
+            "port": "light"
+          }
+        },
+        {
+          "from": {
+            "node": "air",
+            "port": "environment"
+          },
+          "to": {
+            "node": "scene",
+            "port": "environment"
+          }
+        },
+        {
+          "from": {
+            "node": "bloom",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        },
+        {
+          "from": {
+            "node": "vignette",
+            "port": "effect"
+          },
+          "to": {
+            "node": "output",
+            "port": "effects"
+          }
+        }
+      ],
+      "format_version": 3,
+      "name": "Studio",
+      "nodes": [
+        {
+          "id": "scene",
+          "params": {
+            "ambient_brightness": 150.0,
+            "ambient_color": [
+              0.8,
+              0.85,
+              1.0
+            ],
+            "background": [
+              0.035,
+              0.036,
+              0.04
+            ],
+            "show_grid": false
+          },
+          "type": "scene.compose",
+          "ui": {
+            "x": 690.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "camera",
+          "params": {
+            "auto_orbit": 6.0,
+            "distance": 7.5,
+            "fov": 35.0,
+            "pitch": 12.0,
+            "shake": 0.0,
+            "shake_speed": 1.0,
+            "target_x": 0.0,
+            "target_y": 1.0,
+            "target_z": 0.0,
+            "yaw": -28.0
+          },
+          "type": "camera.orbit",
+          "ui": {
+            "x": 690.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "output",
+          "params": {},
+          "type": "render.output",
+          "ui": {
+            "x": 920.0,
+            "y": 40.0
+          },
+          "version": 1
+        },
+        {
+          "id": "subject",
+          "params": {
+            "align": "center",
+            "depth": 1.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 1.0,
+            "position_z": 0.0,
+            "radius": 1.0,
+            "rings": 64,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 96,
+            "shape": "sphere",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 1.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "surface",
+          "params": {
+            "base_color": [
+              0.86,
+              0.85,
+              0.82
+            ],
+            "clearcoat": 0.6,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.32,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "floor",
+          "params": {
+            "align": "center",
+            "depth": 80.0,
+            "height": 1.0,
+            "inner_radius": 0.35,
+            "letter_spacing": 1.0,
+            "line_spacing": 1.0,
+            "outer_radius": 0.65,
+            "pixel_gap": 0.0,
+            "position_x": 0.0,
+            "position_y": 0.0,
+            "position_z": 0.0,
+            "radius": 0.5,
+            "rings": 20.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "segments": 32.0,
+            "shape": "plane",
+            "size": 1.0,
+            "text": "GRAFIX",
+            "visible": true,
+            "width": 80.0
+          },
+          "type": "geometry.shape",
+          "ui": {
+            "x": 230.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "floor_paint",
+          "params": {
+            "base_color": [
+              0.24,
+              0.24,
+              0.25
+            ],
+            "clearcoat": 0.0,
+            "double_sided": false,
+            "emissive_color": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "emissive_strength": 0.0,
+            "metallic": 0.0,
+            "opacity": 1.0,
+            "roughness": 0.6,
+            "texture_scale": 1.0,
+            "unlit": false
+          },
+          "type": "material.pbr",
+          "ui": {
+            "x": 0.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "key",
+          "params": {
+            "color": [
+              1.0,
+              0.95,
+              0.88
+            ],
+            "enabled": true,
+            "inner_angle": 14.0,
+            "intensity": 4200000.0,
+            "outer_angle": 40.0,
+            "position_x": -1.2,
+            "position_y": 7.0,
+            "position_z": 4.0,
+            "range": 30.0,
+            "rotation_x": -60.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": true
+          },
+          "type": "lighting.spot",
+          "ui": {
+            "x": 460.0,
+            "y": 0.0
+          },
+          "version": 1
+        },
+        {
+          "id": "fill",
+          "params": {
+            "color": [
+              0.62,
+              0.74,
+              1.0
+            ],
+            "enabled": true,
+            "intensity": 500000.0,
+            "position_x": 5.0,
+            "position_y": 2.5,
+            "position_z": 4.0,
+            "radius": 0.05,
+            "range": 16.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": false
+          },
+          "type": "lighting.point",
+          "ui": {
+            "x": 460.0,
+            "y": 110.0
+          },
+          "version": 1
+        },
+        {
+          "id": "rim",
+          "params": {
+            "color": [
+              1.0,
+              0.72,
+              0.45
+            ],
+            "enabled": true,
+            "intensity": 1100000.0,
+            "position_x": -1.5,
+            "position_y": 3.0,
+            "position_z": -4.0,
+            "radius": 0.05,
+            "range": 14.0,
+            "rotation_x": 0.0,
+            "rotation_y": 0.0,
+            "rotation_z": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "scale_z": 1.0,
+            "shadows": false
+          },
+          "type": "lighting.point",
+          "ui": {
+            "x": 460.0,
+            "y": 220.0
+          },
+          "version": 1
+        },
+        {
+          "id": "air",
+          "params": {
+            "fog": "exponential",
+            "fog_color": [
+              0.05,
+              0.052,
+              0.06
+            ],
+            "fog_density": 0.035,
+            "fog_end": 40.0,
+            "fog_start": 5.0,
+            "sky": true,
+            "sky_bottom": [
+              0.03,
+              0.03,
+              0.033
+            ],
+            "sky_horizon": [
+              0.09,
+              0.09,
+              0.1
+            ],
+            "sky_top": [
+              0.03,
+              0.032,
+              0.04
+            ],
+            "sun_glow": 0.0
+          },
+          "type": "environment.atmosphere",
+          "ui": {
+            "x": 460.0,
+            "y": 330.0
+          },
+          "version": 1
+        },
+        {
+          "id": "bloom",
+          "params": {
+            "amount": 0.08
+          },
+          "type": "fx.bloom",
+          "ui": {
+            "x": 920.0,
+            "y": 160.0
+          },
+          "version": 1
+        },
+        {
+          "id": "vignette",
+          "params": {
+            "amount": 0.35
+          },
+          "type": "fx.vignette",
+          "ui": {
+            "x": 920.0,
+            "y": 250.0
+          },
+          "version": 1
+        }
+      ],
+      "timeline": {
+        "duration": 12.0
+      }
+    },
+    "showcase": true,
+    "slug": "studio",
+    "title": "Studio"
+  },
+  {
+    "document": {
+      "edges": [
+        {
+          "from": {
+            "node": "scene",
+            "port": "scene"
+          },
+          "to": {
+            "node": "output",
+            "port": "scene"
+          }
+        },
+        {
+          "from": {
+            "node": "camera",
+            "port": "camera"
+          },
+          "to": {
+            "node": "output",
+            "port": "camera"
+          }
+        },
+        {
+          "from": {
             "node": "outer_glow",
             "port": "material"
           },

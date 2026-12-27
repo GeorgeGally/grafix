@@ -1645,6 +1645,158 @@ fn showroom() -> Document {
     b.finish("Showroom", 16.0)
 }
 
+/// A starting point rather than a show: one sphere on a seamless grey
+/// floor under a soft key, a cool fill and a warm rim, with gentle haze and a
+/// slowly turning camera. Swap the sphere for your own model or geometry.
+fn studio() -> Document {
+    let mut b = Build::new(
+        &[
+            ("distance", json!(7.5)),
+            ("pitch", json!(12.0)),
+            ("yaw", json!(-28.0)),
+            ("target_y", json!(1.0)),
+            ("fov", json!(35.0)),
+            ("auto_orbit", json!(6.0)),
+        ],
+        &[
+            ("ambient_brightness", json!(150.0)),
+            ("ambient_color", json!([0.8, 0.85, 1.0])),
+            ("background", json!([0.035, 0.036, 0.04])),
+        ],
+    );
+    b.add(
+        "subject",
+        "geometry.shape",
+        230.0,
+        0.0,
+        &[
+            ("shape", json!("sphere")),
+            ("radius", json!(1.0)),
+            ("segments", json!(96)),
+            ("rings", json!(64)),
+            ("position_y", json!(1.0)),
+        ],
+    )
+    .add(
+        "surface",
+        "material.pbr",
+        0.0,
+        0.0,
+        &[
+            ("base_color", json!([0.86, 0.85, 0.82])),
+            ("metallic", json!(0.0)),
+            ("roughness", json!(0.32)),
+            ("clearcoat", json!(0.6)),
+        ],
+    )
+    .add(
+        "floor",
+        "geometry.shape",
+        230.0,
+        110.0,
+        &[
+            ("shape", json!("plane")),
+            ("width", json!(80.0)),
+            ("depth", json!(80.0)),
+        ],
+    )
+    .add(
+        "floor_paint",
+        "material.pbr",
+        0.0,
+        110.0,
+        &[
+            ("base_color", json!([0.24, 0.24, 0.25])),
+            ("metallic", json!(0.0)),
+            ("roughness", json!(0.6)),
+        ],
+    )
+    .add(
+        "key",
+        "lighting.spot",
+        460.0,
+        0.0,
+        &[
+            ("intensity", json!(4200000.0)),
+            ("color", json!([1.0, 0.95, 0.88])),
+            ("inner_angle", json!(14.0)),
+            ("outer_angle", json!(40.0)),
+            ("range", json!(30.0)),
+            ("position_x", json!(-1.2)),
+            ("position_y", json!(7.0)),
+            ("position_z", json!(4.0)),
+            ("rotation_x", json!(-60.0)),
+        ],
+    )
+    .add(
+        "fill",
+        "lighting.point",
+        460.0,
+        110.0,
+        &[
+            ("color", json!([0.62, 0.74, 1.0])),
+            ("intensity", json!(500000.0)),
+            ("range", json!(16.0)),
+            ("position_x", json!(5.0)),
+            ("position_y", json!(2.5)),
+            ("position_z", json!(4.0)),
+        ],
+    )
+    .add(
+        "rim",
+        "lighting.point",
+        460.0,
+        220.0,
+        &[
+            ("color", json!([1.0, 0.72, 0.45])),
+            ("intensity", json!(1100000.0)),
+            ("range", json!(14.0)),
+            ("position_x", json!(-1.5)),
+            ("position_y", json!(3.0)),
+            ("position_z", json!(-4.0)),
+        ],
+    )
+    .add(
+        "air",
+        "environment.atmosphere",
+        460.0,
+        330.0,
+        &[
+            ("fog_density", json!(0.035)),
+            ("fog_color", json!([0.05, 0.052, 0.06])),
+            ("sky_top", json!([0.03, 0.032, 0.04])),
+            ("sky_horizon", json!([0.09, 0.09, 0.1])),
+            ("sky_bottom", json!([0.03, 0.03, 0.033])),
+            ("sun_glow", json!(0.0)),
+        ],
+    )
+    .add(
+        "bloom",
+        "fx.bloom",
+        920.0,
+        160.0,
+        &[("amount", json!(0.08))],
+    )
+    .add(
+        "vignette",
+        "fx.vignette",
+        920.0,
+        250.0,
+        &[("amount", json!(0.35))],
+    )
+    .wire("surface", "material", "subject", "material")
+    .wire("subject", "geometry", "scene", "geometry")
+    .wire("floor_paint", "material", "floor", "material")
+    .wire("floor", "geometry", "scene", "geometry")
+    .wire("key", "light", "scene", "light")
+    .wire("fill", "light", "scene", "light")
+    .wire("rim", "light", "scene", "light")
+    .wire("air", "environment", "scene", "environment")
+    .effect("bloom")
+    .effect("vignette");
+    b.finish("Studio", 12.0)
+}
+
 /// A solid block of 512 cubes opens into a lattice, turns, bursts
 /// and folds back, all on the timeline: select the Cloner, the Random
 /// Effector or the camera to see their keys.
@@ -2504,6 +2656,7 @@ fn clone_garden() -> Document {
 pub fn examples() -> Vec<Example> {
     let mut examples = vec![
         Example::showcase("first-composition", "First Composition", Document::demo()),
+        Example::showcase("studio", "Studio", studio()),
         Example::showcase("vortex", "Vortex", vortex()),
         Example::showcase("orrery", "Orrery", orrery()),
         Example::showcase("firefly-forest", "Firefly Forest", firefly_forest()),

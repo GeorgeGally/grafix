@@ -22,6 +22,9 @@
   import { perPixel, scrub, softRange, type ScrubOptions } from './number-scrub';
   import { isToggle, nodeTitle, optionLabel, paramLabel, variantTitle } from './labels';
   import { roundTime, type TrackEdit } from './animation';
+  import { presetsFor, type Preset } from './presets';
+  import PresetSwatches from './PresetSwatches.svelte';
+  import ExampleGallery, { type GalleryItem } from './ExampleGallery.svelte';
   import { cableDrag } from './connection-drag.svelte';
   import {
     PROJECT_STORAGE_KEY,
@@ -31,12 +34,14 @@
     FRAME_COLORS, FRAME_TINTS, type FrameData, type GraphFrame,
   } from './graph-types';
 
-  let { ready = false, telemetry = null, suspended = false, lastMidi = null, viewport, onSpatialSelection, onSelect, onGraphChange, onPlay, onExample }: {
+  let { ready = false, telemetry = null, suspended = false, welcome = false, lastMidi = null, viewport, onSpatialSelection, onSelect, onGraphChange, onPlay, onExample }: {
     ready?: boolean;
     /** The render viewport, shown above the graph between palette and inspector. */
     viewport?: Snippet;
     /** Hidden behind Play: ignore keyboard shortcuts. */
     suspended?: boolean;
+    /** Open the examples on a first visit, when there is no saved project. */
+    welcome?: boolean;
     telemetry?: Telemetry | null;
     /** The last MIDI control change received, for MIDI learn. */
     lastMidi?: { channel: number; controller: number } | null;
@@ -188,6 +193,24 @@
     }
     return [...groups].map(([name, specs]) => ({ name, specs }));
   });
+  let galleryOpen = $state(false);
+  const galleryScenes = $derived<GalleryItem[]>([
+    ...examples.filter((example) => example.showcase)
+      .map((example) => ({ id: example.slug, title: example.title, thumb: example.slug })),
+    { id: 'two', title: 'Two Materials', thumb: 'two-materials' },
+  ]);
+  const galleryGroups = $derived(nodeExampleGroups.map((group) => ({
+    name: group.name,
+    items: group.specs.map((spec) => ({
+      id: 'node:' + spec.type_id, title: spec.title, thumb: exampleFor(spec.type_id)?.slug ?? '',
+    })),
+  })));
+  function pickExample(choice: string) {
+    galleryOpen = false;
+    if (choice === 'two') void loadTwoObjects();
+    else if (choice.startsWith('node:')) void loadExample(exampleFor(choice.slice(5)), true);
+    else void loadExample(examples.find((entry) => entry.slug === choice));
+  }
   // Palette categories fold like an accordion. The first two start open;
   // every choice is remembered. A search shows all matches, folded or not.
   const FOLD_STORAGE_KEY = 'grafix:palette:open:v1';
@@ -557,6 +580,7 @@
         }
       } catch (cause) { error = String(cause); }
       open(engine.defaultGraph(), false);
+      if (welcome && examples.length) galleryOpen = true;
     })();
   });
 
@@ -1407,6 +1431,18 @@
       }
     } catch (cause) { error = String(cause); }
   }
+  /** Sets every setting a preset lists, in one undo step; driven settings keep their driver. */
+  function applyPreset(preset: Preset) {
+    if (!doc || !selected || !selectedSpec) return;
+    const next = clone(doc);
+    const target = next.nodes.find((n) => n.id === selected.id);
+    if (!target) return;
+    for (const [name, value] of Object.entries(preset.values)) {
+      if (!selectedSpec.params.some((p) => p.name === name) || drivers.has(name)) continue;
+      target.params[name] = clone(value);
+    }
+    open(next);
+  }
   function colorHex(value: GraphParamValue): string {
     const channels = Array.isArray(value) && value.length === 3 ? value : [0, 0, 0];
     return '#' + channels.map((c) =>
@@ -1605,7 +1641,7 @@
     }
   }
   function keydown(event: KeyboardEvent) {
-    if (suspended) return;
+    if (suspended || galleryOpen) return;
     if (event.key === 'Escape' && commandOpen) {
       event.preventDefault(); closeCommand(); return;
     }
@@ -1640,6 +1676,10 @@
 </script>
 
 <svelte:window onkeydown={keydown}/>
+{#if galleryOpen}
+  <ExampleGallery scenes={galleryScenes} groups={galleryGroups} onpick={pickExample}
+    onclose={() => (galleryOpen = false)}/>
+{/if}
 
 <section class="graph-workspace" class:suspended aria-label="Procedural node editor">
   <header class="bar">
@@ -1666,29 +1706,8 @@
       {#if error}<span class="bar-error" role="alert" title={error}>{error}</span>
       {:else if notice}<span class="status" role="status">{notice}</span>{/if}
     </span>
-    <select class="examples" aria-label="Load example" disabled={!doc} value=""
-      onchange={(event) => {
-        const choice = event.currentTarget.value;
-        event.currentTarget.value = '';
-        if (choice === 'two') void loadTwoObjects();
-        else if (choice.startsWith('node:')) void loadExample(exampleFor(choice.slice(5)), true);
-        else void loadExample(examples.find((entry) => entry.slug === choice));
-      }}>
-      <option value="" disabled>Examples</option>
-      <optgroup label="Showcase">
-        {#each examples.filter((example) => example.showcase) as example (example.slug)}
-          <option value={example.slug}>{example.title}</option>
-        {/each}
-        <option value="two">Two Materials</option>
-      </optgroup>
-      {#each nodeExampleGroups as group (group.name)}
-        <optgroup label={group.name}>
-          {#each group.specs as spec (spec.type_id)}
-            <option value={'node:' + spec.type_id}>{spec.title}</option>
-          {/each}
-        </optgroup>
-      {/each}
-    </select>
+    <button class="examples" onclick={() => (galleryOpen = true)} disabled={!doc || !examples.length}
+      aria-haspopup="dialog">Examples</button>
     <label class="import">Open<input type="file" accept=".json,application/json" onchange={upload}/></label>
     <label class="import">Import GLB<input type="file" accept=".glb,model/gltf-binary"
       aria-label="Import GLB asset" onchange={importGlb}/></label>
@@ -1877,6 +1896,10 @@
               </select>
             </div>
           {/if}
+        {/if}
+        {#if presetsFor(selected.type)}
+          <PresetSwatches type={selected.type} presets={presetsFor(selected.type)!}
+            params={selected.params} label={selectedSpec.title + ' presets'} onapply={applyPreset}/>
         {/if}
         {#if selectedSpec.params.length}
           <input class="property-filter" aria-label="Filter properties" placeholder="Find a property…"
@@ -2238,7 +2261,6 @@
 .bar-error { color:var(--danger); }
 .bar button:not(.icon), .import, .examples { height:var(--control-h); padding:0 10px; white-space:nowrap; color:var(--text-2); background-color:transparent; border:1px solid transparent; border-radius:var(--r-md); font-size:12px; }
 .bar button:not(.icon):hover:not(:disabled), .import:hover, .examples:hover:not(:disabled) { color:var(--text); background-color:var(--hover); border-color:transparent; }
-.bar .examples { padding-right:24px; }
 .import { display:inline-flex; align-items:center; cursor:pointer; transition:background-color var(--fast) var(--ease), color var(--fast) var(--ease); }
 .import input { display:none; }
 .bar button.primary { margin-left:8px; padding:0 12px; color:#fff; background:var(--accent); font-weight:600; }

@@ -493,7 +493,7 @@
 <main class="shell" class:show-diagnostics={showDiagnostics && !playing} class:playing class:play-idle={playing && playIdle}
   style:--viewport-share={viewportShare + '%'}>
   <SvelteFlowProvider>
-    <GraphEditor ready={!!telemetry} {telemetry} suspended={playing} {viewport}
+    <GraphEditor ready={!!telemetry} {telemetry} suspended={playing} welcome {viewport}
       onSpatialSelection={(value) => (selectedSpatial = value)}
       onSelect={(id) => (selectedNode = id)}
       onGraphChange={(value) => (activeDocument = value)}
