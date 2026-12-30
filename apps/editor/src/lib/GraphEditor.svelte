@@ -16,6 +16,7 @@
   import { installExampleAssets } from './example-assets';
   import { exportPlayer, fetchBuildFile } from './export';
   import { OUTPUT_SIZES } from './output-sizes';
+  import ColorField from './ColorField.svelte';
   import { readMedia, storeMedia } from './media';
   import { autoWire, besidePosition, cardHeight, CARD_WIDTH, fitsCable, freeSpot, joinCable,
     type Box, type LooseCable } from './wiring';
@@ -1502,15 +1503,8 @@
     }
     open(next);
   }
-  function colorHex(value: GraphParamValue): string {
-    const channels = Array.isArray(value) && value.length === 3 ? value : [0, 0, 0];
-    return '#' + channels.map((c) =>
-      Math.round(Math.max(0, Math.min(1, Number(c))) * 255)
-        .toString(16).padStart(2, '0')).join('');
-  }
-  function colorValue(hex: string): number[] {
-    const h = hex.startsWith('#') ? hex.slice(1) : hex;
-    return [0, 2, 4].map((start) => parseInt(h.slice(start, start + 2), 16) / 255);
+  function colorChannels(value: GraphParamValue): number[] {
+    return Array.isArray(value) && value.length === 3 ? value.map(Number) : [0, 0, 0];
   }
   function beginParamEdit() { if (!gesture && doc) gesture = clone(doc); }
   function finishParamEdit() {
@@ -2050,12 +2044,11 @@
                 {:else if param.kind === 'color'}
                   <button class="reset-property" aria-label={'Reset ' + param.name}
                     onclick={() => resetParam(param.name)}>↺</button>
-                  <input id={selected.id + '-' + param.name} type="color" class="property-color"
-                    value={colorHex(selected.params[param.name] ?? param.default)}
-                    onfocus={beginParamEdit}
-                    oninput={(event) => paramValue(param.name, colorValue(event.currentTarget.value))}
-                    onchange={finishParamEdit}
-                    onblur={finishParamEdit}/>
+                  <ColorField id={selected.id + '-' + param.name} label={paramLabel(selected.type, param.name)}
+                    value={colorChannels(selected.params[param.name] ?? param.default)}
+                    onbegin={beginParamEdit}
+                    oninput={(value) => paramValue(param.name, value)}
+                    oncommit={finishParamEdit}/>
                 {:else if isToggle(param)}
                   <button class="reset-property" aria-label={'Reset ' + param.name}
                     onclick={() => resetParam(param.name)}>↺</button>
@@ -2289,16 +2282,15 @@
             <h4>Look</h4>
             <div class="parameter">
               <label for="project-background">Background</label>
-              <input id="project-background" class="property-color" type="color"
-                value={colorHex(scene.params.background ?? [0.015, 0.017, 0.022])}
-                oninput={(event) => {
-                  const value = colorValue(event.currentTarget.value);
-                  if (!gesture) beginParamEdit();
+              <ColorField id="project-background" label="Background"
+                value={colorChannels(scene.params.background ?? [0.015, 0.017, 0.022])}
+                onbegin={beginParamEdit}
+                oninput={(value) => {
                   const next = clone(doc!);
                   const target = next.nodes.find((n) => n.id === scene.id);
                   if (target) { target.params.background = value; open(next, false); }
                 }}
-                onchange={finishParamEdit}/>
+                oncommit={finishParamEdit}/>
             </div>
           </section>
         {/if}
@@ -2519,7 +2511,7 @@ h4 { font-size:12px; }
 .parameter > .keyframe-button { grid-area:key; }
 .parameter > .driver { grid-column:2 / -1; grid-row:2; }
 .parameter > .property-check { grid-area:control; justify-self:start; margin:0; }
-.parameter > select, .parameter > .property-color, .parameter > .import-media { grid-column:2 / 4; grid-row:1; }
+.parameter > select, .parameter > :global(.color-field), .parameter > .import-media { grid-column:2 / 4; grid-row:1; }
 .parameter > .property-text { grid-column:1 / -1; }
 .parameter > .project-number { grid-column:2 / 4; grid-row:1; width:100%; font-family:var(--mono); text-align:right; }
 .parameter > select.project-wide { grid-column:2 / -1; }
@@ -2537,9 +2529,6 @@ h4 { font-size:12px; }
 .reset-property:hover:not(:disabled) { color:var(--text); background:var(--hover); border-color:transparent; }
 .parameter input[type="range"] { grid-area:control; width:100%; min-width:0; margin:0; }
 .parameter select { width:100%; height:24px; padding:0 22px 0 8px; }
-.property-color { width:100%; height:24px; padding:2px; background:var(--field); border:1px solid var(--line-strong); border-radius:var(--r-sm); cursor:pointer; }
-.property-color::-webkit-color-swatch-wrapper { padding:0; }
-.property-color::-webkit-color-swatch { border:0; border-radius:2px; }
 .driven-value { font:11px var(--mono); font-variant-numeric:tabular-nums; color:var(--text); text-align:right; }
 .driver { display:flex; align-items:center; gap:8px; width:100%; height:24px; padding:0 8px; text-align:left; background:var(--field); border-color:var(--line-strong); border-radius:var(--r-sm); color:var(--text-2); }
 .driver i { width:6px; height:6px; border-radius:50%; background:#b6c3ce; }
