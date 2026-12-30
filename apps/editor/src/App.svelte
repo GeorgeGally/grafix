@@ -116,6 +116,7 @@
       if (size && Math.abs(size.physical_width - width) <= 1 && Math.abs(size.physical_height - height) <= 1) return;
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
+    throw new Error(`The canvas did not reach ${width} × ${height}.`);
   }
   async function startRender(settings: RenderSettings) {
     if (renderProgress) return;

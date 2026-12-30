@@ -1871,3 +1871,30 @@ test('the Render dialog starts from the project size and loop length and owns th
   expect(await page.evaluate(() => (window as any).__grafixRenderStart))
     .toEqual({ format: 'frames', width: 3840, height: 2160, fps: 60, seconds: 2.5 });
 });
+
+test('the Render dialog shows the video size and refuses one that is too large', async ({ page }) => {
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Render' });
+  await dialog.getByLabel('Size').selectOption({ label: 'HD 1920×1080' });
+  await dialog.getByLabel('Frame rate').selectOption('30');
+  await dialog.getByLabel('Length').fill('12');
+  // 1920×1080 at 30 fps is about 7.5 Mb/s, so 12 s is about 11 MB.
+  await expect(dialog.getByText(/^About \d+ MB$/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Render', exact: true })).toBeEnabled();
+
+  await dialog.getByLabel('Size').selectOption({ label: '4K 3840×2160' });
+  await dialog.getByLabel('Frame rate').selectOption('60');
+  await dialog.getByLabel('Length').fill('600');
+  await expect(dialog.getByRole('button', { name: 'Render', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('alert')).toContainText('Too large');
+
+  await dialog.getByRole('button', { name: 'Image sequence' }).click();
+  await expect(dialog.getByRole('button', { name: 'Render', exact: true })).toBeEnabled();
+
+  const refused = await page.evaluate(async () => {
+    const { videoSink } = await import('/src/lib/render.ts');
+    try { await videoSink({ width: 3840, height: 2160, fps: 60, seconds: 600 }); return ''; }
+    catch (cause) { return (cause as Error).message; }
+  });
+  expect(refused).toContain('Too large');
+});

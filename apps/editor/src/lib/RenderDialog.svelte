@@ -13,7 +13,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { OUTPUT_SIZES } from './output-sizes';
-  import { evenSize, type RenderProgress } from './render';
+  import { evenSize, MAX_VIDEO_BYTES, TOO_LARGE, videoBytes, type RenderProgress } from './render';
 
   let { output, loopLength, progress, error, onstart, oncancel, onclose }: {
     /** The project's output size, if it has one. */
@@ -48,10 +48,18 @@
   let start = $state<HTMLButtonElement | undefined>(undefined);
   onMount(() => start?.focus());
 
-  function submit() {
+  const job = $derived.by(() => {
     const [width, height] = size.split('x').map(Number);
-    onstart({ format, width: evenSize(width), height: evenSize(height), fps,
-      seconds: Math.max(0.1, Math.min(600, Number(seconds) || loopLength)) });
+    return { width: evenSize(width), height: evenSize(height), fps,
+      seconds: Math.max(0.1, Math.min(600, Number(seconds) || loopLength)) };
+  });
+  const bytes = $derived(videoBytes(job));
+  const tooLarge = $derived(format === 'video' && bytes > MAX_VIDEO_BYTES);
+  const estimate = $derived(bytes >= 1e9 ? `About ${(bytes / 1e9).toFixed(1)} GB` : `About ${Math.max(1, Math.round(bytes / 1e6))} MB`);
+
+  function submit() {
+    if (tooLarge) return;
+    onstart({ format, ...job });
   }
 
   // The dialog owns the keyboard while open: no editor shortcuts behind it.
@@ -115,6 +123,7 @@
         </span>
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
+      {#if tooLarge && !running}<p class="error" role="alert">{TOO_LARGE}</p>{/if}
       <footer>
         {#if progress}
           <div class="progress" role="progressbar" aria-label="Render progress"
@@ -124,8 +133,9 @@
           <span class="count">{progress.frame} / {progress.frames}</span>
           <button type="button" onclick={oncancel}>Cancel</button>
         {:else}
+          {#if format === 'video'}<span class="estimate">{estimate}</span>{/if}
           <button type="button" onclick={onclose}>Cancel</button>
-          <button bind:this={start} type="submit" class="primary">Render</button>
+          <button bind:this={start} type="submit" class="primary" disabled={tooLarge}>Render</button>
         {/if}
       </footer>
     </form>
@@ -156,6 +166,8 @@ footer button { min-width:72px; height:var(--control-h); }
 footer .primary { color:#fff; background:var(--accent); border-color:transparent; font-weight:600; }
 footer .primary:hover { color:#fff; background:var(--accent-strong); }
 footer { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:16px; }
+.estimate { margin-right:auto; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+footer .primary:disabled { opacity:.45; }
 .progress { flex:1; height:4px; overflow:hidden; background:var(--active); border-radius:2px; }
 .progress i { display:block; width:100%; height:100%; background:var(--accent); transform-origin:left; transform:scaleX(var(--share)); transition:transform var(--fast) linear; }
 .count { min-width:72px; color:var(--text-2); font:12px var(--mono); font-variant-numeric:tabular-nums; text-align:right; }

@@ -44,11 +44,16 @@ export const frameCount = (job: RenderJob) => Math.max(1, Math.round(job.seconds
 export const evenSize = (value: number) => Math.max(2, Math.round(value / 2) * 2);
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-
 /** Bits per second for a sharp picture without a huge file. */
-const bitrate = (job: RenderJob) =>
+export const bitrate = (job: RenderJob) =>
   Math.round(Math.min(120e6, Math.max(4e6, job.width * job.height * job.fps * 0.12)));
+
+/** An MP4 is built in memory, so a video past this size is refused. */
+export const MAX_VIDEO_BYTES = 2e9;
+
+export const videoBytes = (job: RenderJob) => Math.round((bitrate(job) * job.seconds) / 8);
+
+export const TOO_LARGE = 'Too large for a video. Shorten it, or lower the size or frame rate.';
 
 /** The first codec this browser can encode at this size, H.264 first. */
 export async function pickCodec(job: RenderJob): Promise<{ codec: Mp4Codec; config: VideoEncoderConfig } | null> {
@@ -72,13 +77,18 @@ export async function pickCodec(job: RenderJob): Promise<{ codec: Mp4Codec; conf
 
 /** Encodes frames into an MP4 held in memory. */
 export async function videoSink(job: RenderJob): Promise<FrameSink> {
+  if (videoBytes(job) > MAX_VIDEO_BYTES) throw new Error(TOO_LARGE);
   const picked = await pickCodec(job);
   if (!picked) throw new Error(`This browser cannot encode ${job.width} × ${job.height} video.`);
   const writer = new Mp4Writer({ codec: picked.codec, width: job.width, height: job.height, fps: job.fps });
   let failure: Error | null = null;
+  let release: (() => void) | null = null;
   const encoder = new VideoEncoder({
     output: (chunk, metadata) => writer.add(chunk, metadata),
-    error: (error) => { failure = error instanceof Error ? error : new Error(String(error)); },
+    error: (error) => {
+      failure = error instanceof Error ? error : new Error(String(error));
+      release?.();
+    },
   });
   encoder.configure(picked.config);
   const keyEvery = Math.max(1, Math.round(job.fps * 2));
@@ -86,9 +96,13 @@ export async function videoSink(job: RenderJob): Promise<FrameSink> {
     async frame(frame, index) {
       if (failure) throw failure;
       // Keep the encoder's queue short so memory stays flat on long renders.
-      while (encoder.encodeQueueSize > 4) {
-        await new Promise((resolve) => encoder.addEventListener('dequeue', resolve, { once: true }));
+      while (!failure && encoder.state === 'configured' && encoder.encodeQueueSize > 4) {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+          encoder.addEventListener('dequeue', () => resolve(), { once: true });
+        });
       }
+      if (failure) throw failure;
       encoder.encode(frame, { keyFrame: index % keyEvery === 0 });
     },
     async finish() {
@@ -97,7 +111,10 @@ export async function videoSink(job: RenderJob): Promise<FrameSink> {
       if (failure) throw failure;
       return writer.finish();
     },
-    abort() { if (encoder.state !== 'closed') encoder.close(); },
+    abort() {
+      if (encoder.state !== 'closed') encoder.close();
+      release?.();
+    },
   };
 }
 
@@ -134,12 +151,21 @@ export async function renderFrames(canvas: HTMLCanvasElement, engine: StepEngine
   const frameUs = 1e6 / job.fps;
   // A WebGPU canvas drops its picture once shown, so frames are read
   // through a capture stream that takes one picture per request.
-  const track = canvas.captureStream(0).getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
-  const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
   // Frames leave at the job size whatever size the canvas came out at.
   const resized = new OffscreenCanvas(job.width, job.height);
   const context = resized.getContext('2d')!;
+  let track: CanvasCaptureMediaStreamTrack | undefined;
+  let reader: ReadableStreamDefaultReader<VideoFrame> | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    const stop = () => reject(new DOMException('Render cancelled', 'AbortError'));
+    if (options.signal?.aborted) stop();
+    else options.signal?.addEventListener('abort', stop, { once: true });
+  });
+  aborted.catch(() => {});
   try {
+    if (typeof MediaStreamTrackProcessor === 'undefined') throw new Error('This browser cannot capture frames for rendering. Use Chrome.');
+    track = canvas.captureStream(0).getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
+    reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
     for (let index = 0; index < frames; index++) {
       if (options.signal?.aborted) throw new DOMException('Render cancelled', 'AbortError');
       // The first frame redraws the current moment; each next one is a frame later.
@@ -157,7 +183,7 @@ export async function renderFrames(canvas: HTMLCanvasElement, engine: StepEngine
       const frame = new VideoFrame(exact ? captured : resized,
         { timestamp: Math.round(index * frameUs), duration: Math.round(frameUs) });
       captured.close();
-      try { await sink.frame(frame, index); } finally { frame.close(); }
+      try { await Promise.race([sink.frame(frame, index), aborted]); } finally { frame.close(); }
       options.onProgress?.({ frame: index + 1, frames });
     }
     return await sink.finish();
@@ -166,7 +192,7 @@ export async function renderFrames(canvas: HTMLCanvasElement, engine: StepEngine
     throw error;
   } finally {
     engine.renderEnd();
-    void reader.cancel().catch(() => {});
-    track.stop();
+    void reader?.cancel().catch(() => {});
+    track?.stop();
   }
 }
