@@ -239,6 +239,7 @@
   }
   const clampSize = (value: number) => Math.round(Math.max(16, Math.min(8192, value || 16)));
   function setOutput(choice: string) {
+    if (choice === 'custom' && doc?.output) { customSize = true; return; }
     updateProject((next) => {
       if (choice === 'fill') delete next.output;
       else if (choice === 'custom') next.output = next.output ?? { width: 1920, height: 1080 };
