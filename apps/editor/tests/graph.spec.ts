@@ -206,7 +206,8 @@ test('PBR material color and cube visibility are editable and persist across rel
   await expect(page.getByRole('region', { name: 'Appearance parameters' })).toBeVisible();
   await page.locator('#material-target').selectOption('cube');
   await page.getByRole('button', { name: 'Apply material' }).click();
-  await page.locator('.inspector input[type=color]').first().fill('#ff2244');
+  await page.locator('.inspector .color-hex').first().fill('#ff2244');
+  await page.locator('.inspector .color-hex').first().press('Enter');
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
   const material = graph.nodes.find((n: any) => n.type === 'material.pbr');
   expect(graph.edges.some((e: any) => e.from.node === material.id && e.to.node === 'cube' &&
@@ -280,8 +281,9 @@ test('editing a color is a single undoable graph transaction', async ({ page }) 
   await page.getByRole('button', { name: 'Add PBR Material' }).click();
   const materialId = await page.evaluate(() => (window as any).__grafixGraph.nodes
     .find((n: any) => n.type === 'material.pbr').id);
-  const pick = page.locator('.inspector input[type=color]').first();
+  const pick = page.locator('.inspector .color-hex').first();
   await pick.fill('#ff2244');
+  await pick.press('Enter');
   await page.getByTitle('Undo').click();
   const graph = await page.evaluate(() => (window as any).__grafixGraph);
   const material = graph.nodes.find((n: any) => n.id === materialId);
@@ -1897,4 +1899,50 @@ test('the Render dialog shows the video size and refuses one that is too large',
     catch (cause) { return (cause as Error).message; }
   });
   expect(refused).toContain('Too large');
+});
+
+test('the colour picker edits hue, saturation and brightness, offers swatches and remembers recent colours', async ({ page }) => {
+  await page.evaluate(() => localStorage.removeItem('grafix:colours:recent:v1'));
+  await page.getByRole('button', { name: 'Add PBR Material' }).click();
+  const color = async () => (await page.evaluate(() => (window as any).__grafixGraph)).nodes
+    .find((n: any) => n.type === 'material.pbr').params.base_color.map((c: number) => Math.round(c * 255));
+  const before = await color();
+  const swatch = page.locator('.inspector').getByRole('button', { name: 'Colour picker' }).first();
+  await swatch.click();
+  const picker = page.getByRole('dialog', { name: 'Base color' });
+  await expect(picker).toBeVisible();
+  // Recent colours show once there are some.
+  await expect(picker.getByRole('group', { name: 'Recent colours' })).toHaveCount(0);
+  await picker.getByRole('group', { name: 'Swatches' }).getByRole('button', { name: '#f2786b' }).click();
+  expect(await color()).toEqual([0xf2, 0x78, 0x6b]);
+  // The square: right is more saturated, down is darker; the bar turns the hue.
+  const field = picker.getByRole('slider', { name: 'Saturation and brightness' });
+  await field.focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  const darker = await color();
+  expect(Math.max(...darker)).toBeLessThan(0xf2);
+  const hue = picker.getByRole('slider', { name: 'Hue' });
+  await hue.focus();
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+ArrowRight');
+  const turned = await color();
+  expect(turned[1]).toBeGreaterThan(turned[0]); // red turned toward green
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await expect(swatch).toBeFocused();
+  // One open-pick-close is one undo step.
+  await page.getByTitle('Undo').click();
+  expect(await color()).toEqual(before);
+  await page.getByTitle('Redo').click();
+  expect(await color()).toEqual(turned);
+  // The colour just used is first among the recent ones.
+  await swatch.click();
+  const recent = picker.getByRole('group', { name: 'Recent colours' }).getByRole('button');
+  await expect(recent.first()).toHaveAccessibleName('#' + turned.map((c) => c.toString(16).padStart(2, '0')).join(''));
+  // A click outside closes it too.
+  await page.getByRole('textbox', { name: 'Node name' }).click();
+  await expect(picker).toHaveCount(0);
+  // Short hex works in the field.
+  await page.locator('.inspector .color-hex').first().fill('#0f0');
+  await page.locator('.inspector .color-hex').first().press('Enter');
+  expect(await color()).toEqual([0, 255, 0]);
 });
