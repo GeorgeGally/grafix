@@ -138,9 +138,9 @@
     renderProgress = { frame: 0, frames: frameCount(job) };
     renderTarget = { width: job.width, height: job.height };
     try {
-      const sink = folder ? framesSink(folder, name, job) : await videoSink(job);
       await canvasAt(job.width, job.height);
       applyPlayback({ seconds: 0, playing: true, rate: 1 });
+      const sink = folder ? framesSink(folder, name, job) : await videoSink(job);
       const blob = await renderFrames(canvasElement(), engine, job, sink,
         { signal: renderAbort.signal, onProgress: (progress) => (renderProgress = progress) });
       if (blob) saveFile(blob, name + '.mp4');
