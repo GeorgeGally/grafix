@@ -203,6 +203,15 @@ enabled, and says so when it is missing. Export uses the production build
 (`scripts/build-web.sh` then `scripts/serve.sh`); the dev server has no player
 bundle to pack.
 
+**Render** (toolbar) writes the animation out frame by frame, at a fixed size,
+frame rate and length (up to 600 s), independent of playback speed. Choose an
+MP4 (H.264 or VP9, downloaded) or a PNG sequence written into a folder you pick
+(`name_0001.png`, …). The MP4 is built in memory, so the dialog shows a size
+estimate and refuses renders over about 2 GB; use a PNG sequence for those.
+Render needs `MediaStreamTrackProcessor` (Chrome or Edge), MP4 also WebCodecs,
+and PNG sequences folder access (`showDirectoryPicker`). `Esc` cancels
+a running render.
+
 ## Build and run
 
 ```sh
