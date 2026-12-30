@@ -172,6 +172,26 @@ mod web {
         })
     }
 
+    /// Offline rendering: freezes time, then draws one frame that advances
+    /// it by `seconds` (0 draws the current moment). Call again for each
+    /// frame once `rendered_frames` has counted the last one.
+    #[wasm_bindgen]
+    pub fn render_step(seconds: f32) -> Result<(), JsValue> {
+        with_handles(|h| h.queue.render_steps().step(seconds))
+    }
+
+    /// Frames drawn on request since the render began.
+    #[wasm_bindgen]
+    pub fn rendered_frames() -> Result<u32, JsValue> {
+        with_handles(|h| h.queue.render_steps().done())
+    }
+
+    /// Ends an offline render: time follows the real clock again.
+    #[wasm_bindgen]
+    pub fn render_end() -> Result<(), JsValue> {
+        with_handles(|h| h.queue.render_steps().end())
+    }
+
     #[wasm_bindgen]
     pub fn frame_node(id: &str) -> Result<(), JsValue> {
         with_handles(|h| h.queue.push(EngineCommand::FrameNode(id.to_owned())))

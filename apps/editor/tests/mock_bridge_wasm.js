@@ -166,3 +166,25 @@ export function upload_texture(id, width, height, rgba) {
   (globalThis.__grafixTextures ??= {})[id] = { width, height, length: rgba.length };
 }
 export function param_schema() { return '[]'; }
+// Offline render: steps are recorded; each paints the canvas a colour that
+// follows the rendered time, so captured frames differ from one another.
+let renderedFrames = 0;
+let renderTime = 0;
+export function render_step(seconds) {
+  if (!globalThis.__grafixRenderSteps) { renderedFrames = 0; renderTime = 0; globalThis.__grafixRenderSteps = []; }
+  globalThis.__grafixRenderSteps.push(seconds);
+  renderTime += seconds;
+  const canvas = document.getElementById('grafix-canvas');
+  const context = canvas?.getContext('2d');
+  if (context) {
+    context.fillStyle = `hsl(${Math.round(renderTime * 240) % 360} 80% 50%)`;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  renderedFrames++;
+}
+export function rendered_frames() { return renderedFrames; }
+export function render_end() {
+  globalThis.__grafixRenderEnded = (globalThis.__grafixRenderEnded ?? 0) + 1;
+  globalThis.__grafixRenderSteps = undefined;
+  renderedFrames = 0;
+}

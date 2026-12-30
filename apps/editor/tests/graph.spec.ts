@@ -1732,3 +1732,142 @@ test('viewport handles follow the edited node and their drags edit it in one und
   await page.locator('.svelte-flow__pane').click({ position: { x: 5, y: 5 } });
   await expect.poll(() => page.evaluate(() => (window as any).__grafixHandles?.id)).toBeNull();
 });
+
+/** Renders `job` from a 2D canvas painted by the mock engine's steps. */
+async function renderInPage(page: Page, job: { width: number; height: number; fps: number; seconds: number },
+  options: { format?: 'video' | 'frames'; cancelAfter?: number; canvas?: [number, number] } = {}) {
+  return page.evaluate(async ({ job, options }) => {
+    const { renderFrames, videoSink, framesSink } = await import('/src/lib/render.ts');
+    const { engine } = await import('/src/lib/engine.ts');
+    const canvas = Object.assign(document.createElement('canvas'), { id: 'grafix-canvas' });
+    [canvas.width, canvas.height] = options.canvas ?? [job.width, job.height];
+    document.body.append(canvas);
+    const abort = new AbortController();
+    let folder: FileSystemDirectoryHandle | null = null;
+    if (options.format === 'frames') {
+      const root = await navigator.storage.getDirectory();
+      await root.removeEntry('render', { recursive: true }).catch(() => {});
+      folder = await root.getDirectoryHandle('render', { create: true });
+    }
+    const sink = folder ? framesSink(folder, 'shot', job) : await videoSink(job);
+    const steps: number[] = [];
+    const recorder = { ...engine, renderStep: (s: number) => { steps.push(s); engine.renderStep(s); } };
+    let error = '';
+    let blob: Blob | null = null;
+    try {
+      blob = await renderFrames(canvas, recorder, job, sink, {
+        signal: abort.signal,
+        onProgress: ({ frame }) => { if (frame === options.cancelAfter) abort.abort(); },
+      });
+    } catch (cause) {
+      error = (cause as Error).name;
+    }
+    canvas.remove();
+    const ended = (window as any).__grafixRenderEnded ?? 0;
+    let video = null;
+    if (blob) {
+      const element = Object.assign(document.createElement('video'), { muted: true, src: URL.createObjectURL(blob) });
+      await new Promise((resolve, reject) => { element.onloadeddata = resolve; element.onerror = reject; });
+      const shade = async (t: number) => {
+        element.currentTime = t;
+        await new Promise((resolve) => (element.onseeked = resolve));
+        const probe = new OffscreenCanvas(1, 1).getContext('2d')!;
+        probe.drawImage(element, 0, 0, 1, 1);
+        return [...probe.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+      };
+      video = { duration: element.duration, width: element.videoWidth, height: element.videoHeight,
+        first: await shade(0.01), later: await shade(job.seconds * 0.6) };
+    }
+    let files: { name: string; width: number; height: number }[] = [];
+    if (folder) {
+      for await (const [name, handle] of (folder as any).entries()) {
+        const bitmap = await createImageBitmap(await (handle as FileSystemFileHandle).getFile());
+        files.push({ name, width: bitmap.width, height: bitmap.height });
+      }
+      files = files.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    let bytes = '';
+    if (blob) {
+      const data = new Uint8Array(await blob.arrayBuffer());
+      for (let i = 0; i < data.length; i += 32768) bytes += String.fromCharCode(...data.subarray(i, i + 32768));
+    }
+    return { steps, error, ended, video, files, mp4: bytes ? btoa(bytes) : '' };
+  }, { job, options });
+}
+
+test('render steps the engine one frame at a time into a playable MP4', async ({ page }, testInfo) => {
+  const job = { width: 320, height: 180, fps: 30, seconds: 1 };
+  const result = await renderInPage(page, job);
+  expect(result.error).toBe('');
+  // The first frame redraws the start; each next one is exactly a frame later.
+  expect(result.steps).toHaveLength(30);
+  expect(result.steps[0]).toBe(0);
+  expect(result.steps.slice(1).every((s) => Math.abs(s - 1 / 30) < 1e-9)).toBe(true);
+  expect(result.ended).toBe(1);
+  expect(result.video!.duration).toBeCloseTo(1, 1);
+  expect([result.video!.width, result.video!.height]).toEqual([320, 180]);
+  // The mock paints each step a different colour: the frames are the steps.
+  expect(result.video!.first).not.toEqual(result.video!.later);
+  const file = testInfo.outputPath('render.mp4');
+  const { writeFileSync } = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  writeFileSync(file, Buffer.from(result.mp4, 'base64'));
+  // Where ffprobe is installed, it is the independent judge of the file.
+  let probe = '';
+  try {
+    probe = execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-show_entries',
+      'stream=width,height,nb_read_frames', '-of', 'csv=p=0', file]).toString().trim();
+  } catch { testInfo.annotations.push({ type: 'note', description: 'ffprobe not installed' }); }
+  if (probe) expect(probe).toBe('320,180,30');
+});
+
+test('a canvas of another size is scaled to the render size', async ({ page }) => {
+  const result = await renderInPage(page, { width: 256, height: 144, fps: 24, seconds: 0.5 }, { canvas: [300, 150] });
+  expect(result.error).toBe('');
+  expect([result.video!.width, result.video!.height]).toEqual([256, 144]);
+  expect(result.steps).toHaveLength(12);
+});
+
+test('an image sequence writes one numbered PNG per frame at the render size', async ({ page }) => {
+  const result = await renderInPage(page, { width: 64, height: 36, fps: 10, seconds: 0.5 }, { format: 'frames' });
+  expect(result.error).toBe('');
+  expect(result.files).toEqual(['0001', '0002', '0003', '0004', '0005']
+    .map((n) => ({ name: `shot_${n}.png`, width: 64, height: 36 })));
+});
+
+test('cancelling a render stops it and gives time back to the clock', async ({ page }) => {
+  const result = await renderInPage(page, { width: 64, height: 36, fps: 30, seconds: 2 }, { cancelAfter: 3 });
+  expect(result.error).toBe('AbortError');
+  expect(result.steps).toHaveLength(3);
+  expect(result.ended).toBe(1);
+});
+
+test('the Render dialog starts from the project size and loop length and owns the keyboard', async ({ page }) => {
+  const output = page.getByRole('region', { name: 'Output settings' });
+  await output.getByLabel('Size').selectOption({ label: 'Square 1080×1080' });
+  await page.getByRole('region', { name: 'Time settings' }).getByLabel('Loop length').fill('8');
+  await page.getByRole('region', { name: 'Time settings' }).getByLabel('Loop length').press('Enter');
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Render' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Size')).toHaveValue('1080x1080');
+  await expect(dialog.getByLabel('Length')).toHaveValue('8');
+  await expect(dialog.getByRole('button', { name: 'Video' })).toHaveAttribute('aria-pressed', 'true');
+  // Editor shortcuts stay off while it is open: Tab moves focus in the
+  // dialog instead of opening quick add.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('dialog', { name: 'Quick add node' })).toHaveCount(0);
+  await expect(dialog.locator(':focus')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Render', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Image sequence' }).click();
+  await dialog.getByLabel('Size').selectOption({ label: '4K 3840×2160' });
+  await dialog.getByLabel('Frame rate').selectOption('60');
+  await dialog.getByLabel('Length').fill('2.5');
+  await dialog.getByRole('button', { name: 'Render', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__grafixRenderStart))
+    .toEqual({ format: 'frames', width: 3840, height: 2160, fps: 60, seconds: 2.5 });
+});

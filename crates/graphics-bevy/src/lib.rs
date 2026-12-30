@@ -22,6 +22,7 @@ mod mesh;
 mod noise;
 pub mod orbit;
 pub mod particles;
+pub mod render_step;
 pub mod scene;
 pub mod telemetry;
 pub mod textures;
@@ -104,6 +105,9 @@ pub fn build_app(config: &EngineConfig) -> (App, CommandQueue, EngineTelemetry) 
         handles::HandlesPlugin,
         instancing::InstancingPlugin,
         particles::ParticlesPlugin,
+        render_step::RenderStepPlugin {
+            steps: queue.render_steps().clone(),
+        },
     ));
     (app, queue, telemetry)
 }

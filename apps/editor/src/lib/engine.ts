@@ -99,6 +99,12 @@ export const engine = {
     wasm.set_handles(id ?? undefined, tool, at.x, at.y, at.z),
   takeHandleEvents: (): HandleEvent[] => JSON.parse(wasm.take_handle_events()),
   setPlayback: (seconds: number, playing: boolean, rate: number, duration: number) => wasm.set_playback(seconds, playing, rate, duration),
+  /** Offline render: freezes time, then draws one frame `seconds` later. */
+  renderStep: (seconds: number) => wasm.render_step(seconds),
+  /** Frames drawn on request since the render began. */
+  renderedFrames: (): number => wasm.rendered_frames(),
+  /** Ends an offline render; time follows the clock again. */
+  renderEnd: () => wasm.render_end(),
   uploadGlb: (id: string, bytes: Uint8Array) => wasm.upload_glb(id, bytes),
   telemetry: (): Telemetry => JSON.parse(wasm.telemetry()),
   /** Live signal values by node ID; light enough to read every frame. */
