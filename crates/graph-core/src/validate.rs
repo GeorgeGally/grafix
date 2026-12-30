@@ -137,6 +137,12 @@ pub fn validate(doc: &Document) -> Result<Validated, GraphError> {
     {
         return Err(err("timeline duration must be 1 to 120 seconds"));
     }
+    if let Some(output) = doc.output
+        && !(crate::OUTPUT_SIZE.contains(&output.width)
+            && crate::OUTPUT_SIZE.contains(&output.height))
+    {
+        return Err(err("output size must be 16 to 8192 pixels on each side"));
+    }
     let mut nodes: BTreeMap<&str, &'static NodeSpec> = BTreeMap::new();
     for node in &doc.nodes {
         if node

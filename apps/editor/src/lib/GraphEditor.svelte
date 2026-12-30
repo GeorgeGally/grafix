@@ -207,6 +207,53 @@
     setSignalSource(() => engine.signalValues());
     return () => setSignalSource(null);
   });
+  // The project's own settings, shown when nothing is selected.
+  const OUTPUT_SIZES: { label: string; size: [number, number] }[] = [
+    { label: 'HD', size: [1920, 1080] },
+    { label: '4K', size: [3840, 2160] },
+    { label: 'Square', size: [1080, 1080] },
+    { label: 'Portrait', size: [1080, 1350] },
+    { label: 'Vertical', size: [1080, 1920] },
+    { label: 'Ultrawide', size: [2560, 1080] },
+  ];
+  let customSize = $state(false);
+  const sizeChoice = $derived.by(() => {
+    const output = doc?.output;
+    if (!output) return 'fill';
+    const preset = OUTPUT_SIZES.find(({ size }) => size[0] === output.width && size[1] === output.height);
+    return preset && !customSize ? preset.size.join('x') : 'custom';
+  });
+  const loopLength = $derived(doc?.timeline?.duration ?? telemetry?.playback?.duration ?? 12);
+  /** The Scene the Output renders, whose background is the project's. */
+  const projectScene = $derived.by(() => {
+    if (!doc) return null;
+    const output = doc.nodes.find((n) => n.type === 'render.output');
+    const edge = output && doc.edges.find((e) => e.to.node === output.id && e.to.port === 'scene');
+    return doc.nodes.find((n) => n.id === edge?.from.node && n.type === 'scene.compose') ?? null;
+  });
+  function updateProject(change: (next: GraphDocument) => void) {
+    if (!doc) return;
+    const next = clone(doc);
+    change(next);
+    open(next);
+  }
+  const clampSize = (value: number) => Math.round(Math.max(16, Math.min(8192, value || 16)));
+  function setOutput(choice: string) {
+    if (choice === 'custom' && doc?.output) { customSize = true; return; }
+    updateProject((next) => {
+      if (choice === 'fill') delete next.output;
+      else if (choice === 'custom') next.output = next.output ?? { width: 1920, height: 1080 };
+      else { const [width, height] = choice.split('x').map(Number); next.output = { width, height }; }
+    });
+    customSize = choice === 'custom';
+  }
+  function setOutputSize(width: number, height: number) {
+    updateProject((next) => { next.output = { width: clampSize(width), height: clampSize(height) }; });
+    customSize = true;
+  }
+  function setTimeline(change: { duration: number }) {
+    updateProject((next) => { next.timeline = { ...(next.timeline ?? { duration: loopLength }), ...change }; });
+  }
   let galleryOpen = $state(false);
   const galleryScenes = $derived<GalleryItem[]>([
     ...examples.filter((example) => example.showcase)
@@ -555,6 +602,7 @@
       engine.loadGraph(JSON.stringify(document));
       execution = engine.graphStatus();
       if (remember && doc) { history = [...history.slice(-49), clone(doc)]; future = []; }
+      if (doc?.output?.width !== document.output?.width || doc?.output?.height !== document.output?.height) customSize = false;
       doc = clone(document);
       onGraphChange?.(clone(document));
       syncFlow(document);
@@ -1507,7 +1555,7 @@
     syncPositions();
     exporting = true;
     try {
-      const project = { ...clone(doc), timeline: { duration: telemetry?.playback?.duration ?? 12 } };
+      const project = { ...clone(doc), timeline: doc.timeline ?? { duration: telemetry?.playback?.duration ?? 12 } };
       const { blob, folder } = await exportPlayer(project, { fetchFile: fetchBuildFile, readGlb, readMedia });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2189,6 +2237,74 @@
           {/each}
         </div>
         <div class="actions"><button class="danger" onclick={() => deleteFrame(frame.id)}>Delete group</button></div>
+      {:else if doc}
+        <div class="inspector-head project-head">
+          <div class="title-row">
+            <i class="type" aria-hidden="true"></i>
+            <input class="node-title" aria-label="Project name" value={doc.name}
+              onkeydown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+              onchange={(event) => { const name = event.currentTarget.value.trim(); if (name) updateProject((next) => { next.name = name; }); }}/>
+          </div>
+        </div>
+        <section class="parameter-group" aria-label="Output settings">
+          <h4>Output</h4>
+          <div class="parameter">
+            <label for="project-size">Size</label>
+            <select id="project-size" class="project-wide" value={sizeChoice} onchange={(event) => setOutput(event.currentTarget.value)}>
+              <option value="fill">Fill window</option>
+              {#each OUTPUT_SIZES as preset (preset.label)}
+                <option value={preset.size.join('x')}>{preset.label} {preset.size[0]}×{preset.size[1]}</option>
+              {/each}
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          {#if doc.output}
+            {@const output = doc.output}
+            <div class="parameter">
+              <label for="project-width">Width</label>
+              <input id="project-width" class="project-number" type="number" min="16" max="8192" step="1"
+                value={output.width}
+                onchange={(event) => setOutputSize(Number(event.currentTarget.value), output.height)}/>
+              <span class="parameter-unit">px</span>
+            </div>
+            <div class="parameter">
+              <label for="project-height">Height</label>
+              <input id="project-height" class="project-number" type="number" min="16" max="8192" step="1"
+                value={output.height}
+                onchange={(event) => setOutputSize(output.width, Number(event.currentTarget.value))}/>
+              <span class="parameter-unit">px</span>
+            </div>
+          {/if}
+        </section>
+        <section class="parameter-group" aria-label="Time settings">
+          <h4>Time</h4>
+          <div class="parameter">
+            <label for="project-length">Loop length</label>
+            <input id="project-length" class="project-number" type="number" min="1" max="120" step="1"
+              value={loopLength}
+              onchange={(event) => setTimeline({ duration: Math.max(1, Math.min(120, Math.round(Number(event.currentTarget.value)) || 12)) })}/>
+            <span class="parameter-unit">s</span>
+          </div>
+        </section>
+        {#if projectScene}
+          {@const scene = projectScene}
+          <section class="parameter-group" aria-label="Look settings">
+            <h4>Look</h4>
+            <div class="parameter">
+              <label for="project-background">Background</label>
+              <input id="project-background" class="property-color" type="color"
+                value={colorHex(scene.params.background ?? [0.015, 0.017, 0.022])}
+                oninput={(event) => {
+                  const value = colorValue(event.currentTarget.value);
+                  if (!gesture) beginParamEdit();
+                  const next = clone(doc!);
+                  const target = next.nodes.find((n) => n.id === scene.id);
+                  if (target) { target.params.background = value; open(next, false); }
+                }}
+                onchange={finishParamEdit}/>
+            </div>
+          </section>
+        {/if}
       {:else}
         <p class="empty">Select a node to edit it.</p>
       {/if}
@@ -2408,6 +2524,10 @@ h4 { font-size:12px; }
 .parameter > .property-check { grid-area:control; justify-self:start; margin:0; }
 .parameter > select, .parameter > .property-color, .parameter > .import-media { grid-column:2 / 4; grid-row:1; }
 .parameter > .property-text { grid-column:1 / -1; }
+.parameter > .project-number { grid-column:2 / 4; grid-row:1; width:100%; font-family:var(--mono); text-align:right; }
+.parameter > select.project-wide { grid-column:2 / -1; }
+.parameter > .project-number + .parameter-unit { grid-area:reset; color:var(--muted); }
+.project-head .type { background:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
 .parameter > span:empty { display:none; }
 .parameter > label.scrubbable, .exact-label input, .axis-control input { cursor:ew-resize; }
 .parameter > label.scrubbable { user-select:none; touch-action:none; }

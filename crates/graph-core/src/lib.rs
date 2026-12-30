@@ -56,7 +56,21 @@ pub struct Document {
     /// organise the graph; evaluation ignores them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub frames: Vec<NodeFrame>,
+    /// The picture the project is made for. Missing means it fills whatever
+    /// window shows it; set, the editor frames the viewport to its aspect.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<OutputFormat>,
 }
+
+/// Output picture size in pixels.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct OutputFormat {
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Output sizes accepted: big enough to see, small enough for a GPU texture.
+pub const OUTPUT_SIZE: std::ops::RangeInclusive<u32> = 16..=8192;
 
 /// Colours a frame may take, muted so cards stay readable on top.
 pub const FRAME_COLORS: &[&str] = &["grey", "blue", "teal", "green", "amber", "rose", "violet"];
@@ -477,6 +491,7 @@ impl Document {
             edges,
             tracks: Vec::new(),
             timeline: None,
+            output: None,
             // Titled backdrops group what the scene is made of and the look
             // laid over it, so the first graph reads at a glance.
             frames: vec![

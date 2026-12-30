@@ -253,6 +253,7 @@ impl Build {
             tracks: std::mem::take(&mut self.tracks),
             timeline: Some(crate::Timeline { duration }),
             frames: Vec::new(),
+            output: None,
         }
     }
 }

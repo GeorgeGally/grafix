@@ -774,6 +774,46 @@ test('cards preview their picture: patterns from their settings, materials weari
   await page.evaluate(() => clearInterval((window as any).__signalTimer));
 });
 
+test('with nothing selected the inspector edits the project: output size, loop length and background', async ({ page }) => {
+  const project = () => page.evaluate(() => (window as any).__grafixGraph);
+  const output = page.getByRole('region', { name: 'Output settings' });
+  await expect(output).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Project name' })).toHaveValue((await project()).name);
+  // A project without a size fills the window.
+  await expect(output.getByLabel('Size')).toHaveValue('fill');
+  expect((await project()).output).toBeUndefined();
+  await output.getByLabel('Size').selectOption({ label: 'Vertical 1080×1920' });
+  expect((await project()).output).toEqual({ width: 1080, height: 1920 });
+  await output.getByLabel('Size').selectOption('custom');
+  await expect(output.getByLabel('Size')).toHaveValue('custom');
+  await expect(output.getByLabel('Width')).toBeVisible();
+  // A typed size outside what a GPU texture allows is held to the limit.
+  await output.getByLabel('Width').fill('5');
+  await output.getByLabel('Width').press('Enter');
+  expect((await project()).output).toEqual({ width: 16, height: 1920 });
+  await expect(output.getByLabel('Size')).toHaveValue('custom');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  expect((await project()).output).toBeUndefined();
+
+  const time = page.getByRole('region', { name: 'Time settings' });
+  await time.getByLabel('Loop length').fill('8');
+  await time.getByLabel('Loop length').press('Enter');
+  expect((await project()).timeline).toEqual({ duration: 8 });
+
+  // The background is the one of the Scene the Output renders.
+  const graph = await project();
+  const out = graph.nodes.find((n: any) => n.type === 'render.output');
+  const sceneId = graph.edges.find((e: any) => e.to.node === out.id && e.to.port === 'scene').from.node;
+  await page.getByRole('region', { name: 'Look settings' }).getByLabel('Background').fill('#336699');
+  const scene = (await project()).nodes.find((n: any) => n.id === sceneId);
+  expect(scene.params.background.map((c: number) => Math.round(c * 255))).toEqual([0x33, 0x66, 0x99]);
+
+  // Selecting a node shows its settings instead.
+  await page.locator('.svelte-flow__node').first().click();
+  await expect(output).toHaveCount(0);
+});
+
 test('a node opens its own example from the inspector, and undo brings the project back', async ({ page }) => {
   const examples = fixture('examples.json');
   const cloner = examples.find((e: any) => e.feature?.node_type === 'clone.cloner');

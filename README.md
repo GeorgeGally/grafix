@@ -161,7 +161,11 @@ See [implementation notes and acceptance checklist](docs/decisions/2026-11-22-r1
   Drag a handle to edit; each drag is one undo step. Handles hide in Play.
 - **Twist Deformer** modifies procedural mesh vertices; **Random Effector**
   jitters clone positions and sizes deterministically by seed.
-- Use the viewport **timeline** to pause, seek, change speed and duration.
+- With nothing selected the inspector shows the **Project** panel: output size
+  (Fill window, HD, 4K, Square, Portrait, Vertical, Ultrawide or Custom), which
+  frames the viewport to that aspect, plus loop length and the
+  Scene background. Loop length is saved with the project.
+- Use the viewport **timeline** to pause, seek and change speed.
   Diamond controls in the inspector set keyframes for supported object transforms
   and PBR scalar settings; setting one pauses playback at that moment. The
   **Timeline** button docks a panel under the transport (it opens itself on the

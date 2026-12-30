@@ -54,6 +54,12 @@
     if (source === 'file') audioFile?.click();
     else void live?.setSource(source);
   }
+  // The project's loop length drives playback whenever it changes.
+  $effect(() => {
+    const duration = activeDocument?.timeline?.duration;
+    if (duration && duration !== playback.duration) applyPlayback({ duration });
+  });
+  const output = $derived(activeDocument?.output ?? null);
   function startExample(document: GraphDocument) {
     applyPlayback({ seconds: 0, playing: true, duration: document.timeline?.duration ?? playback.duration });
   }
@@ -352,7 +358,14 @@
 <svelte:document onfullscreenchange={onFullscreenChange}/>
 {#snippet viewport()}
   <section class="viewport" style:--timeline-h={timelineOpen ? timelineHeight + 'px' : '0px'}>
-    <canvas id="grafix-canvas" tabindex="-1"></canvas>
+    <div class="picture">
+      <!-- With an output size, the render keeps its aspect inside the pane. -->
+      <div class="picture-frame" class:framed={!!output}
+        style:--aspect={output ? output.width / output.height : null}
+        data-output={output ? output.width + 'x' + output.height : null}>
+        <canvas id="grafix-canvas" tabindex="-1"></canvas>
+      </div>
+    </div>
     {#if !telemetry && !engineFailed}
       <p class="starting" role="status">Starting engine…</p>
     {/if}
@@ -369,7 +382,7 @@
           {:else}<path d="M4 2.6v10.8a.6.6 0 0 0 .9.5l8.6-5.4a.6.6 0 0 0 0-1L4.9 2.1a.6.6 0 0 0-.9.5z"/>{/if}
         </svg>
       </button>
-      <span class="transport-time">{playback.seconds.toFixed(1)}s</span>
+      <span class="transport-time" title="Loop length is a project setting">{playback.seconds.toFixed(1)}<span class="transport-length">{` / ${playback.duration}s`}</span></span>
       <div class="scrub" style:--ticks={Math.max(1, Math.round(playback.duration))}>
         <input type="range" aria-label="Scrub animation timeline"
           style:--fill={Math.min(100, playback.seconds / Math.max(playback.duration, 0.01) * 100) + '%'}
@@ -386,11 +399,6 @@
         <option value="0.25">¼×</option><option value="0.5">½×</option>
         <option value="1">1×</option><option value="2">2×</option><option value="4">4×</option>
       </select>
-      <label class="transport-length" title="Loop length">
-        <input type="number" aria-label="Timeline duration in seconds" min="1" max="120" step="1"
-          value={playback.duration}
-          onchange={(event) => applyPlayback({duration: Math.max(1, Math.min(120, Number(event.currentTarget.value) || 12))})}/>s
-      </label>
       {#if usesAudio && live}
         <span class="audio-source">
           <i class="audio-level" style:--level={live.bands.level} aria-hidden="true"></i>
@@ -600,7 +608,7 @@
   .status-bar .grow { flex: 1; }
   .status-bar .live { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
   .shell.playing .stage-divider,
-  .shell.playing .viewport > :not(canvas):not(.exit-play):not(.errors):not(.overlay) { display: none; }
+  .shell.playing .viewport > :not(.picture):not(.exit-play):not(.errors):not(.overlay) { display: none; }
   .shell.play-idle { cursor: none; }
 
   /* Everything that floats over the render shares one surface. */
@@ -643,10 +651,9 @@
     border-right: 1px solid var(--line-strong);
   }
   .transport input[type=range] { width: 100%; margin: 0; }
-  .transport select, .transport input[type=number] { height: 24px; font-size: 11px; }
+  .transport select { height: 24px; font-size: 11px; }
   .transport select { padding: 0 20px 0 6px; background-position: right 5px center; }
-  .transport-length { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
-  .transport input[type=number] { width: 40px; padding: 0 4px; text-align: right; font-family: var(--mono); }
+  .transport-length { color: var(--muted); }
   .transport-time { min-width: 40px; color: var(--text); font: 11px var(--mono); font-variant-numeric: tabular-nums; }
   .audio-source { display: flex; align-items: center; gap: 6px; }
   .audio-level { width: 3px; height: 16px; border-radius: 2px; background: linear-gradient(to top, var(--accent) calc(var(--level) * 100%), var(--active) 0); }
@@ -707,6 +714,13 @@
     min-width: 0;
     min-height: 0;
     background: #000;
+  }
+  .picture { display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; container-type: size; }
+  .picture-frame { width: 100%; height: 100%; min-height: 0; }
+  .picture-frame.framed {
+    width: min(100cqw, 100cqh * var(--aspect));
+    height: min(100cqh, 100cqw / var(--aspect));
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
   }
   canvas {
     display: block;
