@@ -96,6 +96,9 @@ jobs:
           export function set_handles(id: string | null | undefined, tool: string, x: number, y: number, z: number): void;
           export function take_handle_events(): string;
           export function signal_values(): string;
+          export function render_step(seconds: number): void;
+          export function rendered_frames(): number;
+          export function render_end(): void;
           EOF
           cd apps/editor
           npm run check

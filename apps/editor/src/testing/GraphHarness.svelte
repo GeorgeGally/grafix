@@ -7,6 +7,7 @@
   import { engine, type Telemetry } from '../lib/engine';
   import type { GraphDocument, SpatialSelection } from '../lib/graph-types';
   import { startViewportHandles } from '../lib/viewport-handles';
+  import RenderDialog from '../lib/RenderDialog.svelte';
 
   // The timeline strip, wired to the editor the way App wires it.
   let activeDocument = $state<GraphDocument | null>(null);
@@ -16,6 +17,8 @@
   let telemetry = $state<Telemetry | null>(null);
   // Viewport handles, wired as App wires them; tests pick the tool and snap.
   let spatial = $state<SpatialSelection | null>(null);
+  // The Render dialog as App opens it; tests read the settings it starts with.
+  let renderOpen = $state(false);
   onMount(() => {
     const timer = setInterval(() => (telemetry = engine.telemetry()), 100);
     const stop = startViewportHandles(() => {
@@ -30,8 +33,15 @@
     <GraphEditor ready={true} {telemetry}
       onSelect={(id) => (selectedNode = id)}
       onSpatialSelection={(value) => (spatial = value)}
-      onGraphChange={(value) => (activeDocument = value)}/>
+      onGraphChange={(value) => (activeDocument = value)}
+      onRender={() => (renderOpen = true)}/>
   </SvelteFlowProvider>
+  {#if renderOpen}
+    <RenderDialog output={activeDocument?.output ?? null} loopLength={activeDocument?.timeline?.duration ?? duration}
+      progress={null} error={null}
+      onstart={(settings) => { (window as unknown as Record<string, unknown>).__grafixRenderStart = settings; renderOpen = false; }}
+      oncancel={() => {}} onclose={() => (renderOpen = false)}/>
+  {/if}
   <div class="timeline" aria-label="Animation transport">
     <TimelineKeys document={activeDocument} node={selectedNode} {duration}
       onseek={(seconds) => engine.setPlayback(seconds, false, 1, duration)}/>

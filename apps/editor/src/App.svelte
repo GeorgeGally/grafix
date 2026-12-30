@@ -19,6 +19,9 @@
   import { runBench, type BenchResult } from './lib/bench';
   import { LiveInputs, type AudioSource } from './lib/live.svelte';
   import { MediaFeeds, readMedia } from './lib/media';
+  import RenderDialog, { type RenderSettings } from './lib/RenderDialog.svelte';
+  import { framesSink, frameCount, renderFrames, videoSink, type RenderProgress } from './lib/render';
+  import { exportFolderName } from './lib/export';
 
   type Overlay = { title: string; message: string; action: 'reload' | 'none' } | null;
 
@@ -87,6 +90,100 @@
   function onFullscreenChange() {
     // Leaving full screen (Esc) also leaves Play.
     if (!document.fullscreenElement) exitPlay();
+  }
+  // Render: the canvas is held at the output size while the engine steps
+  // through the animation frame by frame.
+  let renderOpen = $state(false);
+  let renderProgress = $state<RenderProgress | null>(null);
+  let renderError = $state<string | null>(null);
+  let renderTarget = $state<{ width: number; height: number } | null>(null);
+  let renderAbort: AbortController | null = null;
+  let pictureSize = $state({ width: 0, height: 0 });
+  const renderScale = $derived(renderTarget && pictureSize.width
+    ? Math.min(1, pictureSize.width * devicePixelRatio / renderTarget.width, pictureSize.height * devicePixelRatio / renderTarget.height)
+    : 1);
+  const canvasElement = () => document.getElementById('grafix-canvas') as HTMLCanvasElement;
+  function saveFile(blob: Blob, name: string) {
+    const url = URL.createObjectURL(blob);
+    const link = Object.assign(document.createElement('a'), { href: url, download: name });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function canvasAt(width: number, height: number) {
+    const started = performance.now();
+    while (performance.now() - started < 3000) {
+      const size = engine.telemetry().window;
+      if (size && Math.abs(size.physical_width - width) <= 1 && Math.abs(size.physical_height - height) <= 1) return;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    throw new Error(`The canvas did not reach ${width} × ${height}.`);
+  }
+  async function startRender(settings: RenderSettings) {
+    if (renderProgress) return;
+    const name = exportFolderName(activeDocument?.name ?? '');
+    const job = { width: settings.width, height: settings.height, fps: settings.fps, seconds: settings.seconds };
+    renderError = null;
+    let folder: FileSystemDirectoryHandle | null = null;
+    if (settings.format === 'frames') {
+      const pick = (window as unknown as { showDirectoryPicker?: (options: object) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
+      if (!pick) { renderError = 'This browser cannot write image files to a folder.'; return; }
+      try {
+        folder = await pick({ id: 'grafix-render', mode: 'readwrite' });
+      } catch {
+        return; // The folder picker was dismissed.
+      }
+    }
+    const before = { ...playback };
+    renderAbort = new AbortController();
+    renderProgress = { frame: 0, frames: frameCount(job) };
+    renderTarget = { width: job.width, height: job.height };
+    try {
+      await canvasAt(job.width, job.height);
+      applyPlayback({ seconds: 0, playing: true, rate: 1 });
+      const sink = folder ? framesSink(folder, name, job) : await videoSink(job);
+      const blob = await renderFrames(canvasElement(), engine, job, sink,
+        { signal: renderAbort.signal, onProgress: (progress) => (renderProgress = progress) });
+      if (blob) saveFile(blob, name + '.mp4');
+      renderOpen = false;
+      notice = blob ? `Rendered ${name}.mp4` : `Rendered ${renderProgress?.frames ?? 0} frames to ${folder?.name ?? 'the folder'}`;
+      setTimeout(() => (notice = null), 6000);
+    } catch (cause) {
+      if ((cause as DOMException)?.name === 'AbortError') renderOpen = false;
+      else renderError = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      renderAbort = null;
+      renderProgress = null;
+      renderTarget = null;
+      applyPlayback(before);
+    }
+  }
+  // A second window showing the picture live, for a projector or screen.
+  let outputWindow = $state<Window | null>(null);
+  function toggleOutputWindow() {
+    if (outputWindow && !outputWindow.closed) { outputWindow.close(); outputWindow = null; return; }
+    const win = window.open('', 'grafix-output', 'popup,width=960,height=540');
+    if (!win) {
+      notice = 'The browser blocked the output window.';
+      setTimeout(() => (notice = null), 6000);
+      return;
+    }
+    const stream = canvasElement().captureStream(60);
+    const page = win.document;
+    page.title = (activeDocument?.name ?? 'Grafix') + ' output';
+    page.body.replaceChildren();
+    Object.assign(page.body.style, { margin: '0', background: '#000', overflow: 'hidden', cursor: 'none' });
+    const video = page.createElement('video');
+    Object.assign(video, { muted: true, autoplay: true, playsInline: true, srcObject: stream });
+    Object.assign(video.style, { display: 'block', width: '100vw', height: '100vh', objectFit: 'contain' });
+    // Double-click fills the screen the window is on.
+    video.ondblclick = () => void (page.fullscreenElement ? page.exitFullscreen() : video.requestFullscreen());
+    page.body.append(video);
+    void video.play().catch(() => {});
+    win.addEventListener('pagehide', () => {
+      stream.getTracks().forEach((track) => track.stop());
+      if (outputWindow === win) outputWindow = null;
+    });
+    outputWindow = win;
   }
   let showDiagnostics = $state(false);
   // The timeline docks under the transport. It opens by itself the first
@@ -290,7 +387,7 @@
       detachPointer = live.attachPointer(document.getElementById('grafix-canvas')!);
       // Handles on the edited object; none in Play.
       stopHandles = startViewportHandles(() => ({
-        id: !playing && selectedSpatial?.active ? selectedSpatial.id : null,
+        id: !playing && !renderTarget && selectedSpatial?.active ? selectedSpatial.id : null,
         tool: viewportTool,
         snap: viewportSnap,
         at: selectedSpatial?.position,
@@ -354,13 +451,22 @@
   });
 </script>
 
-<svelte:window onkeydown={viewportShortcuts} onpointermove={() => playing && wakePlay()}/>
+<svelte:window onkeydown={viewportShortcuts} onpointermove={() => playing && wakePlay()}
+  onpagehide={() => outputWindow?.close()}/>
 <svelte:document onfullscreenchange={onFullscreenChange}/>
+{#if renderOpen}
+  <RenderDialog output={output} loopLength={playback.duration} progress={renderProgress} error={renderError}
+    onstart={startRender} oncancel={() => renderAbort?.abort()} onclose={() => (renderOpen = false)}/>
+{/if}
 {#snippet viewport()}
   <section class="viewport" style:--timeline-h={timelineOpen ? timelineHeight + 'px' : '0px'}>
-    <div class="picture">
-      <!-- With an output size, the render keeps its aspect inside the pane. -->
-      <div class="picture-frame" class:framed={!!output}
+    <div class="picture" bind:clientWidth={pictureSize.width} bind:clientHeight={pictureSize.height}>
+      <!-- With an output size, the render keeps its aspect inside the pane.
+           While rendering, the canvas is the output size, shown scaled down. -->
+      <div class="picture-frame" class:framed={!!output && !renderTarget} class:rendering={!!renderTarget}
+        style:--render-w={renderTarget ? renderTarget.width / devicePixelRatio + 'px' : null}
+        style:--render-h={renderTarget ? renderTarget.height / devicePixelRatio + 'px' : null}
+        style:--render-scale={renderScale}
         style:--aspect={output ? output.width / output.height : null}
         data-output={output ? output.width + 'x' + output.height : null}>
         <canvas id="grafix-canvas" tabindex="-1"></canvas>
@@ -420,6 +526,9 @@
       {/if}
       <button class="diagnostics-toggle" aria-pressed={timelineOpen}
         onclick={() => (timelineOpen = !timelineOpen)}>Timeline</button>
+      <button class="diagnostics-toggle" aria-pressed={!!outputWindow} disabled={!telemetry}
+        title="Show the picture in a second window, for another screen"
+        onclick={toggleOutputWindow}>Output</button>
       <button class="diagnostics-toggle" aria-pressed={showDiagnostics}
         onclick={() => (showDiagnostics = !showDiagnostics)}>
         {showDiagnostics ? 'Hide stats' : 'Stats'}
@@ -507,7 +616,8 @@
       onGraphChange={(value) => (activeDocument = value)}
       onExample={startExample}
       lastMidi={live?.lastMidi ?? null}
-      onPlay={enterPlay}/>
+      onPlay={enterPlay}
+      onRender={() => { renderError = null; renderOpen = true; }}/>
   </SvelteFlowProvider>
   <footer class="status-bar" aria-label="Engine status">
     {#if telemetry}
@@ -715,8 +825,16 @@
     min-height: 0;
     background: #000;
   }
-  .picture { display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; container-type: size; }
+  .picture { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; container-type: size; }
   .picture-frame { width: 100%; height: 100%; min-height: 0; }
+  .picture-frame.rendering {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--render-w);
+    height: var(--render-h);
+    transform: translate(-50%, -50%) scale(var(--render-scale));
+  }
   .picture-frame.framed {
     width: min(100cqw, 100cqh * var(--aspect));
     height: min(100cqh, 100cqw / var(--aspect));

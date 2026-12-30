@@ -15,6 +15,7 @@
   import { engine, type Example, type Telemetry } from './engine';
   import { installExampleAssets } from './example-assets';
   import { exportPlayer, fetchBuildFile } from './export';
+  import { OUTPUT_SIZES } from './output-sizes';
   import { readMedia, storeMedia } from './media';
   import { autoWire, besidePosition, cardHeight, CARD_WIDTH, fitsCable, freeSpot, joinCable,
     type Box, type LooseCable } from './wiring';
@@ -35,7 +36,7 @@
     FRAME_COLORS, FRAME_TINTS, type FrameData, type GraphFrame,
   } from './graph-types';
 
-  let { ready = false, telemetry = null, suspended = false, welcome = false, lastMidi = null, viewport, onSpatialSelection, onSelect, onGraphChange, onPlay, onExample }: {
+  let { ready = false, telemetry = null, suspended = false, welcome = false, lastMidi = null, viewport, onSpatialSelection, onSelect, onGraphChange, onPlay, onRender, onExample }: {
     ready?: boolean;
     /** The render viewport, shown above the graph between palette and inspector. */
     viewport?: Snippet;
@@ -51,6 +52,8 @@
     onSelect?: (id: string | null) => void;
     onGraphChange?: (value: GraphDocument) => void;
     onPlay?: () => void;
+    /** Open the Render dialog: video or image files of the animation. */
+    onRender?: () => void;
     /** An example loaded: the host restarts the timeline at its length. */
     onExample?: (document: GraphDocument) => void;
   } = $props();
@@ -208,14 +211,6 @@
     return () => setSignalSource(null);
   });
   // The project's own settings, shown when nothing is selected.
-  const OUTPUT_SIZES: { label: string; size: [number, number] }[] = [
-    { label: 'HD', size: [1920, 1080] },
-    { label: '4K', size: [3840, 2160] },
-    { label: 'Square', size: [1080, 1080] },
-    { label: 'Portrait', size: [1080, 1350] },
-    { label: 'Vertical', size: [1080, 1920] },
-    { label: 'Ultrawide', size: [2560, 1080] },
-  ];
   let customSize = $state(false);
   const sizeChoice = $derived.by(() => {
     const output = doc?.output;
@@ -1778,6 +1773,8 @@
     <button onclick={download} disabled={!doc}>Save</button>
     <button onclick={exportProject} disabled={!doc || exporting}
       title="Download a web player of this project">{exporting ? 'Exporting…' : 'Export'}</button>
+    <button onclick={() => onRender?.()} disabled={!doc || !ready} aria-haspopup="dialog"
+      title="Render the animation to video or image files">Render</button>
     <button class="primary play" onclick={() => onPlay?.()} disabled={!doc} title="Play full screen (P)">
       <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 2.6v10.8a.6.6 0 0 0 .9.5l8.6-5.4a.6.6 0 0 0 0-1L4.9 2.1a.6.6 0 0 0-.9.5z"/></svg>
       Play

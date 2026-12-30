@@ -302,6 +302,8 @@ pub struct CommandQueue(
     Arc<Mutex<crate::handles::HandleTarget>>,
     /// Handle drags, delivered to the host, which edits the node.
     Arc<Mutex<Vec<crate::handles::HandleEvent>>>,
+    /// Frame-by-frame time for offline renders.
+    crate::render_step::RenderSteps,
 );
 
 impl Default for CommandQueue {
@@ -312,6 +314,7 @@ impl Default for CommandQueue {
             Dir::new(PathBuf::new()),
             Arc::default(),
             Arc::default(),
+            Default::default(),
         )
     }
 }
@@ -375,6 +378,11 @@ impl CommandQueue {
 
     pub fn take_handle_events(&self) -> Vec<crate::handles::HandleEvent> {
         std::mem::take(&mut *self.4.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Frame-by-frame time for offline renders.
+    pub fn render_steps(&self) -> &crate::render_step::RenderSteps {
+        &self.5
     }
 
     fn drain(&self) -> Vec<EngineCommand> {
