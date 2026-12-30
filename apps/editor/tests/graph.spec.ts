@@ -774,7 +774,7 @@ test('cards preview their picture: patterns from their settings, materials weari
   await page.evaluate(() => clearInterval((window as any).__signalTimer));
 });
 
-test('with nothing selected the inspector edits the project: output size, frame rate, loop length and background', async ({ page }) => {
+test('with nothing selected the inspector edits the project: output size, loop length and background', async ({ page }) => {
   const project = () => page.evaluate(() => (window as any).__grafixGraph);
   const output = page.getByRole('region', { name: 'Output settings' });
   await expect(output).toBeVisible();

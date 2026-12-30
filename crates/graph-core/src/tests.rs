@@ -1557,7 +1557,7 @@ fn the_clone_garden_example_uses_every_new_layout() {
 }
 
 /// The project's output size saves with it, older projects
-/// without them still open, and values no GPU or player could use are refused.
+/// without one still open, and values no GPU or player could use are refused.
 #[test]
 fn output_size_round_trips_and_bad_values_are_rejected() {
     let mut doc = Document::demo();

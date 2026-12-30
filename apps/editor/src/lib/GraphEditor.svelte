@@ -239,12 +239,16 @@
   }
   const clampSize = (value: number) => Math.round(Math.max(16, Math.min(8192, value || 16)));
   function setOutput(choice: string) {
-    customSize = choice === 'custom';
     updateProject((next) => {
       if (choice === 'fill') delete next.output;
       else if (choice === 'custom') next.output = next.output ?? { width: 1920, height: 1080 };
       else { const [width, height] = choice.split('x').map(Number); next.output = { width, height }; }
     });
+    customSize = choice === 'custom';
+  }
+  function setOutputSize(width: number, height: number) {
+    updateProject((next) => { next.output = { width: clampSize(width), height: clampSize(height) }; });
+    customSize = true;
   }
   function setTimeline(change: { duration: number }) {
     updateProject((next) => { next.timeline = { ...(next.timeline ?? { duration: loopLength }), ...change }; });
@@ -597,6 +601,7 @@
       engine.loadGraph(JSON.stringify(document));
       execution = engine.graphStatus();
       if (remember && doc) { history = [...history.slice(-49), clone(doc)]; future = []; }
+      if (doc?.output?.width !== document.output?.width || doc?.output?.height !== document.output?.height) customSize = false;
       doc = clone(document);
       onGraphChange?.(clone(document));
       syncFlow(document);
@@ -2258,14 +2263,14 @@
               <label for="project-width">Width</label>
               <input id="project-width" class="project-number" type="number" min="16" max="8192" step="1"
                 value={output.width}
-                onchange={(event) => updateProject((next) => { next.output = { width: clampSize(Number(event.currentTarget.value)), height: output.height }; })}/>
+                onchange={(event) => setOutputSize(Number(event.currentTarget.value), output.height)}/>
               <span class="parameter-unit">px</span>
             </div>
             <div class="parameter">
               <label for="project-height">Height</label>
               <input id="project-height" class="project-number" type="number" min="16" max="8192" step="1"
                 value={output.height}
-                onchange={(event) => updateProject((next) => { next.output = { width: output.width, height: clampSize(Number(event.currentTarget.value)) }; })}/>
+                onchange={(event) => setOutputSize(output.width, Number(event.currentTarget.value))}/>
               <span class="parameter-unit">px</span>
             </div>
           {/if}
