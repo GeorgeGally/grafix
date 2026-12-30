@@ -1556,47 +1556,31 @@ fn the_clone_garden_example_uses_every_new_layout() {
     );
 }
 
-/// The project's output size and frame rate save with it, older projects
+/// The project's output size saves with it, older projects
 /// without them still open, and values no GPU or player could use are refused.
 #[test]
-fn output_size_and_frame_rate_round_trip_and_bad_values_are_rejected() {
+fn output_size_round_trips_and_bad_values_are_rejected() {
     let mut doc = Document::demo();
     doc.output = Some(OutputFormat {
         width: 1080,
         height: 1920,
     });
-    doc.timeline = Some(Timeline {
-        duration: 8.0,
-        fps: Some(30.0),
-    });
+    doc.timeline = Some(Timeline { duration: 8.0 });
     let saved = serde_json::to_value(&doc).unwrap();
     assert_eq!(saved["output"], json!({ "width": 1080, "height": 1920 }));
-    assert_eq!(saved["timeline"], json!({ "duration": 8.0, "fps": 30.0 }));
+    assert_eq!(saved["timeline"], json!({ "duration": 8.0 }));
     let opened = Document::from_json(&saved.to_string()).unwrap();
     assert_eq!(opened, doc);
     assert!(validate(&opened).is_ok());
     // Without them, a project saves exactly as before.
     let plain = serde_json::to_value(Document::demo()).unwrap();
     assert!(plain.get("output").is_none());
-    let mut old = plain.clone();
-    old["timeline"] = json!({ "duration": 12.0 });
-    let old = Document::from_json(&old.to_string()).unwrap();
-    assert_eq!(old.timeline.unwrap().fps, None);
 
     for (width, height) in [(15, 1080), (1920, 8193), (0, 0)] {
         let mut bad = doc.clone();
         bad.output = Some(OutputFormat { width, height });
         let error = validate(&bad).unwrap_err().to_string();
         assert!(error.contains("output size"), "{width}x{height}: {error}");
-    }
-    for fps in [0.5, 241.0, f32::NAN] {
-        let mut bad = doc.clone();
-        bad.timeline = Some(Timeline {
-            duration: 8.0,
-            fps: Some(fps),
-        });
-        let error = validate(&bad).unwrap_err().to_string();
-        assert!(error.contains("frame rate"), "{fps}: {error}");
     }
 }
 

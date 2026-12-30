@@ -784,6 +784,9 @@ test('with nothing selected the inspector edits the project: output size, frame 
   expect((await project()).output).toBeUndefined();
   await output.getByLabel('Size').selectOption({ label: 'Vertical 1080×1920' });
   expect((await project()).output).toEqual({ width: 1080, height: 1920 });
+  await output.getByLabel('Size').selectOption('custom');
+  await expect(output.getByLabel('Size')).toHaveValue('custom');
+  await expect(output.getByLabel('Width')).toBeVisible();
   // A typed size outside what a GPU texture allows is held to the limit.
   await output.getByLabel('Width').fill('5');
   await output.getByLabel('Width').press('Enter');
@@ -794,10 +797,9 @@ test('with nothing selected the inspector edits the project: output size, frame 
   expect((await project()).output).toBeUndefined();
 
   const time = page.getByRole('region', { name: 'Time settings' });
-  await time.getByLabel('Frame rate').selectOption('60');
   await time.getByLabel('Loop length').fill('8');
   await time.getByLabel('Loop length').press('Enter');
-  expect((await project()).timeline).toEqual({ duration: 8, fps: 60 });
+  expect((await project()).timeline).toEqual({ duration: 8 });
 
   // The background is the one of the Scene the Output renders.
   const graph = await project();

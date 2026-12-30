@@ -38,7 +38,7 @@ export interface GraphDocument {
   edges: GraphEdge[];
   tracks?: AnimationTrack[];
   /** Loop length in seconds, and the frame rate it is timed in. */
-  timeline?: { duration: number; fps?: number };
+  timeline?: { duration: number };
   frames?: GraphFrame[];
   /** The picture size the project is made for; missing fills the window. */
   output?: { width: number; height: number };

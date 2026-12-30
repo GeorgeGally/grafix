@@ -163,7 +163,7 @@ See [implementation notes and acceptance checklist](docs/decisions/2026-11-22-r1
   jitters clone positions and sizes deterministically by seed.
 - With nothing selected the inspector shows the **Project** panel: output size
   (Fill window, HD, 4K, Square, Portrait, Vertical, Ultrawide or Custom), which
-  frames the viewport to that aspect, plus frame rate, loop length and the
+  frames the viewport to that aspect, plus loop length and the
   Scene background. Loop length is saved with the project.
 - Use the viewport **timeline** to pause, seek and change speed.
   Diamond controls in the inspector set keyframes for supported object transforms

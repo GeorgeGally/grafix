@@ -216,12 +216,12 @@
     { label: 'Vertical', size: [1080, 1920] },
     { label: 'Ultrawide', size: [2560, 1080] },
   ];
-  const FRAME_RATES = [24, 25, 30, 50, 60];
+  let customSize = $state(false);
   const sizeChoice = $derived.by(() => {
     const output = doc?.output;
     if (!output) return 'fill';
     const preset = OUTPUT_SIZES.find(({ size }) => size[0] === output.width && size[1] === output.height);
-    return preset ? preset.size.join('x') : 'custom';
+    return preset && !customSize ? preset.size.join('x') : 'custom';
   });
   const loopLength = $derived(doc?.timeline?.duration ?? telemetry?.playback?.duration ?? 12);
   /** The Scene the Output renders, whose background is the project's. */
@@ -239,13 +239,14 @@
   }
   const clampSize = (value: number) => Math.round(Math.max(16, Math.min(8192, value || 16)));
   function setOutput(choice: string) {
+    customSize = choice === 'custom';
     updateProject((next) => {
       if (choice === 'fill') delete next.output;
       else if (choice === 'custom') next.output = next.output ?? { width: 1920, height: 1080 };
       else { const [width, height] = choice.split('x').map(Number); next.output = { width, height }; }
     });
   }
-  function setTimeline(change: { duration?: number; fps?: number }) {
+  function setTimeline(change: { duration: number }) {
     updateProject((next) => { next.timeline = { ...(next.timeline ?? { duration: loopLength }), ...change }; });
   }
   let galleryOpen = $state(false);
@@ -2271,13 +2272,6 @@
         </section>
         <section class="parameter-group" aria-label="Time settings">
           <h4>Time</h4>
-          <div class="parameter">
-            <label for="project-fps">Frame rate</label>
-            <select id="project-fps" value={String(doc.timeline?.fps ?? 30)}
-              onchange={(event) => setTimeline({ fps: Number(event.currentTarget.value) })}>
-              {#each FRAME_RATES as rate (rate)}<option value={String(rate)}>{rate} fps</option>{/each}
-            </select>
-          </div>
           <div class="parameter">
             <label for="project-length">Loop length</label>
             <input id="project-length" class="project-number" type="number" min="1" max="120" step="1"
