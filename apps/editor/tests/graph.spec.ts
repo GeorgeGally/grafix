@@ -1946,3 +1946,40 @@ test('the colour picker edits hue, saturation and brightness, offers swatches an
   await page.locator('.inspector .color-hex').first().press('Enter');
   expect(await color()).toEqual([0, 255, 0]);
 });
+
+test('every message lands in one log: the toolbar shows the latest, the Messages list keeps them all', async ({ page }) => {
+  const log = page.getByRole('button', { name: /^Messages/ });
+  await expect(log).toHaveAccessibleName('Messages');
+  // A confirmation shows in the toolbar and fades; a refusal stays and counts.
+  await page.getByRole('button', { name: 'Arrange' }).click();
+  await expect(page.locator('.bar .status')).toHaveText('Arranged.');
+  await page.locator('input[aria-label="Import GLB asset"]').setInputFiles({
+    name: 'invalid.glb', mimeType: 'model/gltf-binary', buffer: Buffer.alloc(20),
+  });
+  await expect(page.locator('.bar-error')).toContainText('Invalid binary glTF');
+  await expect(log).toHaveAccessibleName('Messages, 1 new error');
+  // The same refusal again is counted, not listed twice.
+  await page.locator('input[aria-label="Import GLB asset"]').setInputFiles({
+    name: 'invalid.glb', mimeType: 'model/gltf-binary', buffer: Buffer.alloc(20),
+  });
+  await expect(log).toHaveAccessibleName('Messages, 2 new errors');
+  await log.click();
+  const list = page.getByRole('dialog', { name: 'Messages' });
+  const items = list.getByRole('listitem');
+  await expect(items).toHaveCount(2);
+  await expect(items.first()).toContainText('Invalid binary glTF');
+  await expect(items.first()).toContainText('×2');
+  await expect(items.first()).toContainText('Editor');
+  await expect(items.nth(1)).toContainText('Arranged.');
+  // Opening the list marks the errors seen.
+  await expect(log).toHaveAccessibleName('Messages');
+  // The inspector no longer repeats the error.
+  await expect(page.locator('.inspector [role=alert]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(log).toBeFocused();
+  await log.click();
+  await list.getByRole('button', { name: 'Clear' }).click();
+  await expect(list.getByText('No messages')).toBeVisible();
+  await expect(page.locator('.bar-error')).toHaveCount(0);
+});

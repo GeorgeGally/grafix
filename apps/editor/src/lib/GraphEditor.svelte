@@ -17,6 +17,8 @@
   import { exportPlayer, fetchBuildFile } from './export';
   import { OUTPUT_SIZES } from './output-sizes';
   import ColorField from './ColorField.svelte';
+  import MessageLog from './MessageLog.svelte';
+  import { messages } from './messages.svelte';
   import { readMedia, storeMedia } from './media';
   import { autoWire, besidePosition, cardHeight, CARD_WIDTH, fitsCable, freeSpot, joinCable,
     type Box, type LooseCable } from './wiring';
@@ -446,12 +448,21 @@
     engine.setPlayback(time, false, playback?.rate ?? 1, playback?.duration ?? 12);
   }
 
-  // Status notices are transient; errors stay until dismissed or replaced.
+  // Every refusal and confirmation goes to the one message log. A notice
+  // clears itself so the same one can be said again.
   $effect(() => {
     if (!notice) return;
+    const said = notice;
+    untrack(() => messages.report(said));
     const timer = setTimeout(() => (notice = null), 4000);
     return () => clearTimeout(timer);
   });
+  /** A refused action: shown until fixed, and logged every time. */
+  function fail(problem: string) {
+    error = problem;
+    messages.report(problem, 'error');
+  }
+  $effect(() => { if (!error) untrack(() => messages.settle('editor')); });
 
   $effect(() => {
     function onViewportSelect(event: Event) {
@@ -607,7 +618,7 @@
       persist();
       return true;
     } catch (cause) {
-      error = String(cause);
+      fail(String(cause));
       return false;
     }
   }
@@ -630,7 +641,7 @@
     catalog = engine.graphSchema();
     try { examples = engine.exampleGraphs(); } catch { examples = []; }
     void (async () => {
-      try { assetLibrary = await listStoredGlb(); } catch (cause) { error = String(cause); }
+      try { assetLibrary = await listStoredGlb(); } catch (cause) { fail(String(cause)); }
       try {
         const saved = localStorage.getItem(PROJECT_STORAGE_KEY);
         if (saved) {
@@ -638,7 +649,7 @@
           await hydrateAssets(savedDoc);
           if (open(savedDoc, false)) return;
         }
-      } catch (cause) { error = String(cause); }
+      } catch (cause) { fail(String(cause)); }
       open(engine.defaultGraph(), false);
       if (welcome && examples.length) galleryOpen = true;
     })();
@@ -713,7 +724,7 @@
     if (!doc || !selected) return;
     const trimmed = label.trim();
     if (!trimmed || trimmed.length > 80) {
-      error = 'Node name must be 1–80 characters.';
+      fail('Node name must be 1–80 characters.');
       return;
     }
     const next = clone(doc);
@@ -1091,7 +1102,7 @@
     if (!doc || !selected || !quickLink) return;
     const destination = doc.nodes.find((node) => node.type === quickLink.target);
     if (!destination) {
-      error = 'Add a ' + quickLink.target + ' node first.';
+      fail('Add a ' + quickLink.target + ' node first.');
       return;
     }
     const next = clone(doc);
@@ -1140,7 +1151,7 @@
     try {
       paramValue('asset_ref', await storeMedia(file, kind));
       notice = file.name;
-    } catch (cause) { error = String(cause instanceof Error ? cause.message : cause); }
+    } catch (cause) { fail(String(cause instanceof Error ? cause.message : cause)); }
   }
   function formatValue(value: number): string {
     return Math.abs(value) >= 1000 ? value.toFixed(0) : Math.abs(value) >= 10 ? value.toFixed(1) : value.toFixed(3);
@@ -1305,7 +1316,7 @@
     if (old.source === c.source && old.sourceHandle === c.sourceHandle &&
       old.target === c.target && old.targetHandle === c.targetHandle) { syncFlow(doc); return; }
     const problem = connectionProblem(c);
-    if (problem) { error = problem; syncFlow(doc); return; }
+    if (problem) { fail(problem); syncFlow(doc); return; }
     const base = clone(doc);
     base.edges = base.edges.filter((e) => edgeId(e) !== old.id);
     if (!connect(c, base)) syncFlow(doc);
@@ -1322,7 +1333,7 @@
     if (!doc || !c.sourceHandle || !c.targetHandle) return false;
     if (!base) {
       const problem = connectionProblem(c);
-      if (problem) { error = problem; return false; }
+      if (problem) { fail(problem); return false; }
     }
     const next = base ?? clone(doc);
     const target = doc.nodes.find((n) => n.id === c.target);
@@ -1489,7 +1500,7 @@
         // validated graph without adding one undo item per intermediate swatch.
         open(next, gesture === null);
       }
-    } catch (cause) { error = String(cause); }
+    } catch (cause) { fail(String(cause)); }
   }
   /** Sets every setting a preset lists, in one undo step; driven settings keep their driver. */
   function applyPreset(preset: Preset) {
@@ -1553,7 +1564,7 @@
       notice = 'Exported ' + folder + '.zip. Serve the folder from any web host.';
       error = null;
     } catch (cause) {
-      error = String(cause);
+      fail(String(cause));
     } finally {
       exporting = false;
     }
@@ -1566,7 +1577,7 @@
       const imported = upgrade(JSON.parse(await file.text()) as GraphDocument);
       await hydrateAssets(imported);
       if (open(imported)) frameGraph();
-    } catch (cause) { error = String(cause); }
+    } catch (cause) { fail(String(cause)); }
     input.value = '';
   }
   async function addAssetReference(id: string, name: string) {
@@ -1606,7 +1617,7 @@
       paramValue('asset_ref', id);
       const name = assetLibrary.find((item) => item.id === id)?.name;
       if (name && !selected.label) renameNode(name.replace(/\.glb$/i, ''));
-    } catch (cause) { error = String(cause instanceof Error ? cause.message : cause); }
+    } catch (cause) { fail(String(cause instanceof Error ? cause.message : cause)); }
   }
   /** Imports a .glb file straight into the selected Imported GLB node. */
   async function importGlbInto(event: Event) {
@@ -1621,7 +1632,7 @@
       await storeGlb(id, bytes, file.name);
       assetLibrary = await listStoredGlb();
       await assignGlb(id);
-    } catch (cause) { error = String(cause instanceof Error ? cause.message : cause); }
+    } catch (cause) { fail(String(cause instanceof Error ? cause.message : cause)); }
   }
   async function importGlb(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -1636,7 +1647,7 @@
       engine.uploadGlb(id, bytes);
       await addAssetReference(id, file.name);
       assetLibrary = await listStoredGlb();
-    } catch (cause) { error = String(cause); }
+    } catch (cause) { fail(String(cause)); }
   }
 
   /** A file under the build's assets folder. */
@@ -1658,7 +1669,7 @@
         notice = 'Two materials example loaded.';
       }
     } catch (cause) {
-      error = String(cause);
+      fail(String(cause));
     }
   }
   /** Opens an example; `focus` also selects the node it is the example for. */
@@ -1674,7 +1685,7 @@
         await hydrateAssets(project);
       }
     } catch (cause) {
-      error = String(cause instanceof Error ? cause.message : cause);
+      fail(String(cause instanceof Error ? cause.message : cause));
       return;
     }
     if (open(project)) {
@@ -1756,9 +1767,10 @@
     <button onclick={frameSelection} disabled={!doc || (!selectedId && !nodes.some((n) => n.selected && !isFrame(n)))}
       title="Group the selected nodes (⌘G)">Group</button>
     <span class="spacer">
-      {#if error}<span class="bar-error" role="alert" title={error}>{error}</span>
-      {:else if notice}<span class="status" role="status">{notice}</span>{/if}
+      {#if messages.live?.level === 'error'}<span class="bar-error" role="alert" title={messages.live.text}>{messages.live.text}</span>
+      {:else if messages.live}<span class="status" role="status" title={messages.live.text}>{messages.live.text}</span>{/if}
     </span>
+    <MessageLog/>
     <button class="examples" onclick={() => (galleryOpen = true)} disabled={!doc || !examples.length}
       aria-haspopup="dialog">Examples</button>
     <label class="import">Open<input type="file" accept=".json,application/json" onchange={upload}/></label>
@@ -1818,7 +1830,7 @@
           {#each assetLibrary as item (item.id)}
             <button aria-label={'Add asset ' + item.name} title={item.id}
               onclick={() => void addAssetReference(item.id, item.name).catch(cause =>
-                (error = String(cause)))}>
+                fail(String(cause)))}>
               <span>{item.name}</span>
               <small>{(item.size / 1_000_000).toFixed(2)} MB</small>
             </button>
@@ -2297,10 +2309,6 @@
       {:else}
         <p class="empty">Select a node to edit it.</p>
       {/if}
-      {#if error}
-        <p class="graph-error" role="alert">{error}</p>
-        <button onclick={() => (error = null)}>Dismiss</button>
-      {/if}
     </aside>
   </div>
 </section>
@@ -2565,7 +2573,6 @@ h4 { font-size:12px; }
 .actions { margin-top:24px; }
 .danger { height:var(--control-h); color:var(--danger); background:transparent; border-color:var(--line-strong); }
 .danger:hover:not(:disabled) { color:#fff; background:var(--danger-soft); border-color:var(--danger); }
-.graph-error { margin:16px 0 8px; padding:8px 12px; background:var(--danger-soft); border:1px solid rgb(242 120 107 / .3); color:#ffb4aa; border-radius:var(--r-md); line-height:1.5; overflow-wrap:anywhere; }
 .inspector > .empty { display:grid; place-items:center; height:100%; margin:0; color:var(--muted); text-align:center; }
 
 .command-backdrop { position:fixed; inset:0; z-index:999; display:grid; place-items:start center; padding-top:min(15vh,128px); background:rgb(0 0 0 / .5); animation:fade var(--fast) var(--ease); }
