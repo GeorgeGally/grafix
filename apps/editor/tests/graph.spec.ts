@@ -1983,3 +1983,94 @@ test('every message lands in one log: the toolbar shows the latest, the Messages
   await expect(list.getByText('No messages')).toBeVisible();
   await expect(page.locator('.bar-error')).toHaveCount(0);
 });
+
+test('right-click opens menus on cards, cables and the canvas', async ({ page }) => {
+  const graph = () => page.evaluate(() => (window as any).__grafixGraph);
+  const nodes = (await graph()).nodes.length;
+  // A card: right-click selects it and offers its actions.
+  await page.locator('.svelte-flow__node[data-id="cube"]').click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Cube actions' });
+  await expect(menu).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Node name' })).toHaveValue('Cube');
+  // Arrow keys move through the items.
+  await expect(menu.locator(':focus')).toHaveCount(1);
+  const first = await menu.locator(':focus').textContent();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.locator(':focus')).not.toHaveText(first!);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await page.locator('.svelte-flow__node[data-id="cube"]').click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: /Duplicate/ }).click();
+  expect((await graph()).nodes.length).toBe(nodes + 1);
+  const copy = (await graph()).nodes.at(-1).id;
+  await page.locator(`.svelte-flow__node[data-id="${copy}"]`).click({ button: 'right' });
+  await page.getByRole('menu').getByRole('menuitem', { name: /Delete/ }).click();
+  expect((await graph()).nodes.length).toBe(nodes);
+
+  // A cable: the menu removes it.
+  const on = await cablePoint(page, SCENE_CABLE, 0.3);
+  await page.mouse.click(on.x, on.y, { button: 'right' });
+  await page.getByRole('menu', { name: 'Cable actions' }).getByRole('menuitem', { name: 'Remove cable' }).click();
+  expect(sceneShown(await graph())).toBe(false);
+
+  // The canvas: add a node where the pointer is, or open the shortcuts.
+  const pane = page.locator('.svelte-flow__pane');
+  await pane.click({ button: 'right', position: { x: 40, y: 40 } });
+  const canvasMenu = page.getByRole('menu', { name: 'Graph actions' });
+  await expect(canvasMenu.getByRole('menuitem', { name: /Paste/ })).toBeDisabled();
+  await canvasMenu.getByRole('menuitem', { name: /Add node here/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Quick add node' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await pane.click({ button: 'right', position: { x: 40, y: 40 } });
+  await canvasMenu.getByRole('menuitem', { name: /Keyboard shortcuts/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+});
+
+test('? opens the keyboard shortcuts and Escape closes them', async ({ page }) => {
+  await page.locator('.svelte-flow__pane').click({ position: { x: 40, y: 40 } });
+  await page.keyboard.press('?');
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('region', { name: 'Graph' })).toContainText('Add node');
+  await expect(sheet.getByRole('region', { name: 'Viewport' })).toContainText('Right-drag');
+  // Its keys do not reach the editor behind it.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('dialog', { name: 'Quick add node' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+});
+
+test('resizing the graph pane re-fits a framed graph and keeps the middle once zoomed by hand', async ({ page }) => {
+  const box = async () => {
+    const flow = (await page.locator('.flow').boundingBox())!;
+    const cards = await page.locator('.svelte-flow__node:not([data-id^="frame:"])').evaluateAll((all) =>
+      all.map((n) => { const r = n.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+    return { flow, cards };
+  };
+  const inside = ({ flow, cards }: Awaited<ReturnType<typeof box>>) => cards.every(([l, t, r, b]) =>
+    l >= flow.x - 1 && t >= flow.y - 1 && r <= flow.x + flow.width + 1 && b <= flow.y + flow.height + 1);
+  expect(inside(await box())).toBe(true);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: Math.round(size.width * 0.7), height: size.height });
+  await expect.poll(async () => inside(await box()), { timeout: 3000 }).toBe(true);
+  // Zoomed by hand: a resize no longer refits, it keeps the same point centred.
+  const flow = (await page.locator('.flow').boundingBox())!;
+  await page.mouse.move(flow.x + flow.width / 2, flow.y + flow.height / 2);
+  await page.mouse.wheel(0, -400);
+  await page.waitForTimeout(300);
+  const centre = () => page.evaluate(() => {
+    const el = document.querySelector('.flow')!.getBoundingClientRect();
+    const viewport = document.querySelector('.svelte-flow__viewport') as HTMLElement;
+    const m = new DOMMatrix(getComputedStyle(viewport).transform);
+    return [(el.width / 2 - m.e) / m.a, (el.height / 2 - m.f) / m.d];
+  });
+  const before = await centre();
+  const zoomBefore = await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.svelte-flow__viewport')!).transform).a);
+  await page.setViewportSize(size);
+  await page.waitForTimeout(500);
+  const after = await centre();
+  expect(Math.abs(after[0] - before[0])).toBeLessThan(2);
+  expect(Math.abs(after[1] - before[1])).toBeLessThan(2);
+  expect(await page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.svelte-flow__viewport')!).transform).a))
+    .toBeCloseTo(zoomBefore, 3);
+});
