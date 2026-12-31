@@ -160,6 +160,30 @@
       applyPlayback(before);
     }
   }
+  // Right-click in the viewport opens its menu; right-drag still pans, so
+  // the menu waits for the button to come up without the pointer moving.
+  let rightDown: { x: number; y: number; moved: boolean } | null = null;
+  function viewportPointerDown(event: PointerEvent) {
+    if (event.button === 2) rightDown = { x: event.clientX, y: event.clientY, moved: false };
+  }
+  function viewportPointerMove(event: PointerEvent) {
+    if (rightDown && Math.hypot(event.clientX - rightDown.x, event.clientY - rightDown.y) > 4) rightDown.moved = true;
+  }
+  function viewportPointerUp(event: PointerEvent) {
+    const down = rightDown;
+    rightDown = null;
+    if (event.button !== 2 || !down || down.moved || playing || renderTarget) return;
+    const selected = selectedSpatial?.active ? selectedSpatial : null;
+    window.dispatchEvent(new CustomEvent('grafix:viewport-menu', { detail: { x: event.clientX, y: event.clientY, items: [
+      { label: selected ? 'Frame ' + selected.title : 'Frame selected', shortcut: 'F', disabled: !selected,
+        run: () => selected && engine.frameNode(selected.id) },
+      { label: 'Reset camera', run: () => engine.resetCamera() },
+      'separator',
+      { label: 'Play full screen', shortcut: 'P', run: enterPlay },
+      { label: 'Render…', run: () => { renderError = null; renderOpen = true; } },
+      { label: outputWindow ? 'Close output window' : 'Output window', run: toggleOutputWindow },
+    ] } }));
+  }
   // A second window showing the picture live, for a projector or screen.
   let outputWindow = $state<Window | null>(null);
   function toggleOutputWindow() {
@@ -466,7 +490,10 @@
 {/if}
 {#snippet viewport()}
   <section class="viewport" style:--timeline-h={timelineOpen ? timelineHeight + 'px' : '0px'}>
-    <div class="picture" bind:clientWidth={pictureSize.width} bind:clientHeight={pictureSize.height}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="picture" onpointerdown={viewportPointerDown} onpointermove={viewportPointerMove}
+      onpointerup={viewportPointerUp} oncontextmenu={(event) => event.preventDefault()}
+      bind:clientWidth={pictureSize.width} bind:clientHeight={pictureSize.height}>
       <!-- With an output size, the render keeps its aspect inside the pane.
            While rendering, the canvas is the output size, shown scaled down. -->
       <div class="picture-frame" class:framed={!!output && !renderTarget} class:rendering={!!renderTarget}
@@ -629,6 +656,9 @@
 
   {#if showDiagnostics && !playing}
   <aside class="panel" aria-label="Debug diagnostics">
+    <button class="panel-close" onclick={() => (showDiagnostics = false)} aria-label="Close stats" title="Close">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+    </button>
     <section>
       <h2>Diagnostics</h2>
       {#if telemetry}
@@ -699,8 +729,6 @@
     grid-template-rows: minmax(0, 1fr) 24px;
     height: 100%;
   }
-  .shell.show-diagnostics { grid-template-columns: minmax(0, 1fr) 300px; }
-  .shell.show-diagnostics .panel { grid-row: 1 / -1; grid-column: 2; }
   .shell.playing { grid-template-rows: minmax(0, 1fr); }
   .shell.playing .status-bar { display: none; }
   .status-bar {
@@ -868,15 +896,42 @@
   .overlay-card button { height: 32px; margin-top: 24px; padding: 0 16px; color: #fff; background: var(--accent); border-color: transparent; font-weight: 600; }
   .overlay-card button:hover:not(:disabled) { background: var(--accent-strong); border-color: transparent; }
 
+  /* Stats float over the editor instead of taking a column from it. */
   .panel {
+    position: fixed;
+    z-index: 40;
+    right: 12px;
+    bottom: 36px;
+    width: 300px;
+    max-height: min(640px, calc(100vh - 120px));
     overflow-y: auto;
-    background: var(--panel);
-    border-left: 1px solid var(--line);
+    background: var(--panel-raised);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-float);
+    animation: appear var(--fast) var(--ease);
   }
+  @keyframes appear { from { opacity: 0; transform: translateY(4px); } }
+  .panel-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: var(--control-h);
+    height: var(--control-h);
+    padding: 0;
+    color: var(--text-2);
+    background: transparent;
+    border-color: transparent;
+  }
+  .panel-close:hover:not(:disabled) { color: var(--text); background: var(--hover); border-color: transparent; }
+  .panel-close svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
   .panel section {
     padding: 16px 16px 24px;
     border-bottom: 1px solid var(--line);
   }
+  .panel section:last-of-type { border-bottom: 0; }
   .panel h2 { margin-bottom: 12px; }
   .actions {
     display: flex;

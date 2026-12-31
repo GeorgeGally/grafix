@@ -122,6 +122,10 @@ with its own settings first; ways to attach it to other nodes and Transform come
 after, and Transform folds away.
 Palette categories fold accordion-style; open state is remembered between
 visits, and search still finds nodes in folded categories.
+Right-click a node, cable, group, selection, empty canvas or the viewport for its
+actions; press **?** for the keyboard shortcut sheet. Stats float over the editor
+rather than taking a column, and resizing the graph pane re-fits a graph you
+have not panned or zoomed.
 
 One **Geometry** node makes every primitive: pick its **Shape** (cube,
 sphere, cylinder, cone, plane, torus or text) in the inspector, which then

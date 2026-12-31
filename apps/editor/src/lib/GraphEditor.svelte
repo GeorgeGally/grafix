@@ -18,6 +18,8 @@
   import { OUTPUT_SIZES } from './output-sizes';
   import ColorField from './ColorField.svelte';
   import MessageLog from './MessageLog.svelte';
+  import ContextMenu, { type MenuItem } from './ContextMenu.svelte';
+  import ShortcutSheet from './ShortcutSheet.svelte';
   import { messages } from './messages.svelte';
   import { readMedia, storeMedia } from './media';
   import { autoWire, besidePosition, cardHeight, CARD_WIDTH, fitsCable, freeSpot, joinCable,
@@ -60,7 +62,7 @@
     /** An example loaded: the host restarts the timeline at its length. */
     onExample?: (document: GraphDocument) => void;
   } = $props();
-  const { screenToFlowPosition, setCenter, getZoom, fitView } = useSvelteFlow();
+  const { screenToFlowPosition, setCenter, getZoom, fitView, getViewport, setViewport } = useSvelteFlow();
   // Graph zoom, so card and frame titles can stay readable far out.
   let zoom = $state(1);
   // Frames are flow nodes too, told apart from cards by node type; the id prefix only avoids id collisions.
@@ -807,8 +809,95 @@
   }
   // Frames the whole patch, but never so far out that card text can't be read.
   function frameGraph() {
+    fitted = true;
     requestAnimationFrame(() => void fitView({ padding: 0.08, minZoom: 0.5, maxZoom: 1, duration: 200 }));
   }
+  // Resizing the graph pane re-fits a framed graph; once the person has
+  // panned or zoomed, it keeps what was in the middle in the middle.
+  let fitted = true;
+  let flowSize: { width: number; height: number } | null = null;
+  $effect(() => {
+    if (!flowElement) return;
+    const element = flowElement;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const size = { width: element.clientWidth, height: element.clientHeight };
+        const before = flowSize;
+        flowSize = size;
+        if (!before || !size.width || !size.height ||
+          (before.width === size.width && before.height === size.height)) return;
+        // Same framing as the first load, so the whole graph stays in view.
+        if (fitted) { void fitView({ padding: 0.08, maxZoom: 1 }); return; }
+        const view = getViewport();
+        void setViewport({ ...view, x: view.x + (size.width - before.width) / 2, y: view.y + (size.height - before.height) / 2 });
+      }, 120);
+    });
+    observer.observe(element);
+    return () => { observer.disconnect(); clearTimeout(timer); };
+  });
+
+  // Right-click menus on cards, cables, the canvas and (from the host) the viewport.
+  let menu = $state<{ x: number; y: number; label: string; items: MenuItem[] } | null>(null);
+  let shortcutsOpen = $state(false);
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+  function nodeMenu({ event, node }: { event: MouseEvent; node: FlowNode<GraphCardData> }) {
+    event.preventDefault();
+    if (isFrame(node)) {
+      const id = node.id.slice(FRAME_PREFIX.length);
+      selectedFrame = id; selectedId = null;
+      menu = { x: event.clientX, y: event.clientY, label: 'Group', items: [
+        { label: 'Delete group', danger: true, run: () => deleteFrame(id) },
+      ] };
+      return;
+    }
+    selectedId = node.id; selectedFrame = null;
+    const id = node.id;
+    menu = { x: event.clientX, y: event.clientY, label: nodeName(selected!) + ' actions', items: [
+      { label: 'Frame in viewport', shortcut: 'F', disabled: !selectedActive, run: () => engine.frameNode(id) },
+      { label: 'Duplicate', shortcut: mod + 'D', run: duplicate },
+      { label: 'Copy', shortcut: mod + 'C', run: copySelected },
+      { label: 'Group', shortcut: mod + 'G', run: frameSelection },
+      'separator',
+      { label: 'Delete', shortcut: '⌫', danger: true, run: remove },
+    ] };
+  }
+  function paneMenu({ event }: { event: MouseEvent }) {
+    event.preventDefault();
+    const at = { x: event.clientX, y: event.clientY };
+    menu = { x: at.x, y: at.y, label: 'Graph actions', items: [
+      { label: 'Add node here', shortcut: 'Tab', run: () => showCommand(false, null, at) },
+      { label: 'Paste', shortcut: mod + 'V', disabled: !clipboard, run: pasteSelected },
+      'separator',
+      { label: 'Arrange', run: arrangeGraph },
+      { label: 'Fit graph', run: frameGraph },
+      'separator',
+      { label: 'Keyboard shortcuts', shortcut: '?', run: () => (shortcutsOpen = true) },
+    ] };
+  }
+  function cableMenu({ event, edge }: { event: MouseEvent; edge: FlowEdge }) {
+    event.preventDefault();
+    menu = { x: event.clientX, y: event.clientY, label: 'Cable actions', items: [
+      { label: 'Remove cable', danger: true, run: () => removeCable(edge.id) },
+    ] };
+  }
+  function selectionMenu({ event }: { event: MouseEvent }) {
+    event.preventDefault();
+    menu = { x: event.clientX, y: event.clientY, label: 'Selection actions', items: [
+      { label: 'Group', shortcut: mod + 'G', run: frameSelection },
+    ] };
+  }
+  // The viewport (owned by the host) asks for a menu or the shortcut sheet.
+  $effect(() => {
+    const show = (event: Event) => {
+      const detail = (event as CustomEvent<{ x: number; y: number; items: MenuItem[] }>).detail;
+      menu = { ...detail, label: 'Viewport actions', items: [...detail.items, 'separator',
+        { label: 'Keyboard shortcuts', shortcut: '?', run: () => (shortcutsOpen = true) }] };
+    };
+    window.addEventListener('grafix:viewport-menu', show);
+    return () => window.removeEventListener('grafix:viewport-menu', show);
+  });
   // Lays cards out backwards from where cables end (the Output): each node's
   // column is its longest cable path to the end, so a node sits just left of
   // what it feeds. Columns stack by real card height (declared inputs plus
@@ -1705,7 +1794,7 @@
     }
   }
   function keydown(event: KeyboardEvent) {
-    if (suspended || galleryOpen) return;
+    if (suspended || galleryOpen || shortcutsOpen) return;
     if (event.key === 'Escape' && commandOpen) {
       event.preventDefault(); closeCommand(); return;
     }
@@ -1719,6 +1808,7 @@
       event.preventDefault(); showCommand(true); return;
     }
     if (typing || commandOpen) return;
+    if (event.key === '?' && !modifier) { event.preventDefault(); shortcutsOpen = true; return; }
     if (modifier && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       if (event.shiftKey) redo(); else undo();
@@ -1740,6 +1830,12 @@
 </script>
 
 <svelte:window onkeydown={keydown}/>
+{#if menu}
+  <ContextMenu x={menu.x} y={menu.y} label={menu.label} items={menu.items} onclose={() => (menu = null)}/>
+{/if}
+{#if shortcutsOpen}
+  <ShortcutSheet onclose={() => (shortcutsOpen = false)}/>
+{/if}
 {#if galleryOpen}
   <ExampleGallery scenes={galleryScenes} groups={galleryGroups} onpick={pickExample}
     onclose={() => (galleryOpen = false)}/>
@@ -1868,6 +1964,11 @@
             else { selectedId = node.id; selectedFrame = null; }
           }}
           onpaneclick={() => { selectedId = null; selectedFrame = null; }}
+          onnodecontextmenu={nodeMenu}
+          onpanecontextmenu={paneMenu}
+          onedgecontextmenu={cableMenu}
+          onselectioncontextmenu={selectionMenu}
+          onmovestart={(event) => { if (event) fitted = false; }}
           onmove={(_, viewport) => (zoom = viewport.zoom)}
           onnodedragstart={nodeDragStart}
           onnodedrag={nodeDrag}
