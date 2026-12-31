@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import GraphEditor from './lib/GraphEditor.svelte';
   import TimelineKeys from './lib/TimelineKeys.svelte';
   import Timeline from './lib/Timeline.svelte';
@@ -22,6 +22,7 @@
   import RenderDialog, { type RenderSettings } from './lib/RenderDialog.svelte';
   import { framesSink, frameCount, renderFrames, videoSink, type RenderProgress } from './lib/render';
   import { exportFolderName } from './lib/export';
+  import { messages } from './lib/messages.svelte';
 
   type Overlay = { title: string; message: string; action: 'reload' | 'none' } | null;
 
@@ -145,11 +146,13 @@
         { signal: renderAbort.signal, onProgress: (progress) => (renderProgress = progress) });
       if (blob) saveFile(blob, name + '.mp4');
       renderOpen = false;
-      notice = blob ? `Rendered ${name}.mp4` : `Rendered ${renderProgress?.frames ?? 0} frames to ${folder?.name ?? 'the folder'}`;
-      setTimeout(() => (notice = null), 6000);
+      messages.report(blob ? `Rendered ${name}.mp4` : `Rendered ${renderProgress?.frames ?? 0} frames to ${folder?.name ?? 'the folder'}`);
     } catch (cause) {
       if ((cause as DOMException)?.name === 'AbortError') renderOpen = false;
-      else renderError = cause instanceof Error ? cause.message : String(cause);
+      else {
+        renderError = cause instanceof Error ? cause.message : String(cause);
+        messages.report('Render failed: ' + renderError, 'error');
+      }
     } finally {
       renderAbort = null;
       renderProgress = null;
@@ -163,8 +166,7 @@
     if (outputWindow && !outputWindow.closed) { outputWindow.close(); outputWindow = null; return; }
     const win = window.open('', 'grafix-output', 'popup,width=960,height=540');
     if (!win) {
-      notice = 'The browser blocked the output window.';
-      setTimeout(() => (notice = null), 6000);
+      messages.report('The browser blocked the output window.', 'error');
       return;
     }
     const stream = canvasElement().captureStream(60);
@@ -283,13 +285,19 @@
     if (event.key.toLowerCase() === 'r') viewportTool = 'scale';
   }
 
-  let dismissedErrors = $state(new Set<string>());
-  const engineErrors = $derived(telemetry?.errors ?? []);
-  // The engine's own list is authoritative; the JS-side device listener only
-  // fills in when the engine cannot report (e.g. it is wedged).
-  const allErrors = $derived(engineErrors.length > 0 ? engineErrors : gpuErrors);
-  const visibleErrors = $derived(allErrors.filter((e) => !dismissedErrors.has(e)));
-  let notice = $state<string | null>(null);
+  // Engine and GPU errors join the message log, each once. The engine's own
+  // list is authoritative; the JS-side device listener only fills in when
+  // the engine cannot report (e.g. it is wedged).
+  const logged = new Set<string>();
+  $effect(() => {
+    const engineErrors = telemetry?.errors ?? [];
+    const source = engineErrors.length > 0 ? 'engine' : 'gpu';
+    for (const text of engineErrors.length > 0 ? engineErrors : gpuErrors) {
+      if (logged.has(text)) continue;
+      logged.add(text);
+      untrack(() => messages.report(text.length > 400 ? text.slice(0, 400) + '…' : text, 'error', source));
+    }
+  });
 
   function report() {
     return {
@@ -316,7 +324,7 @@
       benchResults = results;
       (window as unknown as Record<string, unknown>).__grafixBench = results;
     } catch (cause) {
-      notice = 'Benchmark failed: ' + String(cause);
+      messages.report('Benchmark failed: ' + String(cause), 'error');
     } finally {
       benchProgress = null;
       // The benchmark writes imperative render parameters only. Restore the
@@ -325,7 +333,7 @@
         try {
           engine.loadGraph(JSON.stringify($state.snapshot(activeDocument)));
         } catch (cause) {
-          notice = 'Could not restore the project after benchmarking: ' + String(cause);
+          messages.report('Could not restore the project after benchmarking: ' + String(cause), 'error');
         }
       }
     }
@@ -393,8 +401,7 @@
         at: selectedSpatial?.position,
       }));
       media = new MediaFeeds(engine, readMedia, (problem) => {
-        notice = problem;
-        setTimeout(() => (notice = null), 6000);
+        messages.report(problem, 'error');
       });
       if (activeDocument) media.sync($state.snapshot(activeDocument) as GraphDocument);
       timer = setInterval(() => {
@@ -406,8 +413,7 @@
         if (lostAtInit >= 0 && t.renderer_inits > lostAtInit && !t.device_lost) {
           overlay = null;
           lostAtInit = -1;
-          notice = 'GPU device was lost and the renderer recovered.';
-          setTimeout(() => (notice = null), 6000);
+          messages.report('GPU device was lost and the renderer recovered.');
         }
         if (t.rendering_stopped && !overlay) {
           overlay = {
@@ -543,9 +549,6 @@
           duration={playback.duration} onseek={(seconds) => applyPlayback({ seconds, playing: false })}/>
       </div>
     {/if}
-    {#if notice}
-      <p class="notice" role="status">{notice}</p>
-    {/if}
     {#if selectedSpatial}
       <div class="viewport-transform" aria-label="Selected object transform">
         <div class="viewport-transform-title">
@@ -576,16 +579,6 @@
             </button>
           {/each}
         </div>
-      </div>
-    {/if}
-    {#if visibleErrors.length > 0}
-      <div class="errors" role="alert">
-        <ul>
-          {#each visibleErrors as error, i (i)}
-            <li title={error}>{error.length > 400 ? `${error.slice(0, 400)}…` : error}</li>
-          {/each}
-        </ul>
-        <button onclick={() => (dismissedErrors = new Set([...dismissedErrors, ...allErrors]))}>Dismiss</button>
       </div>
     {/if}
     {#if overlay}
@@ -718,11 +711,11 @@
   .status-bar .grow { flex: 1; }
   .status-bar .live { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
   .shell.playing .stage-divider,
-  .shell.playing .viewport > :not(.picture):not(.exit-play):not(.errors):not(.overlay) { display: none; }
+  .shell.playing .viewport > :not(.picture):not(.exit-play):not(.overlay) { display: none; }
   .shell.play-idle { cursor: none; }
 
   /* Everything that floats over the render shares one surface. */
-  .exit-play, .viewport-transform, .notice {
+  .exit-play, .viewport-transform {
     background: rgb(19 20 24 / 0.8);
     backdrop-filter: blur(12px) saturate(1.2);
     -webkit-backdrop-filter: blur(12px) saturate(1.2);
@@ -847,49 +840,6 @@
     min-height: 0;
     outline: none;
   }
-  .errors {
-    position: absolute;
-    z-index: 5;
-    left: 12px;
-    right: 12px;
-    bottom: calc(52px + var(--timeline-h, 0px));
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    padding: 12px;
-    background: rgb(36 16 15 / 0.92);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgb(242 120 107 / 0.3);
-    border-radius: var(--r-lg);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
-    max-height: 30%;
-    overflow: auto;
-  }
-  .errors ul {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    gap: 8px;
-    font: 11px/1.5 var(--mono);
-    color: #ffb4aa;
-    overflow-wrap: anywhere;
-  }
-  .errors button { flex: none; height: 28px; }
-  .notice {
-    position: absolute;
-    left: 12px;
-    top: 52px;
-    margin: 0;
-    padding: 6px 12px;
-    color: var(--text);
-    border-radius: var(--r-md);
-    animation: rise 160ms var(--ease);
-  }
-  .notice::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
-  @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
   .overlay {
     position: absolute;
     z-index: 7;
