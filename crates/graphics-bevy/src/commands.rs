@@ -147,7 +147,11 @@ pub struct LoadedGraph {
 }
 
 impl LoadedGraph {
+    /// Validates `document`, then keeps it with its bypassed nodes taken
+    /// out: that is what the engine evaluates.
     pub fn new(document: Document) -> Result<Self, GraphError> {
+        graph_core::validate(&document)?;
+        let document = graph_core::without_bypassed(&document).into_owned();
         let validated = graph_core::validate(&document)?;
         Ok(Self {
             document,

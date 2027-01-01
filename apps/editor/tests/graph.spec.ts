@@ -2026,6 +2026,40 @@ test('right-click opens menus on cards, cables and the canvas', async ({ page })
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
 });
 
+test('a node bypasses from its menu, the B key or the inspector, and stays bypassed when saved', async ({ page }) => {
+  const graph = () => page.evaluate(() => (window as any).__grafixGraph);
+  const bypassed = async (id: string) => !!(await graph()).nodes.find((n: any) => n.id === id).bypass;
+  const card = page.locator('.svelte-flow__node[data-id="clones"]');
+  await card.click({ button: 'right' });
+  await page.getByRole('menu').getByRole('menuitem', { name: /^Bypass/ }).click();
+  expect(await bypassed('clones')).toBe(true);
+  await expect(card.locator('.node')).toHaveClass(/bypassed/);
+  await expect(card.locator('.node')).toHaveAttribute('title', 'Bypassed');
+  await expect(page.locator('.inactive-note')).toContainText('Bypassed');
+  const saved = JSON.parse(await page.evaluate(() => localStorage.getItem('grafix:graph:v1')!));
+  expect(saved.nodes.find((n: any) => n.id === 'clones').bypass).toBe(true);
+  // The same item turns it back on.
+  await card.click({ button: 'right' });
+  await page.getByRole('menu').getByRole('menuitem', { name: /Turn on/ }).click();
+  expect(await bypassed('clones')).toBe(false);
+  await expect(card.locator('.node')).not.toHaveClass(/bypassed/);
+  // B toggles the selected card; the inspector button does the same.
+  await page.keyboard.press('b');
+  expect(await bypassed('clones')).toBe(true);
+  await page.getByRole('button', { name: 'Turn on', exact: true }).click();
+  expect(await bypassed('clones')).toBe(false);
+  await page.getByRole('button', { name: 'Bypass', exact: true }).click();
+  expect(await bypassed('clones')).toBe(true);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await bypassed('clones')).toBe(false);
+  // The Output cannot be skipped.
+  await page.locator('.svelte-flow__node[data-id="output"]').click({ button: 'right' });
+  await expect(page.getByRole('menu').getByRole('menuitem', { name: /^Bypass/ })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toContainText('Bypass node');
+});
+
 test('? opens the keyboard shortcuts and Escape closes them', async ({ page }) => {
   await page.locator('.svelte-flow__pane').click({ position: { x: 40, y: 40 } });
   await page.keyboard.press('?');

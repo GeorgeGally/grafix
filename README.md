@@ -101,7 +101,13 @@ cards. Press **Cmd/Ctrl+G** (or **Group**) to put the selected cards on a titled
 coloured backdrop: dragging its body carries the cards on it, its edges resize
 it, double-click renames it, and the inspector sets its colour or deletes it
 (the cards stay). The button on a card header folds it to its title bar; cables
-stay attached. Both are saved with the project. Image, Video, Camera Feed,
+stay attached. Press **B** (or **Bypass** in a node's right-click menu or
+inspector) to switch the selected nodes off: the card dims, and whatever feeds
+its input of the type it outputs goes straight through, so a bypassed deformer
+hands on its source geometry and a bypassed cloner the clones fed into it; a
+node with nothing to pass on, such as a post effect or a modifier, simply stops
+applying. Press **B** again to turn it back on. Groups, folding and bypass are
+saved with the project. Image, Video, Camera Feed,
 Pattern, PBR Material and Atmosphere cards show a live picture strip, and every
 node that outputs a signal traces its last 4 seconds; a folded card hides it. Cables are coloured by the data they carry; while one is dragged, the
 sockets that accept it light up, and a refused drop says why. Let a cable go

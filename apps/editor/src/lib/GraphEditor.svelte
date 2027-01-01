@@ -591,6 +591,7 @@
         execution: execution.find((status) => status.id === n.id),
         driven: getSpec(n.type) ? drivenParams(document, n, getSpec(n.type)) : [],
         collapsed: !!n.ui.collapsed,
+        bypassed: !!n.bypass,
         toggle: () => toggleCollapsed(n.id),
         params: n.params,
         texture: baseTexture(document, n),
@@ -859,6 +860,7 @@
       { label: 'Duplicate', shortcut: mod + 'D', run: duplicate },
       { label: 'Copy', shortcut: mod + 'C', run: copySelected },
       { label: 'Group', shortcut: mod + 'G', run: frameSelection },
+      { label: selected?.bypass ? 'Turn on' : 'Bypass', shortcut: 'B', disabled: !canBypass(selected), run: () => toggleBypass([id]) },
       'separator',
       { label: 'Delete', shortcut: '⌫', danger: true, run: remove },
     ] };
@@ -886,6 +888,7 @@
     event.preventDefault();
     menu = { x: event.clientX, y: event.clientY, label: 'Selection actions', items: [
       { label: 'Group', shortcut: mod + 'G', run: frameSelection },
+      { label: 'Bypass', shortcut: 'B', run: () => toggleBypass(pickedCards()) },
     ] };
   }
   // The viewport (owned by the host) asks for a menu or the shortcut sheet.
@@ -1018,6 +1021,26 @@
     if (!next.frames.length) delete next.frames;
     if (selectedFrame === id) selectedFrame = null;
     if (open(next)) notice = 'Removed group; its nodes stay';
+  }
+  /** The Output is where the picture leaves the graph: it cannot be skipped. */
+  const canBypass = (node: GraphRecord | null) => !!node && node.type !== 'render.output';
+  /** Cards selected on the canvas, or the one in the inspector. */
+  function pickedCards(): string[] {
+    const picked = nodes.filter((n) => n.selected && !isFrame(n)).map((n) => n.id);
+    return picked.length ? picked : selectedId ? [selectedId] : [];
+  }
+  /** Bypasses the nodes, or turns them all back on when every one is already off. */
+  function toggleBypass(ids: string[]) {
+    if (!doc) return;
+    const next = clone(doc);
+    const targets = next.nodes.filter((node) => ids.includes(node.id) && canBypass(node));
+    if (!targets.length) return;
+    const off = !targets.every((node) => node.bypass);
+    for (const node of targets) {
+      if (off) node.bypass = true; else delete node.bypass;
+    }
+    const name = targets.length === 1 ? nodeName(targets[0]) : targets.length + ' nodes';
+    if (open(next)) notice = off ? name + ' bypassed' : name + ' on';
   }
   function toggleCollapsed(id: string) {
     if (!doc) return;
@@ -1817,6 +1840,8 @@
       engine.frameNode(selected.id);
     } else if (!modifier && !event.altKey && event.key.toLowerCase() === 'p' && doc) {
       event.preventDefault(); onPlay?.();
+    } else if (!modifier && !event.altKey && event.key.toLowerCase() === 'b') {
+      event.preventDefault(); toggleBypass(pickedCards());
     } else if (modifier && event.key.toLowerCase() === 'g') {
       event.preventDefault(); frameSelection();
     } else if (modifier && event.key.toLowerCase() === 'd') {
@@ -2000,6 +2025,10 @@
         </div>
         <div class="node-actions">
           <button onclick={duplicate} title="Duplicate (⌘D)">Duplicate</button>
+          {#if canBypass(selected)}
+            <button onclick={() => toggleBypass([selected.id])} aria-pressed={!!selected.bypass}
+              title={(selected.bypass ? 'Turn on' : 'Bypass') + ' (B)'}>{selected.bypass ? 'Turn on' : 'Bypass'}</button>
+          {/if}
           {#if exampleFor(selected.type)}
             <button onclick={() => void loadExample(exampleFor(selected.type), true)}
               title={'Open the ' + selectedSpec.title + ' example'}>Open example</button>
@@ -2028,7 +2057,9 @@
           {/if}
         {:else}
           <div class="inactive-note">
-            {#if selectedExecution?.state === 'inactive'}
+            {#if selectedExecution?.state === 'bypassed'}
+              Bypassed. Changes here won't affect the viewport.
+            {:else if selectedExecution?.state === 'inactive'}
               Not connected to Output. Changes here won't affect the viewport.
             {:else}
               {selectedExecution?.message ?? 'Not connected to Output'}. This node is not fully evaluated.
