@@ -16,6 +16,7 @@
       ['Paste node', [mod + 'V']],
       ['Duplicate node', [mod + 'D']],
       ['Group selected', [mod + 'G']],
+      ['Bypass node', ['B']],
       ['Delete', [mac ? '⌫' : 'Delete']],
       ['More actions', ['Right-click']],
     ] },

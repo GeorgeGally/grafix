@@ -27,9 +27,10 @@
     const words = name.replaceAll('_', ' ');
     return words.charAt(0).toUpperCase() + words.slice(1);
   };
-  // Live is the normal state, so it carries no badge. Only exceptions speak.
+  // Live is the normal state, so it carries no badge. Only exceptions speak;
+  // a bypassed card says it by its dashed, dimmed look.
   const status = $derived(
-    !execution || execution.state === 'active' ? null
+    !execution || execution.state === 'active' || execution.state === 'bypassed' ? null
       : execution.state === 'partial' ? 'Approximate'
       : execution.state === 'inactive' ? 'Not connected'
       : execution.state[0].toUpperCase() + execution.state.slice(1),
@@ -62,6 +63,7 @@
 </script>
 
 <div class="node" class:selected class:collapsed class:inactive={execution?.state === 'inactive'}
+  class:bypassed={!!(data as GraphCardData).bypassed}
   class:partial={execution?.state === 'partial'} style:--rows={rows}
   style:--preview={(collapsed ? 0 : previewExtra(spec.type_id, spec)) + 'px'}
   style:--type-color={PORT_COLORS[spec.outputs[0]?.data_type] ?? 'var(--faint)'}
@@ -153,6 +155,10 @@
   .head strong { font-size: clamp(12px, calc(11px / var(--zoom, 1)), 28px); }
   :global(.flow.far) .port span, :global(.flow.far) .status { opacity: 0; }
   .node.inactive { opacity: 0.55; }
+  /* Off: dimmed, with a dashed edge so it reads apart from a loose card. */
+  .node.bypassed { opacity: 0.5; border-style: dashed; border-color: #4a4d56; }
+  .node.bypassed .head { background: #1b1c21; border-bottom-color: #25272d; }
+  .node.bypassed .type { background: transparent; box-shadow: inset 0 0 0 1.5px var(--type-color); }
   .node.partial { border-color: #5a4a30; }
   .node.selected {
     border-color: var(--accent);

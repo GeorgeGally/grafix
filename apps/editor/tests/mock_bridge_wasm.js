@@ -47,7 +47,7 @@ export function graph_status() {
       e.to.port === 'material');
     if (material) approximate.add(material.from.node);
   }
-  return JSON.stringify(doc.nodes.map((n) => ({
+  return JSON.stringify(doc.nodes.map((n) => n.bypass ? { id: n.id, state: 'bypassed', message: 'Bypassed' } : ({
     id: n.id,
     state: !reachable.has(n.id) ? 'inactive' :
       approximate.has(n.id) ? 'partial' :

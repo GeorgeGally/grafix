@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 mod examples;
@@ -147,6 +148,9 @@ pub struct Node {
     pub params: BTreeMap<String, Value>,
     #[serde(default)]
     pub ui: Position,
+    /// Switched off: evaluation skips the node (see `without_bypassed`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bypass: bool,
 }
 
 fn one() -> u32 {
@@ -276,6 +280,56 @@ pub fn downstream(doc: &Document, id: &str) -> BTreeSet<String> {
     affected
 }
 
+/// The document as evaluation sees it, with every bypassed node taken out.
+/// Whatever feeds a bypassed node's first input of its output's type is
+/// wired straight to everything that output fed, so a bypassed deformer
+/// passes its geometry through and a bypassed cloner its incoming clones.
+/// A node with no such input, or nothing connected to it, is as if absent.
+pub fn without_bypassed(doc: &Document) -> Cow<'_, Document> {
+    if !doc.nodes.iter().any(|node| node.bypass) {
+        return Cow::Borrowed(doc);
+    }
+    let mut out = doc.clone();
+    for node in doc.nodes.iter().filter(|node| node.bypass) {
+        let node_spec = spec(&node.type_id);
+        let through = |port: &str| {
+            let data_type = node_spec?.output_port(port)?;
+            let input = node_spec?
+                .inputs
+                .iter()
+                .find(|input| input.data_type == data_type)?;
+            out.edges
+                .iter()
+                .find(|edge| edge.to.node == node.id && edge.to.port == input.name)
+                .map(|edge| edge.from.clone())
+        };
+        let edges: Vec<Edge> = out
+            .edges
+            .iter()
+            .filter(|edge| edge.to.node != node.id)
+            .filter_map(|edge| {
+                if edge.from.node != node.id {
+                    return Some(edge.clone());
+                }
+                through(&edge.from.port).map(|from| Edge {
+                    from,
+                    to: edge.to.clone(),
+                })
+            })
+            .collect();
+        out.edges.clear();
+        for edge in edges {
+            if !out.edges.contains(&edge) {
+                out.edges.push(edge);
+            }
+        }
+    }
+    out.nodes.retain(|node| !node.bypass);
+    out.tracks
+        .retain(|track| out.nodes.iter().any(|node| node.id == track.node));
+    Cow::Owned(out)
+}
+
 // Parameter accessors. Missing or mistyped values fall back to a default;
 // validation has already rejected out-of-range values.
 pub(crate) fn number(node: &Node, name: &str, default: f32) -> f32 {
@@ -335,8 +389,9 @@ pub(crate) fn inputs<'a>(doc: &'a Document, node: &str, port: &str) -> Vec<&'a N
 }
 
 /// States the editor can trust. "active" means graph execution reaches this
-/// node; "partial" denotes a renderer-specific approximation, and
-/// "incomplete" denotes a missing required source.
+/// node; "partial" denotes a renderer-specific approximation,
+/// "incomplete" denotes a missing required source, and "bypassed" a node
+/// switched off.
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct NodeExecutionStatus {
     pub id: String,
@@ -344,7 +399,10 @@ pub struct NodeExecutionStatus {
     pub message: &'static str,
 }
 
-pub fn execution_status(doc: &Document) -> Result<Vec<NodeExecutionStatus>, GraphError> {
+pub fn execution_status(source: &Document) -> Result<Vec<NodeExecutionStatus>, GraphError> {
+    validate(source)?;
+    let evaluated = without_bypassed(source);
+    let doc = evaluated.as_ref();
     let valid = validate(doc)?;
     let mut approximate_materials = BTreeSet::new();
     for cloner in doc.nodes.iter().filter(|n| {
@@ -365,13 +423,15 @@ pub fn execution_status(doc: &Document) -> Result<Vec<NodeExecutionStatus>, Grap
             .and_then(Value::as_str)
             .is_none_or(str::is_empty)
     };
-    Ok(doc
+    Ok(source
         .nodes
         .iter()
         .map(|node| {
             let needs_source =
                 node.type_id.starts_with("deform.") || node.type_id.starts_with("clone.");
-            let (state, message) = if !valid.active.contains(&node.id) {
+            let (state, message) = if node.bypass {
+                ("bypassed", "Bypassed")
+            } else if !valid.active.contains(&node.id) {
                 ("inactive", "Not connected to output")
             } else if node.type_id == "asset.glb" && empty_asset(node) {
                 ("incomplete", "Import a GLB file to assign this resource")
@@ -428,6 +488,7 @@ impl Node {
                 y,
                 collapsed: false,
             },
+            bypass: false,
         }
     }
 

@@ -22,7 +22,12 @@ export interface NodeSpec {
   /** The choice setting that picks what the node is (shape, layout). */
   variant?: string;
 }
-export interface GraphNode { id: string; type: string; label?: string; version: number; params: Record<string, GraphParamValue>; ui: { x: number; y: number; collapsed?: boolean } }
+export interface GraphNode {
+  id: string; type: string; label?: string; version: number; params: Record<string, GraphParamValue>;
+  ui: { x: number; y: number; collapsed?: boolean };
+  /** Switched off: the engine skips it, passing its input through where it can. */
+  bypass?: boolean;
+}
 export interface GraphEdge { from: { node: string; port: string }; to: { node: string; port: string } }
 export interface AnimationKey { time: number; value: number }
 export interface AnimationTrack {
@@ -61,7 +66,7 @@ export const FRAME_TINTS: Record<FrameColor, string> = {
 };
 export interface NodeExecutionStatus {
   id: string;
-  state: 'active' | 'inactive' | 'partial' | 'incomplete' | 'unsupported';
+  state: 'active' | 'inactive' | 'partial' | 'incomplete' | 'unsupported' | 'bypassed';
   message: string;
 }
 export interface GraphCardData {
@@ -72,6 +77,8 @@ export interface GraphCardData {
   driven?: string[];
   /** Folded to its title bar. */
   collapsed?: boolean;
+  /** Switched off. */
+  bypassed?: boolean;
   /** The node's settings, for previews drawn from them. */
   params?: Record<string, GraphParamValue>;
   toggle?: () => void;

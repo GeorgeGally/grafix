@@ -650,6 +650,71 @@ fn deformers_chain_from_the_source_outwards() {
 }
 
 #[test]
+fn bypassed_nodes_pass_their_input_through_or_drop_out() {
+    let mut doc = Document::demo();
+    doc.nodes
+        .push(Node::new("twist", "deform.twist", 200.0, 750.0).with("axis", json!("z")));
+    doc.nodes.push(
+        Node::new("lfo", "animation.lfo", 0.0, 900.0)
+            .with("shape", json!("square"))
+            .with("minimum", json!(2.0))
+            .with("maximum", json!(2.0)),
+    );
+    unlink(&mut doc, "scene", "geometry");
+    link(&mut doc, "cube", "geometry", "twist", "source");
+    link(&mut doc, "twist", "geometry", "scene", "geometry");
+    link(&mut doc, "lfo", "value", "cube", "position_y");
+    doc.tracks.push(AnimationTrack {
+        node: "twist".into(),
+        parameter: "angle".into(),
+        interpolation: String::new(),
+        keys: vec![AnimationKey {
+            time: 0.0,
+            value: 45.0,
+        }],
+    });
+    assert!(matches!(
+        without_bypassed(&doc),
+        std::borrow::Cow::Borrowed(_)
+    ));
+    let on = compile(&doc).unwrap();
+    assert_eq!(item(&on, "twist").shape.deforms.len(), 1);
+    assert_eq!(on.post.bloom, 0.18);
+
+    // A deformer hands its source on untouched; an effect and a modifier
+    // with nothing to pass simply stop applying.
+    for id in ["twist", "bloom", "lfo"] {
+        node_mut(&mut doc, id).bypass = true;
+    }
+    let evaluated = without_bypassed(&doc);
+    assert!(evaluated.tracks.is_empty());
+    let (off, evaluation) = at(&evaluated, 0.25, &LiveInputs::default());
+    assert!(off.scene_items.iter().all(|i| i.id != "twist"));
+    assert!(item(&off, "cube").shape.deforms.is_empty());
+    assert_eq!(item(&off, "cube").transform.position[1], 0.0);
+    assert!(evaluation.signals.is_empty());
+    assert_eq!(off.post.bloom, 0.0);
+    assert_eq!(off.clone_sets.len(), 1);
+    assert_eq!(compile(&doc).unwrap(), off);
+
+    let status = execution_status(&doc).unwrap();
+    let state = |id: &str| status.iter().find(|s| s.id == id).unwrap().state;
+    assert_eq!(state("twist"), "bypassed");
+    assert_eq!(state("bloom"), "bypassed");
+    assert_eq!(state("cube"), "active");
+
+    // The switch is saved with the project, and off by default.
+    let saved = serde_json::to_string(&doc).unwrap();
+    assert_eq!(Document::from_json(&saved).unwrap(), doc);
+    assert_eq!(saved.matches("\"bypass\":true").count(), 3);
+    assert!(
+        !serde_json::to_string(&Document::demo())
+            .unwrap()
+            .contains("bypass")
+    );
+}
+
+#[test]
 fn effectors_apply_only_when_linked_to_a_live_cloner() {
     let mut doc = Document::demo();
     doc.nodes

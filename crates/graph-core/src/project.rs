@@ -666,10 +666,13 @@ impl Default for Controls {
     }
 }
 
-/// Validate and project at time zero with no live inputs.
+/// Validate and project at time zero with no live inputs, bypassed nodes
+/// taken out.
 pub fn compile(doc: &Document) -> Result<Controls, GraphError> {
-    let validated = validate(doc)?;
-    Ok(project(doc, &validated, 0.0))
+    validate(doc)?;
+    let doc = crate::without_bypassed(doc);
+    let validated = validate(&doc)?;
+    Ok(project(&doc, &validated, 0.0))
 }
 
 fn light_for(node: &Node) -> Option<LightDesc> {
